@@ -2,6 +2,8 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.customer;
 
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerFactory;
@@ -30,5 +32,12 @@ public class CustomerUseCaseConfig {
             CustomerRepository customerRepository
     ) {
         return new ListCustomerUseCaseAdapter(customerRepository);
+    }
+
+    @Bean
+    public FindByIdCustomerUseCase findByIdCustomerUseCase(
+            CustomerRepository customerRepository
+    ) {
+        return new FindByIdCustomerUseCaseAdapter(customerRepository);
     }
 }

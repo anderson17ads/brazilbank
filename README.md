@@ -95,6 +95,22 @@ Content-Type: application/json
   }
 ]
 ```
+### Find customer by Id
+```http
+GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa
+Content-Type: application/json
+```
+**Response Example**
+```json
+{
+    "id": "5bfcd89e-d567-409c-a5b1-48bc912d42aa",
+    "name": "Anderson de Souza",
+    "email": "anderson17ads@hotmail.com",
+    "document": "123456",
+    "phone": "11994048640",
+    "birth_date": "1988-11-22"
+}
+```
 ### Create an account
 ```http
 POST /accounts

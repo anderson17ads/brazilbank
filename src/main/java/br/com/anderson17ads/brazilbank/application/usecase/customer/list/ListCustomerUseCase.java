@@ -5,5 +5,5 @@ import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import java.util.List;
 
 public interface ListCustomerUseCase {
-    List<Customer> execute();
+    public List<Customer> execute();
 }
