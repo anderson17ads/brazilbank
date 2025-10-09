@@ -4,7 +4,14 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public class AccountFactory {
-    public Account create(String number, BigDecimal balance, UUID customerId, AccountType type) {
-        return new Account(number, balance, customerId, type);
+    public Account create(
+            String number,
+            BigDecimal balance,
+            UUID customerId,
+            AccountType type
+    ) {
+        Account account = new Account(number, balance, customerId, type);
+        account.create();
+        return account;
     }
 }

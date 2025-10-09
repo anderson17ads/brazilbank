@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class Account {
@@ -9,6 +10,9 @@ public class Account {
     private BigDecimal balance;
     private UUID customerId;
     private AccountType type;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private LocalDateTime deletedAt;
 
     public Account() {}
 
@@ -37,48 +41,48 @@ public class Account {
         this.customerId = customerId;
         this.type = type;
     }
-    // Id
+
+    public void create() {
+        this.createdAt = LocalDateTime.now();
+    }
+
+    public void update() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void delete() {
+        this.deletedAt = LocalDateTime.now();
+    }
+
     public UUID getId() {
         return id;
     }
 
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    // Number
     public String getNumber() {
         return number;
     }
 
-    public void setNumber(String number) {
-        this.number = number;
-    }
-
-    // Balance
     public BigDecimal getBalance() {
         return balance;
     }
 
-    public void setBalance(BigDecimal balance) {
-        this.balance = balance;
-    }
-
-    // CustomerId
     public UUID getCustomerId() {
         return customerId;
     }
 
-    public void setCustomerId(UUID customerId) {
-        this.customerId = customerId;
-    }
-
-    // Type
     public AccountType getType() {
         return type;
     }
 
-    public void setType(AccountType type) {
-        this.type = type;
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public LocalDateTime getDeletedAt() {
+        return deletedAt;
     }
 }

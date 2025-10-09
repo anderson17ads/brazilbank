@@ -9,6 +9,8 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -25,6 +27,10 @@ public class JpaAccountEntity {
     private BigDecimal balance;
     private UUID customerId;
     private AccountType type;
+    private LocalDate birthDate;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private LocalDateTime deletedAt;
 
     public JpaAccountEntity(Account account) {
         this.id = account.getId();
@@ -32,5 +38,8 @@ public class JpaAccountEntity {
         this.balance = account.getBalance();
         this.customerId = account.getCustomerId();
         this.type = account.getType();
+        this.createdAt = account.getCreatedAt();
+        this.updatedAt = account.getUpdatedAt();
+        this.deletedAt = account.getDeletedAt();
     }
 }
