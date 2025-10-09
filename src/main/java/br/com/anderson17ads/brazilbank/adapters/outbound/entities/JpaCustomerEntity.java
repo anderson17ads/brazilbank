@@ -8,6 +8,7 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -25,6 +26,9 @@ public class JpaCustomerEntity {
     private String document;
     private String phone;
     private LocalDate birthDate;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+    private LocalDateTime deletedAt;
 
     public JpaCustomerEntity(Customer customer) {
         this.id = customer.getId();
@@ -33,5 +37,8 @@ public class JpaCustomerEntity {
         this.document = customer.getDocument();
         this.phone = customer.getPhone();
         this.birthDate = customer.getBirthDate();
+        this.createdAt = customer.getCreatedAt();
+        this.updatedAt = customer.getUpdatedAt();
+        this.deletedAt = customer.getDeletedAt();
     }
 }
