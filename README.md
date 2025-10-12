@@ -83,7 +83,10 @@ Content-Type: application/json
     "email": "anderson17ads@hotmail.com",
     "document": "123456",
     "phone": "11994048640",
-    "birth_date": "1988-11-22"
+    "birth_date": "1988-11-22",
+    "created_at": "2025-30-09 01:07:05",
+    "updated_at": null,
+    "deleted_at": null
   },
   {
     "id": "660e8400-e29b-41d4-a716-446655440111",
@@ -91,7 +94,10 @@ Content-Type: application/json
     "email": "maria.silva@example.com",
     "document": "654321",
     "phone": "11987654321",
-    "birth_date": "1990-05-15"
+    "birth_date": "1990-05-15",
+    "created_at": "2025-30-09 01:07:05",
+    "updated_at": null,
+    "deleted_at": null
   }
 ]
 ```
@@ -108,7 +114,10 @@ Content-Type: application/json
     "email": "anderson17ads@hotmail.com",
     "document": "123456",
     "phone": "11994048640",
-    "birth_date": "1988-11-22"
+    "birth_date": "1988-11-22", 
+    "created_at": "2025-30-09 01:07:05",
+    "updated_at": null,
+    "deleted_at": null
 }
 ```
 ### Create an account

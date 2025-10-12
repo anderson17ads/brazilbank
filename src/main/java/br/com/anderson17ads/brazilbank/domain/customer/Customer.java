@@ -17,16 +17,35 @@ public class Customer {
 
     public Customer() {}
 
-    public Customer(UUID id, String name, String email, String document, String phone, LocalDate birthDate) {
+    public Customer(
+            UUID id,
+            String name,
+            String email,
+            String document,
+            String phone,
+            LocalDate birthDate,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt,
+            LocalDateTime deletedAt
+    ) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.document = document;
         this.phone = phone;
         this.birthDate = birthDate;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.deletedAt = deletedAt;
     }
 
-    public Customer(String name, String email, String document, String phone, LocalDate birthDate) {
+    public Customer(
+            String name,
+            String email,
+            String document,
+            String phone,
+            LocalDate birthDate
+    ) {
         this.name = name;
         this.email = email;
         this.document = document;

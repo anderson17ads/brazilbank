@@ -3,7 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerIdRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerResponse;
-import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.CustomerMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundCustomerMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
@@ -36,7 +36,7 @@ public class CustomerController {
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
         Customer created = createCustomerUseCase.execute(
-                CustomerMapper.toCommand(request)
+                InboundCustomerMapper.toCommand(request)
         );
 
         URI location = URI.create(String.format("%s/%s",
@@ -46,12 +46,12 @@ public class CustomerController {
 
         return ResponseEntity
                 .created(location)
-                .body(CustomerMapper.toResponse(created));
+                .body(InboundCustomerMapper.toResponse(created));
     }
 
     @GetMapping
     public ResponseEntity<List<CustomerResponse>> listAll() {
-        List<CustomerResponse> response = CustomerMapper.toResponseList(
+        List<CustomerResponse> response = InboundCustomerMapper.toResponseList(
                 listCustomerUseCase.execute()
         );
 
@@ -61,7 +61,7 @@ public class CustomerController {
     @GetMapping("/{id}")
     public ResponseEntity<CustomerResponse> findById(@Valid @PathVariable String id) {
         CustomerIdRequest request = new CustomerIdRequest(id);
-        CustomerResponse response = CustomerMapper.toResponse(
+        CustomerResponse response = InboundCustomerMapper.toResponse(
                 findByIdCustomerUseCase.execute(request.toUUID())
         );
 

@@ -1,7 +1,8 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEntity;
-import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.CustomerMapper;
+import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundCustomerMapper;
+
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 
@@ -21,13 +22,13 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     public Customer save(Customer customer) {
         JpaCustomerEntity jpaCustomerEntity = new JpaCustomerEntity(customer);
         jpaCustomerRepository.save(jpaCustomerEntity);
-        return CustomerMapper.toEntity(jpaCustomerEntity);
+        return OutboundCustomerMapper.toEntity(jpaCustomerEntity);
     }
 
     @Override
     public Optional<Customer> findById(UUID id) {
         Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findById(id);
-        return jpaCustomerEntity.map(CustomerMapper::toEntity);
+        return jpaCustomerEntity.map(OutboundCustomerMapper::toEntity);
     }
 
     @Override
@@ -35,7 +36,7 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findByEmail(email);
 
         if (jpaCustomerEntity.isPresent()) {
-            return jpaCustomerEntity.map(CustomerMapper::toEntity);
+            return jpaCustomerEntity.map(OutboundCustomerMapper::toEntity);
         }
 
         return Optional.empty();
@@ -56,7 +57,7 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         return jpaCustomerRepository
                 .findAll()
                 .stream()
-                .map(CustomerMapper::toEntity)
+                .map(OutboundCustomerMapper::toEntity)
                 .collect(Collectors.toList());
     }
 

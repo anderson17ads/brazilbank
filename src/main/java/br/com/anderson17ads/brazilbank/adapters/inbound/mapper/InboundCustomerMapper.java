@@ -8,7 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import java.util.List;
 import java.util.stream.Collectors;
 
-public class CustomerMapper {
+public class InboundCustomerMapper {
     public static CustomerResponse toResponse(Customer customer) {
         if (customer == null) {
             return null;
@@ -21,13 +21,16 @@ public class CustomerMapper {
         response.setDocument(customer.getDocument());
         response.setPhone(customer.getPhone());
         response.setBirthDate(customer.getBirthDate());
+        response.setCreatedAt(customer.getCreatedAt());
+        response.setUpdatedAt(customer.getUpdatedAt());
+        response.setDeletedAt(customer.getDeletedAt());
 
         return response;
     }
 
     public static List<CustomerResponse> toResponseList(List<Customer> customers) {
         return customers.stream()
-                .map(CustomerMapper::toResponse)
+                .map(InboundCustomerMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
