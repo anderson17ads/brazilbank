@@ -9,7 +9,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import java.util.List;
 import java.util.stream.Collectors;
 
-public class AccountMapper {
+public class InboundAccountMapper {
     public static AccountResponse toResponse(Account account) {
         if (account == null) {
             return null;
@@ -27,7 +27,7 @@ public class AccountMapper {
 
     public static List<AccountResponse> toResponseList(List<Account> accounts) {
         return accounts.stream()
-                .map(AccountMapper::toResponse)
+                .map(InboundAccountMapper::toResponse)
                 .collect(Collectors.toList());
     }
 

@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.account;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaAccountEntity;
-import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.AccountMapper;
+import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundAccountMapper;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 
@@ -21,13 +21,13 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     public Account save(Account account) {
         JpaAccountEntity entity = new JpaAccountEntity(account);
         jpaAccountRepository.save(entity);
-        return AccountMapper.toEntity(entity);
+        return OutboundAccountMapper.toEntity(entity);
     }
 
     @Override
     public Account findById(UUID id) {
         Optional<JpaAccountEntity> jpaAccountEntity = jpaAccountRepository.findById(id);
-        return jpaAccountEntity.map(AccountMapper::toEntity).orElse(null);
+        return jpaAccountEntity.map(OutboundAccountMapper::toEntity).orElse(null);
     }
 
     @Override
@@ -35,7 +35,7 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
         return jpaAccountRepository
                 .findAll()
                 .stream()
-                .map(AccountMapper::toEntity)
+                .map(OutboundAccountMapper::toEntity)
                 .collect(Collectors.toList());
     }
 

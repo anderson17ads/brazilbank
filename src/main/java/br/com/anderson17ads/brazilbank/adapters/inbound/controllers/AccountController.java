@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
-import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.AccountMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
@@ -31,19 +31,19 @@ public class AccountController {
     @PostMapping
     public ResponseEntity<AccountResponse> create(@Valid @RequestBody AccountRequest request) {
         Account created = createAccountUseCase.execute(
-                AccountMapper.toCommand(request)
+                InboundAccountMapper.toCommand(request)
         );
 
         URI location = URI.create(String.format("%s/%s", ApiPaths.ACCOUNT, created.getId()));
 
         return ResponseEntity
                 .created(location)
-                .body(AccountMapper.toResponse(created));
+                .body(InboundAccountMapper.toResponse(created));
     }
 
     @GetMapping
     public ResponseEntity<List<AccountResponse>> listAll() {
-        List<AccountResponse> response = AccountMapper.toResponseList(
+        List<AccountResponse> response = InboundAccountMapper.toResponseList(
                 listAccountUseCase.execute()
         );
 
