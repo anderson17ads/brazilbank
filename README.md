@@ -84,7 +84,7 @@ Content-Type: application/json
     "document": "123456",
     "phone": "11994048640",
     "birth_date": "1988-11-22",
-    "created_at": "2025-30-09 01:07:05",
+    "created_at": "2025-09-30 01:07:05",
     "updated_at": null,
     "deleted_at": null
   },
@@ -95,7 +95,7 @@ Content-Type: application/json
     "document": "654321",
     "phone": "11987654321",
     "birth_date": "1990-05-15",
-    "created_at": "2025-30-09 01:07:05",
+    "created_at": "2025-09-30 01:07:05",
     "updated_at": null,
     "deleted_at": null
   }
@@ -115,7 +115,7 @@ Content-Type: application/json
     "document": "123456",
     "phone": "11994048640",
     "birth_date": "1988-11-22", 
-    "created_at": "2025-30-09 01:07:05",
+    "created_at": "2025-09-30 01:07:05",
     "updated_at": null,
     "deleted_at": null
 }

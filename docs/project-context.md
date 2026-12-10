@@ -80,7 +80,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 16 | `OutboundAccountMapper` / `Account` | `createdAt`, `updatedAt` e `deletedAt` são gravados no banco, mas não voltam na leitura (o `Account` não tem construtor com esses campos) | Dados persistidos são perdidos ao ler a conta; `Customer` já faz isso corretamente |
 | 17 | `AccountRepository.findById` / `JpaAccountRepositoryAdapter` | Retorna `Account` ou `null` (`.orElse(null)`) | Mesmo problema do antigo item 5; a porta deveria retornar `Optional<Account>`, como `CustomerRepository` |
-| 18 | `CustomerResponse` (`@JsonFormat`) | Padrão `yyyy-dd-MM` troca dia e mês: 30/09/2025 sai como `2025-30-09` | Bug: datas ambíguas ou inválidas para quem consome a API; usar `yyyy-MM-dd HH:mm:ss` (ou ISO-8601) e corrigir o exemplo do README |
 
 ## Decisões de arquitetura (ADR resumido)
 

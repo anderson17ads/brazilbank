@@ -13,7 +13,7 @@ public class AccountRequest {
     @NotNull(message = "Balance cannot be null")
     private BigDecimal balance;
 
-    @NotNull(message = "CustumerId cannot be null")
+    @NotNull(message = "Customer id cannot be null")
     @JsonProperty("customer_id")
     private UUID customerId;
 

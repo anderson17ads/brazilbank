@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.JsonDateFormats;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
@@ -20,14 +21,14 @@ public class CustomerResponse {
     private LocalDate birthDate;
 
     @JsonProperty("created_at")
-    @JsonFormat(pattern = "yyyy-dd-MM HH:mm:ss")
+    @JsonFormat(pattern = JsonDateFormats.DATE_TIME)
     private LocalDateTime createdAt;
 
     @JsonProperty("updated_at")
-    @JsonFormat(pattern = "yyyy-dd-MM HH:mm:ss")
+    @JsonFormat(pattern = JsonDateFormats.DATE_TIME)
     private LocalDateTime updatedAt;
 
     @JsonProperty("deleted_at")
-    @JsonFormat(pattern = "yyyy-dd-MM HH:mm:ss")
+    @JsonFormat(pattern = JsonDateFormats.DATE_TIME)
     private LocalDateTime deletedAt;
 }
