@@ -1,4 +1,4 @@
-package br.com.anderson17ads.brazilbank.domain.exception;
+package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 public class ValidationError {
     private final String field;

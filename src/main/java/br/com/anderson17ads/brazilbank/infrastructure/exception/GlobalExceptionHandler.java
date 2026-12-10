@@ -1,8 +1,6 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
-import br.com.anderson17ads.brazilbank.domain.exception.ErrorResponse;
-import br.com.anderson17ads.brazilbank.domain.exception.ValidationError;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

@@ -1,4 +1,4 @@
-package br.com.anderson17ads.brazilbank.domain.exception;
+package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import java.time.Instant;
 import java.util.Collections;
