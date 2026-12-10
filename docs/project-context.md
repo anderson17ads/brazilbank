@@ -71,7 +71,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 7 | `OutboundCustomerMapper.toEntity`, `OutboundAccountMapper.toEntity` | Retornam o objeto de domínio, mas se chamam `toEntity` | Nome deveria ser `toDomain` |
 | 8 | `AccountResponse` | Campo `customerId` em camelCase no JSON | Resto da API usa snake_case (`customer_id`) |
 | 9 | `CustomerIdRequest` | Converte UUID e lança `IllegalStateException` | Pode usar `@PathVariable UUID id` direto e tratar `MethodArgumentTypeMismatchException` |
 | 10 | `Account` / `Customer` | Construtores vazios públicos e sem validação de invariantes | Permite criar objetos de domínio inválidos |

@@ -22,13 +22,13 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     public Customer save(Customer customer) {
         JpaCustomerEntity jpaCustomerEntity = new JpaCustomerEntity(customer);
         jpaCustomerRepository.save(jpaCustomerEntity);
-        return OutboundCustomerMapper.toEntity(jpaCustomerEntity);
+        return OutboundCustomerMapper.toDomain(jpaCustomerEntity);
     }
 
     @Override
     public Optional<Customer> findById(UUID id) {
         Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findById(id);
-        return jpaCustomerEntity.map(OutboundCustomerMapper::toEntity);
+        return jpaCustomerEntity.map(OutboundCustomerMapper::toDomain);
     }
 
     @Override
@@ -36,7 +36,7 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findByEmail(email);
 
         if (jpaCustomerEntity.isPresent()) {
-            return jpaCustomerEntity.map(OutboundCustomerMapper::toEntity);
+            return jpaCustomerEntity.map(OutboundCustomerMapper::toDomain);
         }
 
         return Optional.empty();
@@ -57,7 +57,7 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         return jpaCustomerRepository
                 .findAll()
                 .stream()
-                .map(OutboundCustomerMapper::toEntity)
+                .map(OutboundCustomerMapper::toDomain)
                 .collect(Collectors.toList());
     }
 

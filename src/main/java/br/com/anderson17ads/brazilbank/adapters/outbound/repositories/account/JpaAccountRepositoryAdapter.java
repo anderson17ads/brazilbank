@@ -21,13 +21,13 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     public Account save(Account account) {
         JpaAccountEntity entity = new JpaAccountEntity(account);
         jpaAccountRepository.save(entity);
-        return OutboundAccountMapper.toEntity(entity);
+        return OutboundAccountMapper.toDomain(entity);
     }
 
     @Override
     public Account findById(UUID id) {
         Optional<JpaAccountEntity> jpaAccountEntity = jpaAccountRepository.findById(id);
-        return jpaAccountEntity.map(OutboundAccountMapper::toEntity).orElse(null);
+        return jpaAccountEntity.map(OutboundAccountMapper::toDomain).orElse(null);
     }
 
     @Override
@@ -35,7 +35,7 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
         return jpaAccountRepository
                 .findAll()
                 .stream()
-                .map(OutboundAccountMapper::toEntity)
+                .map(OutboundAccountMapper::toDomain)
                 .collect(Collectors.toList());
     }
 

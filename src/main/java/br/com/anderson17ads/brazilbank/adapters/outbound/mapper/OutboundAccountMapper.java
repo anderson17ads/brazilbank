@@ -4,7 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaAccountEnti
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 
 public class OutboundAccountMapper {
-    public static Account toEntity(JpaAccountEntity entity) {
+    public static Account toDomain(JpaAccountEntity entity) {
         return new Account(
                 entity.getId(),
                 entity.getNumber(),
