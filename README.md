@@ -33,9 +33,14 @@ git clone https://github.com/your-username/brazilbank.git
 cd brazilbank
 ```
 
-### 2. Run PostgreSQL with Docker
-The database is managed via **Docker Compose**.  
-All configuration values are stored in the `.env` file at the project root.
+### 2. Configure environment variables
+Copy the example file and adjust the values (the `.env` file is not versioned):
+```bash
+cp .env.example .env
+```
+
+### 3. Run PostgreSQL with Docker
+The database is managed via **Docker Compose**, which reads its values from the `.env` file.
 
 Start the container:
 ```bash

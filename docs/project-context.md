@@ -74,11 +74,11 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 10 | `Account` / `Customer` | Construtores vazios públicos e sem validação de invariantes | Permite criar objetos de domínio inválidos |
 | 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
 | 12 | `application.yml` | `ddl-auto: update` e `show-sql: true` | Sem versionamento de schema; ok só em dev |
-| 13 | `.env` | Arquivo versionado no git | Projeto público: segredos não devem ir para o repositório. Versionar `.env.example` |
 | 14 | `src/test` | Sem testes | Testes são o principal diferencial para portfólio |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 21 | `JpaAccountEntity.type` | Enum sem `@Enumerated(EnumType.STRING)`: o JPA grava a posição (`0`, `1`, `2`) | Reordenar ou inserir um valor no `AccountType` muda o significado dos dados já gravados. Mudar para `STRING` exige migrar os dados existentes (fazer junto com o Flyway, item 12) |
 | 22 | Tabela `accounts` (banco) | Coluna `birth_date` órfã, criada pelo campo removido do `JpaAccountEntity` | `ddl-auto: update` cria colunas mas nunca remove; apagar via migration quando houver Flyway (item 12) |
+| 23 | `application-dev.yml` / `.env` | O yml lê `DB_PASS`, mas o `.env` define `DB_PASSWORD`; e o Spring Boot não carrega o `.env` sozinho (só o Docker Compose lê) | A aplicação ignora o `.env` e usa sempre os valores padrão do yml. Padronizar o nome (`DB_PASSWORD`) e carregar o `.env` (ex.: `spring.config.import: optional:file:.env[.properties]`) ou documentar o uso de variáveis na IDE |
 
 ## Decisões de arquitetura (ADR resumido)
 
