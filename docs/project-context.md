@@ -71,7 +71,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 5 | `FindByIdCustomerUseCaseAdapter` | Retorna `null` e campo não é `private final` | Risco de `NullPointerException`; deveria lançar `CustomerNotFoundException` |
 | 6 | `adapters/inbound/mapper/AccountMapper` e `adapters/outbound/mapper/AccountMapper` | Duas classes com o mesmo nome | Confunde imports; padronizar como `InboundAccountMapper` / `OutboundAccountMapper` |
 | 7 | `OutboundCustomerMapper.toEntity` | Retorna o objeto de domínio, mas se chama `toEntity` | Nome deveria ser `toDomain` |
 | 8 | `AccountResponse` | Campo `customerId` em camelCase no JSON | Resto da API usa snake_case (`customer_id`) |

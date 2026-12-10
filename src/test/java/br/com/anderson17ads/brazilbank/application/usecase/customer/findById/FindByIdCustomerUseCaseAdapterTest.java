@@ -1,0 +1,65 @@
+package br.com.anderson17ads.brazilbank.application.usecase.customer.findById;
+
+import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.customer.CustomerFactory;
+import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class FindByIdCustomerUseCaseAdapterTest {
+
+    @Mock
+    private CustomerRepository customerRepository;
+
+    private FindByIdCustomerUseCaseAdapter useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new FindByIdCustomerUseCaseAdapter(customerRepository);
+    }
+
+    @Test
+    void shouldReturnCustomerWhenIdExists() {
+        // given
+        UUID id = UUID.randomUUID();
+        Customer customer = new CustomerFactory().create(
+                "Maria Silva",
+                "maria.silva@example.com",
+                "654321",
+                "11987654321",
+                LocalDate.of(1990, 5, 15)
+        );
+        when(customerRepository.findById(id)).thenReturn(Optional.of(customer));
+
+        // when
+        Customer result = useCase.execute(id);
+
+        // then
+        assertThat(result).isSameAs(customer);
+    }
+
+    @Test
+    void shouldThrowCustomerNotFoundExceptionWhenIdDoesNotExist() {
+        // given
+        UUID id = UUID.randomUUID();
+        when(customerRepository.findById(id)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(id))
+                .isInstanceOf(CustomerNotFoundException.class)
+                .hasMessage(String.format("Customer %s not found", id));
+    }
+}
