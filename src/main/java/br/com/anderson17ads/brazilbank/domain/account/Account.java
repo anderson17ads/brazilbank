@@ -21,13 +21,19 @@ public class Account {
         String number,
         BigDecimal balance,
         UUID customerId,
-        AccountType type
+        AccountType type,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt,
+        LocalDateTime deletedAt
     ) {
         this.id = id;
         this.number = number;
         this.balance = balance;
         this.customerId = customerId;
         this.type = type;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.deletedAt = deletedAt;
     }
 
     public Account(

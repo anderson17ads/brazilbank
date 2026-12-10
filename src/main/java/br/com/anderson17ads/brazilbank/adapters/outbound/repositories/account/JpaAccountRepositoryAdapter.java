@@ -25,9 +25,9 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public Account findById(UUID id) {
-        Optional<JpaAccountEntity> jpaAccountEntity = jpaAccountRepository.findById(id);
-        return jpaAccountEntity.map(OutboundAccountMapper::toDomain).orElse(null);
+    public Optional<Account> findById(UUID id) {
+        return jpaAccountRepository.findById(id)
+                .map(OutboundAccountMapper::toDomain);
     }
 
     @Override

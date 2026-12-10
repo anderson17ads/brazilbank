@@ -77,8 +77,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 13 | `.env` | Arquivo versionado no git | Projeto público: segredos não devem ir para o repositório. Versionar `.env.example` |
 | 14 | `src/test` | Sem testes | Testes são o principal diferencial para portfólio |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 16 | `OutboundAccountMapper` / `Account` | `createdAt`, `updatedAt` e `deletedAt` são gravados no banco, mas não voltam na leitura (o `Account` não tem construtor com esses campos) | Dados persistidos são perdidos ao ler a conta; `Customer` já faz isso corretamente |
-| 17 | `AccountRepository.findById` / `JpaAccountRepositoryAdapter` | Retorna `Account` ou `null` (`.orElse(null)`) | Mesmo problema do antigo item 5; a porta deveria retornar `Optional<Account>`, como `CustomerRepository` |
+| 19 | `JpaAccountEntity` | Campo `birthDate` sobrando (provável cópia do `JpaCustomerEntity`) | Cria uma coluna `birth_date` sem sentido na tabela `accounts`; remover o campo (e a coluna, via migration, quando houver Flyway) |
+| 20 | `AccountResponse` | Não expõe `created_at`, `updated_at`, `deleted_at` | Inconsistente com `CustomerResponse`; os dados já existem no domínio desde a correção do antigo #16 |
 
 ## Decisões de arquitetura (ADR resumido)
 

@@ -10,7 +10,10 @@ public class OutboundAccountMapper {
                 entity.getNumber(),
                 entity.getBalance(),
                 entity.getCustomerId(),
-                entity.getType()
+                entity.getType(),
+                entity.getCreatedAt(),
+                entity.getUpdatedAt(),
+                entity.getDeletedAt()
         );
     }
 }
