@@ -2,5 +2,9 @@ spring:
   application:
     name: brazilbank
 
+  # Loads the .env file from the project root (when it exists) as a properties source.
+  config:
+    import: optional:file:.env[.properties]
+
   profiles:
     active: ${ACTIVE_PROFILE:dev}
