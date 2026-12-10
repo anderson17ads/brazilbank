@@ -19,7 +19,8 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Spring Boot | 2.7.18 | Última linha compatível com Java 8. Usa `javax.*`, **não** `jakarta.*` |
 | Spring Data JPA / Hibernate | via Boot | Somente na camada `adapters/outbound` |
 | Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
-| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` |
+| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
+| Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
@@ -128,6 +129,14 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
+
+## Banco de dados e migrations
+
+- O schema só muda por **migration Flyway**: novo arquivo `V<n>__<descricao_em_ingles>.sql` em `src/main/resources/db/migration`.
+- **Nunca editar** uma migration já commitada (o Flyway valida o checksum); corrigir sempre com uma nova versão.
+- Ao alterar uma `JpaXxxEntity`, criar a migration correspondente no mesmo commit; o `ddl-auto: validate` faz a aplicação falhar ao subir se entidade e banco divergirem.
+- Enums persistidos sempre com `@Enumerated(EnumType.STRING)`.
+- Migrations que transformam dados devem ser testadas contra um banco com dados (não só vazio).
 
 ## Testes
 

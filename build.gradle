@@ -28,6 +28,9 @@ dependencies {
     // Banco de dados PostgreSQL
     runtimeOnly 'org.postgresql:postgresql'
 
+    // Migrations versionadas do banco (src/main/resources/db/migration)
+    implementation 'org.flywaydb:flyway-core'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 

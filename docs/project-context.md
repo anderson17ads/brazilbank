@@ -45,7 +45,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
 1. **Base sólida**
    - Testes unitários para policies e use cases existentes.
    - Exceções de domínio específicas (`CustomerNotFoundException`, `CustomerAlreadyExistsException`...) no lugar de `IllegalStateException`.
-   - Migrations com **Flyway** (substituir `ddl-auto: update`).
+   - ~~Migrations com **Flyway** (substituir `ddl-auto: update`).~~ Feito.
    - Documentação da API com **springdoc-openapi** (versão 1.x, compatível com Boot 2.7).
 2. **Operações bancárias**
    - Depósito, saque e transferência (`Transaction` como novo módulo).
@@ -73,11 +73,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 10 | `Account` / `Customer` | Construtores vazios públicos e sem validação de invariantes | Permite criar objetos de domínio inválidos |
 | 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
-| 12 | `application.yml` | `ddl-auto: update` e `show-sql: true` | Sem versionamento de schema; ok só em dev |
 | 14 | `src/test` | Sem testes | Testes são o principal diferencial para portfólio |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 21 | `JpaAccountEntity.type` | Enum sem `@Enumerated(EnumType.STRING)`: o JPA grava a posição (`0`, `1`, `2`) | Reordenar ou inserir um valor no `AccountType` muda o significado dos dados já gravados. Mudar para `STRING` exige migrar os dados existentes (fazer junto com o Flyway, item 12) |
-| 22 | Tabela `accounts` (banco) | Coluna `birth_date` órfã, criada pelo campo removido do `JpaAccountEntity` | `ddl-auto: update` cria colunas mas nunca remove; apagar via migration quando houver Flyway (item 12) |
 
 ## Decisões de arquitetura (ADR resumido)
 

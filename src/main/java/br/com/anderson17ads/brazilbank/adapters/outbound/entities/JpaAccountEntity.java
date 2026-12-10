@@ -5,6 +5,8 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import lombok.*;
 
 import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Table;
@@ -25,6 +27,7 @@ public class JpaAccountEntity {
     private String number;
     private BigDecimal balance;
     private UUID customerId;
+    @Enumerated(EnumType.STRING)
     private AccountType type;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
