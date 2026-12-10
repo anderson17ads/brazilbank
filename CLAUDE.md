@@ -1,0 +1,153 @@
+# CLAUDE.md — Brazil Bank
+
+Guia para o Claude Code (e para qualquer dev) trabalhar neste repositório.
+Contexto de negócio, roadmap e débitos técnicos: @docs/project-context.md
+
+## Sobre o projeto
+
+Simulação de um banco digital construída para **estudo de Java** e como **portfólio profissional**.
+O código será lido por recrutadores e outros devs, então **clareza e consistência valem mais que esperteza**.
+No futuro o projeto deve lidar com **alto volume de processamento** (transações, extratos, processamento em lote/assíncrono).
+
+O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (princípio SOLID, regra da arquitetura, recurso da linguagem) de forma breve e didática.
+
+## Stack
+
+| Tecnologia | Versão | Observação |
+|---|---|---|
+| Java | **8** (toolchain Gradle) | Regra rígida — ver "Restrições do Java 8" |
+| Spring Boot | 2.7.18 | Última linha compatível com Java 8. Usa `javax.*`, **não** `jakarta.*` |
+| Spring Data JPA / Hibernate | via Boot | Somente na camada `adapters/outbound` |
+| Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
+| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` |
+| Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
+| Gradle | 8.14 (wrapper) | |
+| Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
+
+## Comandos
+
+```bash
+docker-compose up -d          # sobe o PostgreSQL
+./gradlew bootRun             # roda a API (porta 8080, profile dev)
+./gradlew build               # compila + testes
+./gradlew test                # apenas testes
+./gradlew test --tests "*CreateCustomerUseCaseAdapterTest"   # um teste
+```
+
+No Windows/PowerShell use `.\gradlew.bat`.
+
+## Arquitetura hexagonal (Ports & Adapters)
+
+Pacote raiz: `br.com.anderson17ads.brazilbank`
+
+```
+domain/                    Núcleo. Java puro, sem framework.
+  <modulo>/                Entidade, Factory, Repository (porta de saída), enums
+  <modulo>/policy/         Regras de negócio isoladas (uma regra por classe)
+  exception/               Exceções de domínio
+application/               Orquestração dos casos de uso. Java puro.
+  command/<modulo>/        Objetos de entrada imutáveis dos casos de uso
+  usecase/<modulo>/<acao>/ XxxUseCase (porta de entrada) + XxxUseCaseAdapter (implementação)
+adapters/
+  inbound/                 Quem chama a aplicação (HTTP)
+    controllers/           @RestController — só traduz HTTP <-> use case
+    dto/<modulo>/          Request/Response (Lombok + Bean Validation + @JsonProperty)
+    mapper/                Request -> Command, Domain -> Response
+    paths/ApiPaths         Constantes de rotas
+  outbound/                O que a aplicação chama (banco)
+    entities/              JpaXxxEntity (@Entity)
+    repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
+    mapper/                JpaEntity <-> Domain
+infrastructure/
+  config/<modulo>/         @Configuration que instancia os beans (Factory, Policy, Repository, UseCase)
+  exception/               GlobalExceptionHandler (@RestControllerAdvice)
+```
+
+### Regra de dependência (inegociável)
+
+```
+adapters  ──►  application  ──►  domain
+infrastructure ──► (todos, apenas para montar os beans)
+```
+
+- `domain` **não importa nada** de `application`, `adapters`, `infrastructure`, Spring, JPA, Jackson ou Lombok.
+- `application` importa apenas `domain` (e `java.*`).
+- Classes de `domain` e `application` **não têm anotações Spring** (`@Service`, `@Component`, `@Autowired`...). Elas são registradas como `@Bean` em `infrastructure/config/<modulo>/`.
+- Controllers nunca acessam repositórios diretamente; sempre passam por um use case.
+- Entidades JPA nunca saem da camada `adapters/outbound`; entidades de domínio nunca são serializadas direto na API (use Response DTO).
+
+### Fluxo de uma requisição
+
+```
+HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(command)
+     -> Policies.validate(...) -> Factory.create(...) -> Repository (porta)
+     -> JpaRepositoryAdapter -> OutboundMapper -> JpaRepository -> PostgreSQL
+     <- Domain <- InboundMapper.toResponse(domain) <- ResponseEntity
+```
+
+## Convenções de nomenclatura
+
+| Artefato | Padrão | Exemplo |
+|---|---|---|
+| Porta de entrada | `<Acao><Modulo>UseCase` | `CreateCustomerUseCase` |
+| Implementação do use case | `<Acao><Modulo>UseCaseAdapter` | `CreateCustomerUseCaseAdapter` |
+| Command | `<Acao><Modulo>Command` | `CreateCustomerCommand` |
+| Porta de saída | `<Modulo>Repository` (no `domain`) | `CustomerRepository` |
+| Adapter de persistência | `Jpa<Modulo>RepositoryAdapter` | `JpaCustomerRepositoryAdapter` |
+| Entidade JPA | `Jpa<Modulo>Entity` | `JpaCustomerEntity` |
+| Regra de negócio | `<Descricao>Policy`, método `validate(...)` ou `generate()` | `MaxAccountsPerCustomerPolicy` |
+| Mappers | `Inbound<Modulo>Mapper` / `Outbound<Modulo>Mapper` | `InboundCustomerMapper` |
+| DTOs | `<Modulo>Request` / `<Modulo>Response` | `CustomerRequest` |
+| Config de beans | `<Modulo><Tipo>Config` | `CustomerUseCaseConfig` |
+
+- Código, nomes, mensagens de erro e commits em **inglês**. Documentação pode ser em português.
+- JSON da API em **snake_case** via `@JsonProperty` (ex.: `birth_date`, `customer_id`).
+- Commits curtos no imperativo/gerúndio em inglês, seguindo o histórico (`Creating ...`, `Adding ...`).
+
+## Restrições do Java 8 (o build falha se violar)
+
+Não usar: `var`, `record`, text blocks (`"""`), switch expressions, `instanceof` com pattern,
+`List.of`/`Set.of`/`Map.of`, `Stream.toList()`, `Optional.isEmpty()`, `Optional.orElseThrow()` sem argumento,
+`Optional.ifPresentOrElse`/`or`/`stream`, `String.isBlank()`/`strip()`/`repeat()`/`lines()`, `jakarta.*`.
+
+Usar no lugar: tipo explícito, classe imutável com `final` + getters, `Arrays.asList`/`Collections.unmodifiableList`,
+`.collect(Collectors.toList())`, `!optional.isPresent()`, `orElseThrow(() -> new XxxException(...))`,
+`str.trim().isEmpty()`, `javax.persistence` / `javax.validation`.
+
+Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional` (como retorno, nunca como campo/parâmetro), `java.time`.
+
+## Clean Code e SOLID no projeto
+
+- **SRP**: uma regra de negócio = uma `Policy`; um caso de uso = uma classe com um único método `execute`.
+- **OCP**: nova regra entra como nova `Policy` injetada, sem alterar as existentes.
+- **DIP**: use cases dependem de interfaces do `domain` (`CustomerRepository`), nunca de `Jpa*`.
+- **ISP**: cada use case tem sua própria interface; controllers injetam só o que usam.
+- Injeção **sempre por construtor**, campos `private final`. Nada de `@Autowired` em campo.
+- Métodos pequenos, nomes que revelam intenção, sem comentários óbvios, sem números mágicos (use constantes).
+- Dinheiro sempre `BigDecimal` (nunca `double`/`float`); comparar com `compareTo`, não `equals`.
+- IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
+- Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
+- Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
+
+## Testes
+
+- Pasta `src/test/java` espelhando o pacote de produção.
+- `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
+- Controllers: `@WebMvcTest` + `MockMvc`. Repositórios: `@DataJpaTest` (quando houver banco de teste).
+- Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
+- Toda nova Policy e todo novo UseCase deve vir acompanhado de teste.
+
+## Skills disponíveis (`.claude/skills/`)
+
+- `/new-use-case` — cria um caso de uso ponta a ponta (command, porta, implementação, bean, endpoint, DTOs, mappers, teste).
+- `/new-domain-module` — cria um novo módulo/agregado de domínio (ex.: `transaction`) com todas as camadas.
+- `/new-policy` — cria uma regra de negócio isolada e a pluga no use case.
+- `/write-tests` — escreve testes unitários/web seguindo o padrão do projeto.
+- `/review-architecture` — revisa as mudanças contra hexagonal, SOLID, Clean Code e Java 8.
+
+## Ao finalizar uma mudança
+
+1. `./gradlew build` passa (compilação Java 8 + testes).
+2. Nenhum import proibido em `domain`/`application`.
+3. Novo endpoint documentado no `README.md` (seção "Example Endpoints").
+4. Débitos técnicos encontrados e não resolvidos anotados em `docs/project-context.md`.

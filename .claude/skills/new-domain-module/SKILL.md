@@ -1,0 +1,47 @@
+---
+name: new-domain-module
+description: Cria um novo módulo/agregado de domínio no Brazil Bank com todas as camadas hexagonais (entidade, factory, porta Repository, entidade JPA, Spring Data repository, adapter, mappers, configs). Use quando o usuário quiser introduzir um novo conceito de negócio, como Transaction, Card, Loan, Statement.
+argument-hint: <NomeDoModulo> (ex.: Transaction)
+---
+
+# Novo módulo de domínio
+
+Módulo: `$ARGUMENTS`. Antes de gerar, confirme com o usuário: **campos, tipos, relacionamentos e regras de negócio iniciais**. Sugira Value Objects quando fizer sentido (ex.: `Money`), mas não os crie sem confirmação.
+
+Use `customer` como modelo de referência — leia os arquivos antes de escrever.
+Pacote raiz `<root>` = `br.com.anderson17ads.brazilbank`; `<m>` = módulo em minúsculo; `<M>` = PascalCase.
+
+## Estrutura a criar
+
+### Domínio (Java puro — zero imports de framework)
+- `<root>/domain/<m>/<M>.java` — entidade com campos `private`, `id UUID`, `createdAt/updatedAt/deletedAt LocalDateTime`, métodos `create()/update()/delete()` como em `Customer`. Comportamentos de negócio são **métodos da entidade** que protegem invariantes (ex.: `withdraw` lança exceção se saldo insuficiente). Sem setters públicos.
+- `<root>/domain/<m>/<M>Factory.java` — `create(...)` que instancia e chama `create()`.
+- `<root>/domain/<m>/<M>Repository.java` — interface (porta de saída) só com os métodos que os use cases precisam.
+- Enums em `<root>/domain/<m>/`, policies em `<root>/domain/<m>/policy/`.
+- Exceções em `<root>/domain/exception/` (ou `<root>/domain/<m>/exception/`) estendendo `DomainException`.
+
+### Persistência (`adapters/outbound`)
+- `entities/Jpa<M>Entity.java` — `@Entity @Table(name = "<m>s")`, Lombok `@Getter @Setter @NoArgsConstructor`, `javax.persistence.*`, construtor a partir do domínio. `BigDecimal` com `@Column(precision = 19, scale = 2)`.
+- `repositories/<m>/Jpa<M>Repository.java` — `extends JpaRepository<Jpa<M>Entity, UUID>`.
+- `repositories/<m>/Jpa<M>RepositoryAdapter.java` — `implements <M>Repository`, converte via mapper. Use o valor retornado por `save(...)`.
+- `mapper/Outbound<M>Mapper.java` — `toDomain(Jpa<M>Entity)` e `toJpaEntity(<M>)` (static).
+
+### Configuração (`infrastructure/config/<m>/`)
+- `<M>FactoryConfig`, `<M>RepositoryConfig`, `<M>PolicyConfig` (se houver policies), `<M>UseCaseConfig` — `@Configuration` + `@Bean` retornando tipos do domínio/interfaces.
+
+### Entrada (`adapters/inbound`)
+- Adicionar constante em `paths/ApiPaths.java`.
+- `controllers/<M>Controller.java`, `dto/<m>/<M>Request|Response.java`, `mapper/Inbound<M>Mapper.java`.
+
+### Casos de uso
+Para cada ação inicial (normalmente create + list + findById), siga a skill `new-use-case`.
+
+## Considerações de alto volume (o projeto vai processar muito)
+- Operações que alteram saldo: `@Transactional` no **adapter/infra**, nunca no domínio; considerar `@Version` (lock otimista) na entidade JPA.
+- Listagens: preferir paginação desde o início (`Pageable` fica no adapter; a porta do domínio recebe `page`/`size` simples).
+- Índices nas colunas usadas em busca (`@Table(indexes = ...)`).
+
+## Final
+- Testes unitários de entidade, factory, policies e use cases.
+- Atualizar `docs/project-context.md` (seção "Domínio atual" e linguagem ubíqua) e `README.md`.
+- `./gradlew build` deve passar.
