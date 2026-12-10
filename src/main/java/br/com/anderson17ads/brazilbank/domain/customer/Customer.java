@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.customer;
 
+import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -15,8 +17,10 @@ public class Customer {
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;
 
-    public Customer() {}
-
+    /**
+     * Rebuilds a customer that already exists (e.g. loaded from the database).
+     * No validation here: persisted data must always be readable, even if rules change later.
+     */
     public Customer(
             UUID id,
             String name,
@@ -39,6 +43,9 @@ public class Customer {
         this.deletedAt = deletedAt;
     }
 
+    /**
+     * Creates a new customer, guaranteeing it starts in a valid state.
+     */
     public Customer(
             String name,
             String email,
@@ -46,11 +53,28 @@ public class Customer {
             String phone,
             LocalDate birthDate
     ) {
-        this.name = name;
-        this.email = email;
-        this.document = document;
-        this.phone = phone;
-        this.birthDate = birthDate;
+        this.name = requireText(name, "name");
+        this.email = requireText(email, "email");
+        this.document = requireText(document, "document");
+        this.phone = requireText(phone, "phone");
+        this.birthDate = requireValidBirthDate(birthDate);
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new InvalidCustomerException(String.format("Customer %s is required", field));
+        }
+        return value;
+    }
+
+    private static LocalDate requireValidBirthDate(LocalDate birthDate) {
+        if (birthDate == null) {
+            throw new InvalidCustomerException("Customer birth date is required");
+        }
+        if (birthDate.isAfter(LocalDate.now())) {
+            throw new InvalidCustomerException("Customer birth date cannot be in the future");
+        }
+        return birthDate;
     }
 
     public void create() {
