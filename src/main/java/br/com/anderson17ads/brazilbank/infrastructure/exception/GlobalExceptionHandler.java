@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
+import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +25,17 @@ public class GlobalExceptionHandler {
         EXPECTED_TYPES.put("UUID", "valid UUID format (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)");
     }
 
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
+        return buildDomainErrorResponse(e, HttpStatus.NOT_FOUND);
+    }
+
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomainException(DomainException e) {
-        HttpStatus status = HttpStatus.UNPROCESSABLE_ENTITY;
+        return buildDomainErrorResponse(e, HttpStatus.UNPROCESSABLE_ENTITY);
+    }
 
+    private static ResponseEntity<ErrorResponse> buildDomainErrorResponse(DomainException e, HttpStatus status) {
         return ResponseEntity
                 .status(status)
                 .body(ErrorMapper.toResponse(e, status));
