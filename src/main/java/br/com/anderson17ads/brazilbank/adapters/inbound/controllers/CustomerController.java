@@ -1,6 +1,5 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
-import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerIdRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundCustomerMapper;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import javax.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.UUID;
 
 @RequestMapping(ApiPaths.CUSTOMER)
 @RestController
@@ -59,10 +59,9 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<CustomerResponse> findById(@Valid @PathVariable String id) {
-        CustomerIdRequest request = new CustomerIdRequest(id);
+    public ResponseEntity<CustomerResponse> findById(@PathVariable UUID id) {
         CustomerResponse response = InboundCustomerMapper.toResponse(
-                findByIdCustomerUseCase.execute(request.toUUID())
+                findByIdCustomerUseCase.execute(id)
         );
 
         return ResponseEntity.ok(response);

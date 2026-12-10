@@ -71,7 +71,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 9 | `CustomerIdRequest` | Converte UUID e lança `IllegalStateException` | Pode usar `@PathVariable UUID id` direto e tratar `MethodArgumentTypeMismatchException` |
 | 10 | `Account` / `Customer` | Construtores vazios públicos e sem validação de invariantes | Permite criar objetos de domínio inválidos |
 | 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
 | 12 | `application.yml` | `ddl-auto: update` e `show-sql: true` | Sem versionamento de schema; ok só em dev |

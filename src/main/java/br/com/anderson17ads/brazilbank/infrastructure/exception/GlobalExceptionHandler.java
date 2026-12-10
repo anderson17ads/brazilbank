@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -41,11 +42,21 @@ public class GlobalExceptionHandler {
                 .body(ErrorMapper.toResponse(e, status));
     }
 
-    @ExceptionHandler(IllegalStateException.class)
-    public ResponseEntity<ErrorResponse> handleIllegalStateException(IllegalStateException e) {
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleMethodArgumentTypeMismatchException(MethodArgumentTypeMismatchException e) {
+        String requiredType = e.getRequiredType() != null
+                ? e.getRequiredType().getSimpleName()
+                : "unknown";
+
+        String message = String.format(
+                "Invalid value for parameter '%s'. Expected type is %s.",
+                e.getName(),
+                EXPECTED_TYPES.getOrDefault(requiredType, requiredType)
+        );
+
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
-                e.getMessage(),
+                message,
                 Collections.emptyList()
         );
 
