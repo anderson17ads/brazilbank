@@ -1,5 +1,7 @@
-package br.com.anderson17ads.brazilbank.domain.exception;
+package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
+import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
+import br.com.anderson17ads.brazilbank.domain.exception.ErrorResponse;
 import org.springframework.http.HttpStatus;
 
 public class ErrorMapper {

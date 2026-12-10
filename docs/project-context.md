@@ -71,8 +71,7 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 1 | `domain/exception/ErrorMapper` | Importa `org.springframework.http.HttpStatus` | Domínio dependendo de framework quebra a regra de dependência da hexagonal |
-| 2 | `domain/exception/ErrorResponse`, `ErrorMapper` | Formato de resposta HTTP dentro do domínio | São detalhes de apresentação; pertencem a `adapters/inbound` ou `infrastructure/exception` |
+| 2 | `domain/exception/ErrorResponse`, `ValidationError` | Formato de resposta HTTP dentro do domínio (o `ErrorMapper` já foi movido para `infrastructure/exception`) | São detalhes de apresentação; pertencem a `adapters/inbound` ou `infrastructure/exception` |
 | 3 | `DomainException(status)` | Exceção de domínio carrega status HTTP | O domínio não deveria conhecer HTTP; o handler mapeia exceção -> status |
 | 4 | Policies | Lançam `IllegalStateException` genérica | Sem semântica: tudo vira 400, inclusive "não encontrado" (deveria ser 404) |
 | 5 | `FindByIdCustomerUseCaseAdapter` | Retorna `null` e campo não é `private final` | Risco de `NullPointerException`; deveria lançar `CustomerNotFoundException` |
