@@ -6,7 +6,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import java.util.List;
 
 public class ListAccountUseCaseAdapter implements ListAccountUseCase {
-    AccountRepository accountRepository;
+    private final AccountRepository accountRepository;
 
     public ListAccountUseCaseAdapter(AccountRepository accountRepository) {
         this.accountRepository = accountRepository;

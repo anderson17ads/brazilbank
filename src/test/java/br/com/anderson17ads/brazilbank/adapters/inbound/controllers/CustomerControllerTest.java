@@ -4,27 +4,42 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.create.Creat
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(CustomerController.class)
 class CustomerControllerTest {
+
+    private static final String VALID_CREATE_BODY = "{"
+            + "\"name\": \"Maria Silva\", "
+            + "\"email\": \"maria.silva@example.com\", "
+            + "\"document\": \"654321\", "
+            + "\"phone\": \"11987654321\", "
+            + "\"birth_date\": \"1990-05-15\""
+            + "}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -87,5 +102,88 @@ class CustomerControllerTest {
                 ));
 
         verify(findByIdCustomerUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnCreatedWithLocationWhenCustomerIsCreated() throws Exception {
+        // given
+        UUID id = UUID.randomUUID();
+        when(createCustomerUseCase.execute(any(CreateCustomerCommand.class))).thenReturn(new Customer(
+                id, "Maria Silva", "maria.silva@example.com", "654321", "11987654321",
+                LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
+        ));
+
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/customers/" + id))
+                .andExpect(jsonPath("$.birth_date").value("1990-05-15"))
+                .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWithFieldErrorsWhenRequiredFieldsAreMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.errors", hasSize(5)));
+
+        verify(createCustomerUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenBirthDateHasInvalidFormat() throws Exception {
+        // given
+        String body = VALID_CREATE_BODY.replace("1990-05-15", "15/05/1990");
+
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Invalid value for field 'birth_date'. Expected type is format yyyy-MM-dd."));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenBodyIsMalformedJson() throws Exception {
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content("{ not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Malformed JSON request"));
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenEmailIsAlreadyRegistered() throws Exception {
+        // given
+        when(createCustomerUseCase.execute(any(CreateCustomerCommand.class)))
+                .thenThrow(new CustomerAlreadyExistsException("maria.silva@example.com"));
+
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Customer maria.silva@example.com already exists"));
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenDomainRejectsTheCustomer() throws Exception {
+        // given
+        when(createCustomerUseCase.execute(any(CreateCustomerCommand.class)))
+                .thenThrow(new InvalidCustomerException("Customer birth date cannot be in the future"));
+
+        // when / then
+        mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Customer birth date cannot be in the future"));
+    }
+
+    @Test
+    void shouldReturnUnexpectedErrorWhenAnUnhandledExceptionOccurs() throws Exception {
+        // given
+        when(listCustomerUseCase.execute()).thenThrow(new RuntimeException("boom"));
+
+        // when / then
+        mockMvc.perform(get("/customers"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500));
     }
 }

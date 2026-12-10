@@ -72,9 +72,9 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
 | 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
-| 14 | `src/test` | Cobertura parcial (32 testes): faltam as policies, os use cases de criar/listar, o `AccountController` e o `GlobalExceptionHandler` para erros de validação | Testes são o principal diferencial para portfólio |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais (ex.: `account.deposit(...)` atualiza `updatedAt`) |
+| 25 | `InboundAccountMapper.toCommand` | `AccountType.valueOf("FOO")` lança `IllegalArgumentException` e a API responde **500** para um tipo de conta inválido | Erro do cliente aparecendo como erro do servidor. Teste já escrito e desativado: `AccountControllerTest.shouldReturnBadRequestWhenTypeIsNotAValidAccountType` |
 
 ## Decisões de arquitetura (ADR resumido)
 

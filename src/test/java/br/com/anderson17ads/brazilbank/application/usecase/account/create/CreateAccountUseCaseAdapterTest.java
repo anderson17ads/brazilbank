@@ -1,0 +1,103 @@
+package br.com.anderson17ads.brazilbank.application.usecase.account.create;
+
+import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
+import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
+import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
+import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
+import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
+import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CreateAccountUseCaseAdapterTest {
+
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final CreateAccountCommand COMMAND =
+            new CreateAccountCommand(new BigDecimal("500.00"), CUSTOMER_ID, AccountType.CHECKING);
+
+    @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private CustomerRepository customerRepository;
+
+    private CreateAccountUseCaseAdapter useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new CreateAccountUseCaseAdapter(
+                accountRepository,
+                new AccountFactory(),
+                new AccountNumberPolicy(),
+                new CheckCustomerExistsByUuidPolicy(customerRepository),
+                new MaxAccountsPerCustomerPolicy(accountRepository)
+        );
+    }
+
+    @Test
+    void shouldOpenAccountWhenCustomerExistsAndIsBelowTheLimit() {
+        // given
+        when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
+        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(0L);
+        when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        Account result = useCase.execute(COMMAND);
+
+        // then
+        ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository).save(saved.capture());
+
+        assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(saved.getValue().getBalance()).isEqualByComparingTo(COMMAND.getBalance());
+        assertThat(saved.getValue().getType()).isEqualTo(AccountType.CHECKING);
+        assertThat(saved.getValue().getNumber()).isNotBlank();
+        assertThat(saved.getValue().getCreatedAt()).isNotNull();
+        assertThat(result).isSameAs(saved.getValue());
+    }
+
+    @Test
+    void shouldNotOpenAccountWhenCustomerDoesNotExist() {
+        // given
+        when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(false);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(COMMAND))
+                .isInstanceOf(CustomerNotFoundException.class);
+
+        verify(accountRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotOpenAccountWhenCustomerAlreadyHasTheMaximumNumberOfAccounts() {
+        // given
+        when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
+        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(3L);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(COMMAND))
+                .isInstanceOf(MaxAccountsPerCustomerExceededException.class);
+
+        verify(accountRepository, never()).save(any());
+    }
+}
