@@ -71,7 +71,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 3 | `DomainException(status)` | Exceção de domínio carrega status HTTP | O domínio não deveria conhecer HTTP; o handler mapeia exceção -> status |
 | 4 | Policies | Lançam `IllegalStateException` genérica | Sem semântica: tudo vira 400, inclusive "não encontrado" (deveria ser 404) |
 | 5 | `FindByIdCustomerUseCaseAdapter` | Retorna `null` e campo não é `private final` | Risco de `NullPointerException`; deveria lançar `CustomerNotFoundException` |
 | 6 | `adapters/inbound/mapper/AccountMapper` e `adapters/outbound/mapper/AccountMapper` | Duas classes com o mesmo nome | Confunde imports; padronizar como `InboundAccountMapper` / `OutboundAccountMapper` |

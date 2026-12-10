@@ -26,9 +26,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomainException(DomainException e) {
+        HttpStatus status = HttpStatus.UNPROCESSABLE_ENTITY;
+
         return ResponseEntity
-                .status(e.getStatus())
-                .body(ErrorMapper.toResponse(e));
+                .status(status)
+                .body(ErrorMapper.toResponse(e, status));
     }
 
     @ExceptionHandler(IllegalStateException.class)
