@@ -21,6 +21,9 @@ public class InboundAccountMapper {
         response.setBalance(account.getBalance());
         response.setCustomerId(account.getCustomerId());
         response.setType(account.getType());
+        response.setCreatedAt(account.getCreatedAt());
+        response.setUpdatedAt(account.getUpdatedAt());
+        response.setDeletedAt(account.getDeletedAt());
 
         return response;
     }

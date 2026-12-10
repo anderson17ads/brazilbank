@@ -77,8 +77,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 13 | `.env` | Arquivo versionado no git | Projeto público: segredos não devem ir para o repositório. Versionar `.env.example` |
 | 14 | `src/test` | Sem testes | Testes são o principal diferencial para portfólio |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 19 | `JpaAccountEntity` | Campo `birthDate` sobrando (provável cópia do `JpaCustomerEntity`) | Cria uma coluna `birth_date` sem sentido na tabela `accounts`; remover o campo (e a coluna, via migration, quando houver Flyway) |
-| 20 | `AccountResponse` | Não expõe `created_at`, `updated_at`, `deleted_at` | Inconsistente com `CustomerResponse`; os dados já existem no domínio desde a correção do antigo #16 |
+| 21 | `JpaAccountEntity.type` | Enum sem `@Enumerated(EnumType.STRING)`: o JPA grava a posição (`0`, `1`, `2`) | Reordenar ou inserir um valor no `AccountType` muda o significado dos dados já gravados. Mudar para `STRING` exige migrar os dados existentes (fazer junto com o Flyway, item 12) |
+| 22 | Tabela `accounts` (banco) | Coluna `birth_date` órfã, criada pelo campo removido do `JpaAccountEntity` | `ddl-auto: update` cria colunas mas nunca remove; apagar via migration quando houver Flyway (item 12) |
 
 ## Decisões de arquitetura (ADR resumido)
 

@@ -144,14 +144,20 @@ Content-Type: application/json
     "number": "3332ba32-a",
     "balance": 20.00,
     "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
-    "type": "CHECKING"
+    "type": "CHECKING",
+    "created_at": "2025-09-30 01:07:05",
+    "updated_at": null,
+    "deleted_at": null
   },
   {
     "id": "ac59e405-b53d-418e-ae0b-fb7a6102055f",
     "number": "d3942fd2-1",
     "balance": 20.00,
     "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
-    "type": "CHECKING"
+    "type": "CHECKING",
+    "created_at": "2025-09-30 01:07:05",
+    "updated_at": null,
+    "deleted_at": null
   }
 ]
 ```
