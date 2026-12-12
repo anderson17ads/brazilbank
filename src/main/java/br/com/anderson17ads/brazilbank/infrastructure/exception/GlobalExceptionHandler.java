@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -112,8 +113,18 @@ public class GlobalExceptionHandler {
                 ? "unknow"
                 : invalidFormat.getPath().get(0).getFieldName();
 
-        String targetType = invalidFormat.getTargetType() != null
-                ? invalidFormat.getTargetType().getSimpleName()
+        Class<?> targetClass = invalidFormat.getTargetType();
+
+        if (targetClass != null && targetClass.isEnum()) {
+            return String.format(
+                    "Invalid value for field '%s'. Expected one of %s.",
+                    fieldName,
+                    Arrays.toString(targetClass.getEnumConstants())
+            );
+        }
+
+        String targetType = targetClass != null
+                ? targetClass.getSimpleName()
                 : "unknow";
 
         String expectedTargetType = EXPECTED_TYPES.getOrDefault(targetType, targetType);

@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.dto.account;
 
+import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
-import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -17,6 +17,6 @@ public class AccountRequest {
     @JsonProperty("customer_id")
     private UUID customerId;
 
-    @NotBlank(message = "Type cannot be null")
-    private String type;
+    @NotNull(message = "Type cannot be null")
+    private AccountType type;
 }

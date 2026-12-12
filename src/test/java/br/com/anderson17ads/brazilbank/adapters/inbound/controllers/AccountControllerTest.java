@@ -7,7 +7,6 @@ import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -87,7 +86,6 @@ class AccountControllerTest {
     }
 
     @Test
-    @Disabled("Known bug (debt #25): AccountType.valueOf throws IllegalArgumentException and the API returns 500")
     void shouldReturnBadRequestWhenTypeIsNotAValidAccountType() throws Exception {
         // given
         String body = String.format(
@@ -96,7 +94,11 @@ class AccountControllerTest {
 
         // when / then
         mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Invalid value for field 'type'. Expected one of [CHECKING, SAVINGS, PAYROLL]."));
+
+        verify(createAccountUseCase, never()).execute(any());
     }
 
     @Test

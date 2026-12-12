@@ -4,7 +4,6 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountReque
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
-import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -38,7 +37,7 @@ public class InboundAccountMapper {
         return new CreateAccountCommand(
                 request.getBalance(),
                 request.getCustomerId(),
-                AccountType.valueOf(request.getType())
+                request.getType()
         );
     }
 }
