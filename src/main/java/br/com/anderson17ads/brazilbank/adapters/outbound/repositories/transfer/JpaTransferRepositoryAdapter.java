@@ -5,6 +5,9 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundTransfer
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
 
+import java.util.Optional;
+import java.util.UUID;
+
 public class JpaTransferRepositoryAdapter implements TransferRepository {
     private final JpaTransferRepository jpaTransferRepository;
 
@@ -16,5 +19,10 @@ public class JpaTransferRepositoryAdapter implements TransferRepository {
     public Transfer save(Transfer transfer) {
         JpaTransferEntity saved = jpaTransferRepository.save(new JpaTransferEntity(transfer));
         return OutboundTransferMapper.toDomain(saved);
+    }
+
+    @Override
+    public Optional<Transfer> findById(UUID id) {
+        return jpaTransferRepository.findById(id).map(OutboundTransferMapper::toDomain);
     }
 }

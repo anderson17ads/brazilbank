@@ -2,10 +2,12 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.TransferNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +26,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +47,9 @@ class TransferControllerTest {
     @MockBean
     private CreateTransferUseCase createTransferUseCase;
 
+    @MockBean
+    private FindByIdTransferUseCase findByIdTransferUseCase;
+
     @Test
     void shouldReturnCreatedWithTransferWhenTransferSucceeds() throws Exception {
         // given
@@ -54,6 +61,7 @@ class TransferControllerTest {
         // when / then
         mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/transfers/" + transferId))
                 .andExpect(jsonPath("$.id").value(transferId.toString()))
                 .andExpect(jsonPath("$.source_account_id").value(SOURCE_ID.toString()))
                 .andExpect(jsonPath("$.target_account_id").value(TARGET_ID.toString()))
@@ -111,5 +119,32 @@ class TransferControllerTest {
         // when / then
         mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnTransferWhenIdExists() throws Exception {
+        // given
+        UUID transferId = UUID.randomUUID();
+        when(findByIdTransferUseCase.execute(transferId)).thenReturn(new Transfer(
+                transferId, SOURCE_ID, TARGET_ID, new BigDecimal("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+        ));
+
+        // when / then
+        mockMvc.perform(get("/transfers/{id}", transferId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(transferId.toString()))
+                .andExpect(jsonPath("$.source_account_id").value(SOURCE_ID.toString()));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenTransferDoesNotExist() throws Exception {
+        // given
+        UUID transferId = UUID.randomUUID();
+        when(findByIdTransferUseCase.execute(transferId)).thenThrow(new TransferNotFoundException(transferId));
+
+        // when / then
+        mockMvc.perform(get("/transfers/{id}", transferId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(String.format("Transfer %s not found", transferId)));
     }
 }

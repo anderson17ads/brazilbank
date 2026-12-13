@@ -199,7 +199,7 @@ Content-Type: application/json
   "amount": 50.00
 }
 ```
-**Response Example** (`201 Created`)
+**Response Example** (`201 Created`, with header `Location: /accounts/{id}/transactions/{transactionId}`)
 ```json
 {
   "id": "93140392-1449-4afe-9be9-ac708ee13795",
@@ -230,7 +230,7 @@ Content-Type: application/json
   "amount": 30.00
 }
 ```
-**Response Example** (`201 Created`)
+**Response Example** (`201 Created`, with header `Location: /accounts/{id}/transactions/{transactionId}`)
 ```json
 {
   "id": "377a8210-68e6-4d6d-b5f8-c99de4a2007b",
@@ -294,6 +294,13 @@ GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions?page=0&size=20
 | `400` | `page` or `size` out of range or not a number |
 | `404` | Account not found |
 
+### Find a transaction of an account
+```http
+GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions/377a8210-68e6-4d6d-b5f8-c99de4a2007b
+```
+Returns the transaction in the same format as the statement items (`200 OK`).
+A transaction that exists but belongs to another account is reported as `404`.
+
 ### Transfer between accounts
 Moves money from one account to another in a single database transaction: debits the source, credits the target
 and records a `TRANSFER_OUT` transaction on the source and a `TRANSFER_IN` on the target, both linked by `transfer_id`.
@@ -308,7 +315,7 @@ Content-Type: application/json
   "amount": 25.00
 }
 ```
-**Response Example** (`201 Created`)
+**Response Example** (`201 Created`, with header `Location: /transfers/{id}`)
 ```json
 {
   "id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe",
@@ -324,6 +331,14 @@ Content-Type: application/json
 | `400` | `source_account_id`, `target_account_id` or `amount` missing or malformed |
 | `404` | Source or target account not found |
 | `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; or not enough balance in the source |
+
+---
+
+### Find a transfer
+```http
+GET /transfers/699a4d04-dfee-431e-9f0a-f070fa04e2fe
+```
+Returns the transfer in the same format as the creation response (`200 OK`), or `404` if it does not exist.
 
 ---
 

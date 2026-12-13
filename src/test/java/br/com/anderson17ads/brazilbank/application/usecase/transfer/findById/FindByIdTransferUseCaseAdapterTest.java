@@ -1,0 +1,61 @@
+package br.com.anderson17ads.brazilbank.application.usecase.transfer.findById;
+
+import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
+import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.TransferNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class FindByIdTransferUseCaseAdapterTest {
+
+    private static final UUID TRANSFER_ID = UUID.randomUUID();
+
+    @Mock
+    private TransferRepository transferRepository;
+
+    private FindByIdTransferUseCaseAdapter useCase;
+
+    @BeforeEach
+    void setUp() {
+        useCase = new FindByIdTransferUseCaseAdapter(transferRepository);
+    }
+
+    @Test
+    void shouldReturnTransferWhenIdExists() {
+        // given
+        Transfer transfer = new Transfer(
+                TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("25.00"), LocalDateTime.now()
+        );
+        when(transferRepository.findById(TRANSFER_ID)).thenReturn(Optional.of(transfer));
+
+        // when
+        Transfer result = useCase.execute(TRANSFER_ID);
+
+        // then
+        assertThat(result).isSameAs(transfer);
+    }
+
+    @Test
+    void shouldThrowNotFoundWhenTransferDoesNotExist() {
+        // given
+        when(transferRepository.findById(TRANSFER_ID)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(TRANSFER_ID))
+                .isInstanceOf(TransferNotFoundException.class)
+                .hasMessage(String.format("Transfer %s not found", TRANSFER_ID));
+    }
+}

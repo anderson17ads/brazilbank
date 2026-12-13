@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -41,5 +42,10 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
                 .collect(Collectors.toList());
 
         return new PageResult<>(content, page, size, result.getTotalElements());
+    }
+
+    @Override
+    public Optional<Transaction> findByIdAndAccountId(UUID id, UUID accountId) {
+        return jpaTransactionRepository.findByIdAndAccountId(id, accountId).map(OutboundTransactionMapper::toDomain);
     }
 }

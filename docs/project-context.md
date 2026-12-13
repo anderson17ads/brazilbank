@@ -40,7 +40,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
 - O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
 - Extrato: `GET /accounts/{id}/transactions?page=&size=`, do mais recente para o mais antigo (`created_at DESC, id DESC`, coberto pelo índice `transactions(account_id, created_at DESC, id DESC)`). `size` padrão 20, máximo 100. Conta inexistente responde 404, não página vazia.
-- Casos de uso: listar (extrato).
+- Casos de uso: listar (extrato), buscar uma transação da conta (`GET /accounts/{id}/transactions/{transactionId}`; transação de outra conta responde 404).
 
 ### Transfer (transferência)
 - Movimentação de dinheiro entre duas contas. Imutável: nunca é alterada nem desfeita (estorno seria uma nova transferência no sentido contrário).
@@ -51,6 +51,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Gravada como um registro em `transfers` e duas transações ligadas por `transfer_id`: `TRANSFER_OUT` na origem e `TRANSFER_IN` no destino, tudo no mesmo `UnitOfWork`.
   - As duas contas são travadas (`SELECT ... FOR UPDATE`) **sempre em ordem crescente de id**, seja qual for o sentido: assim duas transferências opostas (A → B e B → A) não entram em deadlock.
 - Invariante: transferências não criam nem destroem dinheiro (a soma dos saldos não muda).
+- Casos de uso: criar, buscar por id.
 
 ### Linguagem ubíqua
 
@@ -109,7 +110,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
-| 28 | `POST /accounts/{id}/deposits`, `/withdrawals` e `POST /transfers` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação/transferência; adicionar junto com o extrato |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 
 ## Decisões de arquitetura (ADR resumido)

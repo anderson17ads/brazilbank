@@ -9,7 +9,10 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.create.Create
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.command.transaction.FindByIdTransactionCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
+import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
@@ -70,6 +73,9 @@ class AccountControllerTest {
 
     @MockBean
     private ListTransactionUseCase listTransactionUseCase;
+
+    @MockBean
+    private FindByIdTransactionUseCase findByIdTransactionUseCase;
 
     @Test
     void shouldReturnCreatedWithLocationWhenAccountIsOpened() throws Exception {
@@ -215,6 +221,7 @@ class AccountControllerTest {
         mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/accounts/" + ACCOUNT_ID + "/transactions/" + transactionId))
                 .andExpect(jsonPath("$.id").value(transactionId.toString()))
                 .andExpect(jsonPath("$.account_id").value(ACCOUNT_ID.toString()))
                 .andExpect(jsonPath("$.type").value("DEPOSIT"))
@@ -287,6 +294,7 @@ class AccountControllerTest {
         mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
                 .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/accounts/" + ACCOUNT_ID + "/transactions/" + transactionId))
                 .andExpect(jsonPath("$.id").value(transactionId.toString()))
                 .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
                 .andExpect(jsonPath("$.amount").value(30.00))
@@ -421,6 +429,39 @@ class AccountControllerTest {
 
         // when / then
         mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnTransactionWhenItBelongsToTheAccount() throws Exception {
+        // given
+        UUID transactionId = UUID.randomUUID();
+        when(findByIdTransactionUseCase.execute(any(FindByIdTransactionCommand.class))).thenReturn(new Transaction(
+                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
+                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+        ));
+
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions/{transactionId}", ACCOUNT_ID, transactionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(transactionId.toString()))
+                .andExpect(jsonPath("$.type").value("DEPOSIT"));
+
+        ArgumentCaptor<FindByIdTransactionCommand> command = ArgumentCaptor.forClass(FindByIdTransactionCommand.class);
+        verify(findByIdTransactionUseCase).execute(command.capture());
+        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().getTransactionId()).isEqualTo(transactionId);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenTransactionIsNotInTheAccount() throws Exception {
+        // given
+        UUID transactionId = UUID.randomUUID();
+        when(findByIdTransactionUseCase.execute(any(FindByIdTransactionCommand.class)))
+                .thenThrow(new TransactionNotFoundException(ACCOUNT_ID, transactionId));
+
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions/{transactionId}", ACCOUNT_ID, transactionId))
                 .andExpect(status().isNotFound());
     }
 }

@@ -15,14 +15,15 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.create.Create
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.validation.Valid;
 import javax.validation.constraints.Max;
@@ -39,19 +40,22 @@ public class AccountController {
     private final DepositAccountUseCase depositAccountUseCase;
     private final WithdrawAccountUseCase withdrawAccountUseCase;
     private final ListTransactionUseCase listTransactionUseCase;
+    private final FindByIdTransactionUseCase findByIdTransactionUseCase;
 
     public AccountController(
             CreateAccountUseCase createAccountUseCase,
             ListAccountUseCase listAccountUseCase,
             DepositAccountUseCase depositAccountUseCase,
             WithdrawAccountUseCase withdrawAccountUseCase,
-            ListTransactionUseCase listTransactionUseCase
+            ListTransactionUseCase listTransactionUseCase,
+            FindByIdTransactionUseCase findByIdTransactionUseCase
     ) {
         this.createAccountUseCase = createAccountUseCase;
         this.listAccountUseCase = listAccountUseCase;
         this.depositAccountUseCase = depositAccountUseCase;
         this.withdrawAccountUseCase = withdrawAccountUseCase;
         this.listTransactionUseCase = listTransactionUseCase;
+        this.findByIdTransactionUseCase = findByIdTransactionUseCase;
     }
 
     @PostMapping
@@ -90,7 +94,7 @@ public class AccountController {
         );
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .created(transactionLocation(transaction))
                 .body(InboundTransactionMapper.toResponse(transaction));
     }
 
@@ -104,7 +108,7 @@ public class AccountController {
         );
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .created(transactionLocation(transaction))
                 .body(InboundTransactionMapper.toResponse(transaction));
     }
 
@@ -122,5 +126,24 @@ public class AccountController {
         );
 
         return ResponseEntity.ok(InboundPageMapper.toResponse(transactions, InboundTransactionMapper::toResponse));
+    }
+
+    @GetMapping(ApiPaths.ACCOUNT_TRANSACTION)
+    public ResponseEntity<TransactionResponse> findTransaction(
+            @PathVariable UUID id,
+            @PathVariable UUID transactionId
+    ) {
+        Transaction transaction = findByIdTransactionUseCase.execute(
+                InboundTransactionMapper.toFindByIdCommand(id, transactionId)
+        );
+
+        return ResponseEntity.ok(InboundTransactionMapper.toResponse(transaction));
+    }
+
+    private static URI transactionLocation(Transaction transaction) {
+        return UriComponentsBuilder
+                .fromPath(ApiPaths.ACCOUNT + ApiPaths.ACCOUNT_TRANSACTION)
+                .buildAndExpand(transaction.getAccountId(), transaction.getId())
+                .toUri();
     }
 }

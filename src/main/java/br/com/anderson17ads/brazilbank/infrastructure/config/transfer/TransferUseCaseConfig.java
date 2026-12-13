@@ -3,6 +3,8 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.transfer;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -27,5 +29,10 @@ public class TransferUseCaseConfig {
                 transactionFactory,
                 unitOfWork
         );
+    }
+
+    @Bean
+    public FindByIdTransferUseCase findByIdTransferUseCase(TransferRepository transferRepository) {
+        return new FindByIdTransferUseCaseAdapter(transferRepository);
     }
 }

@@ -2,10 +2,13 @@ package br.com.anderson17ads.brazilbank.domain.transaction;
 
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface TransactionRepository {
     Transaction save(Transaction transaction);
+
+    Optional<Transaction> findByIdAndAccountId(UUID id, UUID accountId);
 
     /**
      * One page of the account's history (the statement), newest first.
