@@ -108,7 +108,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 
@@ -118,5 +117,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Beans registrados manualmente em `infrastructure/config`**: mantém `domain` e `application` livres de anotações Spring.
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
-- **Factories no domínio**: centralizam a criação e a marcação de `createdAt`.
+- **Entidade nasce completa**: o construtor de criação valida e marca `createdAt`; não há `create()`/`update()`/`delete()` públicos. **Factory só quando a criação tem lógica ou colaboradores** (ex.: `TransactionFactory`, que lê o saldo atual da conta); uma factory que só faria `new` é código sem função (YAGNI).
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

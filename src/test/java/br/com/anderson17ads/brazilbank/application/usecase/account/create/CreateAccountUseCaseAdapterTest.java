@@ -3,7 +3,6 @@ package br.com.anderson17ads.brazilbank.application.usecase.account.create;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
-import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
@@ -62,7 +61,6 @@ class CreateAccountUseCaseAdapterTest {
         useCase = new CreateAccountUseCaseAdapter(
                 accountRepository,
                 customerRepository,
-                new AccountFactory(),
                 new AccountNumberPolicy(accountRepository),
                 new CheckCustomerExistsByUuidPolicy(customerRepository),
                 new MaxAccountsPerCustomerPolicy(accountRepository),

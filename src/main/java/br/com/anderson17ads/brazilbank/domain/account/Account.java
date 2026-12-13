@@ -50,7 +50,7 @@ public class Account {
     }
 
     /**
-     * Opens a new account, guaranteeing it starts in a valid state.
+     * Opens a new account, guaranteeing it starts in a valid state and marking when it was opened.
      */
     public Account(
         String number,
@@ -62,6 +62,7 @@ public class Account {
         this.balance = requireValidInitialBalance(balance);
         this.customerId = requirePresent(customerId, "customer id");
         this.type = requirePresent(type, "type");
+        this.createdAt = LocalDateTime.now();
     }
 
     public void deposit(BigDecimal amount) {
@@ -113,18 +114,6 @@ public class Account {
             throw new InvalidAccountException(String.format("Account %s is required", field));
         }
         return value;
-    }
-
-    public void create() {
-        this.createdAt = LocalDateTime.now();
-    }
-
-    public void update() {
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public void delete() {
-        this.deletedAt = LocalDateTime.now();
     }
 
     public UUID getId() {

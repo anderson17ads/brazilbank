@@ -15,7 +15,7 @@ Espelhe o pacote: `src/main/java/<pkg>/Xxx.java` -> `src/test/java/<pkg>/XxxTest
 
 | Camada | Tipo de teste | Spring? |
 |---|---|---|
-| `domain` (entidade, factory, policy) | Unitário puro | Não |
+| `domain` (entidade, policy, factory) | Unitário puro | Não |
 | `application` (UseCaseAdapter) | Unitário com `@ExtendWith(MockitoExtension.class)`, mocks das portas | Não |
 | `adapters/inbound/controllers` | `@WebMvcTest(XxxController.class)` + `@MockBean` dos use cases | Sim (fatia web) |
 | `adapters/outbound` | `@DataJpaTest` — só quando houver banco de teste configurado; pergunte antes | Sim |
@@ -57,7 +57,7 @@ class CreateCustomerUseCaseAdapterTest {
 ## Regras
 - Nome dos métodos: `should<Resultado>When<Condicao>`; blocos `// given // when // then`.
 - Um comportamento por teste. Cubra caminho feliz, falhas de regra e **valores-limite**.
-- Prefira objetos reais de domínio (Factory) a mocks de entidades; mocke apenas portas (repositórios) e colaboradores externos.
+- Prefira objetos reais de domínio (construtor da entidade) a mocks de entidades; mocke apenas portas (repositórios) e colaboradores externos.
 - Valores monetários: `new BigDecimal("100.00")` e `isEqualByComparingTo`.
 - Java 8: sem `var`, `List.of` (use `Arrays.asList`/`Collections.singletonList`).
 - Classes e métodos de teste com visibilidade de pacote (JUnit 5).

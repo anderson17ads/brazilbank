@@ -12,7 +12,7 @@ Pacote raiz: `br.com.anderson17ads.brazilbank` (abreviado como `<root>`). Siga *
 
 ## 1. Leia antes de escrever
 Abra o caso de uso equivalente mais próximo e copie o estilo:
-- `<root>/application/usecase/customer/create/` (com policies + factory)
+- `<root>/application/usecase/customer/create/` (com policies + criação da entidade)
 - `<root>/application/usecase/customer/findById/` (consulta)
 - `<root>/infrastructure/config/customer/CustomerUseCaseConfig.java`
 - `<root>/adapters/inbound/controllers/CustomerController.java`

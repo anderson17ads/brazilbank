@@ -31,6 +31,9 @@ class AccountTest {
         assertThat(account.getBalance()).isEqualByComparingTo(BALANCE);
         assertThat(account.getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(account.getType()).isEqualTo(TYPE);
+        assertThat(account.getCreatedAt()).isNotNull();
+        assertThat(account.getUpdatedAt()).isNull();
+        assertThat(account.getDeletedAt()).isNull();
     }
 
     @Test

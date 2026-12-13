@@ -44,7 +44,7 @@ public class Customer {
     }
 
     /**
-     * Creates a new customer, guaranteeing it starts in a valid state.
+     * Creates a new customer, guaranteeing it starts in a valid state and marking when it was created.
      */
     public Customer(
             String name,
@@ -58,6 +58,7 @@ public class Customer {
         this.document = requireText(document, "document");
         this.phone = requireText(phone, "phone");
         this.birthDate = requireValidBirthDate(birthDate);
+        this.createdAt = LocalDateTime.now();
     }
 
     private static String requireText(String value, String field) {
@@ -75,18 +76,6 @@ public class Customer {
             throw new InvalidCustomerException("Customer birth date cannot be in the future");
         }
         return birthDate;
-    }
-
-    public void create() {
-        this.createdAt = LocalDateTime.now();
-    }
-
-    public void update() {
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public void delete() {
-        this.deletedAt = LocalDateTime.now();
     }
 
     public UUID getId() {

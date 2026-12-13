@@ -2,7 +2,6 @@ package br.com.anderson17ads.brazilbank.application.usecase.customer.create;
 
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
-import br.com.anderson17ads.brazilbank.domain.customer.CustomerFactory;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByEmailPolicy;
@@ -42,7 +41,6 @@ class CreateCustomerUseCaseAdapterTest {
     void setUp() {
         useCase = new CreateCustomerUseCaseAdapter(
                 customerRepository,
-                new CustomerFactory(),
                 new CheckCustomerAlreadyExistsByEmailPolicy(customerRepository)
         );
     }

@@ -28,6 +28,9 @@ class CustomerTest {
         assertThat(customer.getName()).isEqualTo(NAME);
         assertThat(customer.getEmail()).isEqualTo(EMAIL);
         assertThat(customer.getBirthDate()).isEqualTo(BIRTH_DATE);
+        assertThat(customer.getCreatedAt()).isNotNull();
+        assertThat(customer.getUpdatedAt()).isNull();
+        assertThat(customer.getDeletedAt()).isNull();
     }
 
     @ParameterizedTest

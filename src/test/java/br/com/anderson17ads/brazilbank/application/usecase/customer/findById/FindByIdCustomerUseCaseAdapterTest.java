@@ -1,7 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.usecase.customer.findById;
 
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
-import br.com.anderson17ads.brazilbank.domain.customer.CustomerFactory;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,7 +34,7 @@ class FindByIdCustomerUseCaseAdapterTest {
     void shouldReturnCustomerWhenIdExists() {
         // given
         UUID id = UUID.randomUUID();
-        Customer customer = new CustomerFactory().create(
+        Customer customer = new Customer(
                 "Maria Silva",
                 "maria.silva@example.com",
                 "654321",

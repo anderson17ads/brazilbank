@@ -9,7 +9,6 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAcco
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCaseAdapter;
-import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
@@ -26,7 +25,6 @@ public class AccountUseCaseConfig {
     public CreateAccountUseCase createAccountUseCase(
             AccountRepository accountRepository,
             CustomerRepository customerRepository,
-            AccountFactory accountFactory,
             AccountNumberPolicy accountNumberPolicy,
             CheckCustomerExistsByUuidPolicy checkCustomerExistsByUuidPolicy,
             MaxAccountsPerCustomerPolicy maxAccountsPerCustomerPolicy,
@@ -35,7 +33,6 @@ public class AccountUseCaseConfig {
         return new CreateAccountUseCaseAdapter(
                 accountRepository,
                 customerRepository,
-                accountFactory,
                 accountNumberPolicy,
                 checkCustomerExistsByUuidPolicy,
                 maxAccountsPerCustomerPolicy,

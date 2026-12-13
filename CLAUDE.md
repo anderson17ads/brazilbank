@@ -43,7 +43,7 @@ Pacote raiz: `br.com.anderson17ads.brazilbank`
 
 ```
 domain/                    Núcleo. Java puro, sem framework.
-  <modulo>/                Entidade, Factory, Repository (porta de saída), enums
+  <modulo>/                Entidade, Repository (porta de saída), enums, Factory (só quando a criação tem lógica)
   <modulo>/policy/         Regras de negócio isoladas (uma regra por classe)
   exception/               Exceções de domínio
   shared/                  Tipos genéricos do domínio, sem framework (ex.: PageResult)
@@ -62,7 +62,7 @@ adapters/
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
     mapper/                JpaEntity <-> Domain
 infrastructure/
-  config/<modulo>/         @Configuration que instancia os beans (Factory, Policy, Repository, UseCase)
+  config/<modulo>/         @Configuration que instancia os beans (Policy, Repository, UseCase, Factory)
   exception/               GlobalExceptionHandler (@RestControllerAdvice)
   transaction/             SpringUnitOfWork (implementa a porta UnitOfWork com TransactionTemplate)
 ```
@@ -84,7 +84,7 @@ infrastructure ──► (todos, apenas para montar os beans)
 
 ```
 HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(command)
-     -> Policies.validate(...) -> Factory.create(...) -> Repository (porta)
+     -> Policies.validate(...) -> new Entidade(...) / entidade.comportamento(...) -> Repository (porta)
      -> JpaRepositoryAdapter -> OutboundMapper -> JpaRepository -> PostgreSQL
      <- Domain <- InboundMapper.toResponse(domain) <- ResponseEntity
 ```
@@ -137,6 +137,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Regra do tipo "conta e depois grava" (ex.: limite de contas por cliente) é vulnerável a corrida: dentro do `unitOfWork`, travar antes a linha "dona" do limite (ex.: `customerRepository.lockById(...)`, lock pessimista) e só então validar.
 - Use case que trava **mais de uma linha** (ex.: transferência) trava sempre na mesma ordem (menor id primeiro), seja qual for o sentido da operação, para nunca haver deadlock.
 - Listagens são **paginadas**: a porta do domínio recebe `page`/`size` e devolve `PageResult` (o `Pageable` do Spring fica no adapter); a API devolve `PageResponse` e limita `size` a `PageDefaults.MAX_SIZE`. A ordenação sempre tem desempate único (ex.: `created_at DESC, id DESC`), coberto por índice.
+- Entidades têm dois construtores: o de **criação** valida as invariantes e marca `createdAt`; o de **reconstrução** (usado pelo mapper de persistência) só atribui. Datas mudam como efeito de comportamentos (ex.: `deposit` marca `updatedAt`), nunca por métodos públicos soltos.
 - Valores monetários de entrada: maiores que zero e no máximo 2 casas decimais (regra no domínio).
 
 ## Banco de dados e migrations

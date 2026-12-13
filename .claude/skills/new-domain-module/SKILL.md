@@ -1,6 +1,6 @@
 ---
 name: new-domain-module
-description: Cria um novo módulo/agregado de domínio no Brazil Bank com todas as camadas hexagonais (entidade, factory, porta Repository, entidade JPA, Spring Data repository, adapter, mappers, configs). Use quando o usuário quiser introduzir um novo conceito de negócio, como Transaction, Card, Loan, Statement.
+description: Cria um novo módulo/agregado de domínio no Brazil Bank com todas as camadas hexagonais (entidade, porta Repository, entidade JPA, Spring Data repository, adapter, mappers, configs). Use quando o usuário quiser introduzir um novo conceito de negócio, como Transaction, Card, Loan, Statement.
 argument-hint: <NomeDoModulo> (ex.: Transaction)
 ---
 
@@ -14,8 +14,8 @@ Pacote raiz `<root>` = `br.com.anderson17ads.brazilbank`; `<m>` = módulo em min
 ## Estrutura a criar
 
 ### Domínio (Java puro — zero imports de framework)
-- `<root>/domain/<m>/<M>.java` — entidade com campos `private`, `id UUID`, `createdAt/updatedAt/deletedAt LocalDateTime`, métodos `create()/update()/delete()` como em `Customer`. Comportamentos de negócio são **métodos da entidade** que protegem invariantes (ex.: `withdraw` lança exceção se saldo insuficiente). Sem setters públicos.
-- `<root>/domain/<m>/<M>Factory.java` — `create(...)` que instancia e chama `create()`.
+- `<root>/domain/<m>/<M>.java` — entidade com campos `private`, `id UUID`, `createdAt/updatedAt/deletedAt LocalDateTime`. Dois construtores: o de **criação** valida as invariantes e marca `createdAt` (ver `Account`/`Transfer`); o de **reconstrução** só atribui (usado pelo mapper de persistência). Comportamentos de negócio são **métodos da entidade** que protegem invariantes e atualizam as datas (ex.: `withdraw` lança exceção se saldo insuficiente e marca `updatedAt`). Sem setters públicos nem `create()/update()/delete()` soltos.
+- `<root>/domain/<m>/<M>Factory.java` — **só se** a criação tiver lógica ou colaboradores (ex.: `TransactionFactory` monta a transação a partir do saldo atual da conta). Se ela só faria `new`, não crie.
 - `<root>/domain/<m>/<M>Repository.java` — interface (porta de saída) só com os métodos que os use cases precisam.
 - Enums em `<root>/domain/<m>/`, policies em `<root>/domain/<m>/policy/`.
 - Exceções em `<root>/domain/exception/` (ou `<root>/domain/<m>/exception/`) estendendo `DomainException`.
@@ -27,7 +27,7 @@ Pacote raiz `<root>` = `br.com.anderson17ads.brazilbank`; `<m>` = módulo em min
 - `mapper/Outbound<M>Mapper.java` — `toDomain(Jpa<M>Entity)` e `toJpaEntity(<M>)` (static).
 
 ### Configuração (`infrastructure/config/<m>/`)
-- `<M>FactoryConfig`, `<M>RepositoryConfig`, `<M>PolicyConfig` (se houver policies), `<M>UseCaseConfig` — `@Configuration` + `@Bean` retornando tipos do domínio/interfaces.
+- `<M>RepositoryConfig`, `<M>PolicyConfig` (se houver policies), `<M>FactoryConfig` (se houver factory), `<M>UseCaseConfig` — `@Configuration` + `@Bean` retornando tipos do domínio/interfaces.
 
 ### Entrada (`adapters/inbound`)
 - Adicionar constante em `paths/ApiPaths.java`.
@@ -43,6 +43,6 @@ Para cada ação inicial (normalmente create + list + findById), siga a skill `n
 - Índices nas colunas usadas em busca (`@Table(indexes = ...)`).
 
 ## Final
-- Testes unitários de entidade, factory, policies e use cases.
+- Testes unitários de entidade, policies, factory (se houver) e use cases.
 - Atualizar `docs/project-context.md` (seção "Domínio atual" e linguagem ubíqua) e `README.md`.
 - `./gradlew build` deve passar.
