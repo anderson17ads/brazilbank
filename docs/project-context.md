@@ -15,7 +15,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 ### Customer (cliente)
 - Campos: `id (UUID)`, `name`, `email`, `document`, `phone`, `birthDate`, `createdAt`, `updatedAt`, `deletedAt`.
 - Regras:
-  - E-mail é único (`CheckCustomerAlreadyExistsByEmailPolicy`).
+  - E-mail é único (`CheckCustomerAlreadyExistsByEmailPolicy`), garantido também por `UNIQUE` no banco: quem perde uma corrida de cadastros simultâneos recebe o mesmo 422 da policy.
 - Casos de uso: criar, listar, buscar por id.
 
 ### Account (conta)
@@ -90,12 +90,17 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
+| 11 | `AccountNumberPolicy` | Número derivado de substring de UUID, e `accounts.number` não tem `UNIQUE` no banco | Pode colidir sem ninguém perceber; banco real usa sequência + dígito verificador |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
 | 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 28 | `POST /accounts/{id}/deposits` e `/withdrawals` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
+| 30 | `accounts.customer_id` | Sem chave estrangeira para `customers` e sem índice | Permite conta órfã; `countByCustomerId` (usado a cada abertura de conta) varre a tabela inteira |
+| 31 | Schema de `accounts` / `customers` | Colunas obrigatórias no domínio (`number`, `balance`, `customer_id`, `type`, `name`, `email`...) aceitam `NULL` no banco (herança do `ddl-auto`) | O banco deveria refletir as invariantes do domínio, como já faz `transactions` |
+| 32 | `MaxAccountsPerCustomerPolicy` | Mesmo problema de check-then-act: aberturas simultâneas para o mesmo cliente podem passar de 3 contas | Opções: travar a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, ou contador com `@Version` no cliente |
+| 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
+| 34 | `CustomerRepository` / `AccountRepository` | `deleteById` (exclusão física) e `findByEmail` nas portas sem nenhum uso | Contradiz o soft delete (`deletedAt`) e infla as portas (YAGNI/ISP) |
 
 ## Decisões de arquitetura (ADR resumido)
 

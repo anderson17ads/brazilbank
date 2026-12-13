@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.exception;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -43,6 +44,17 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "The resource was modified by another operation. Please retry.",
+                Collections.emptyList()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(DataIntegrityViolationException e) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "The request conflicts with data that already exists.",
                 Collections.emptyList()
         );
 

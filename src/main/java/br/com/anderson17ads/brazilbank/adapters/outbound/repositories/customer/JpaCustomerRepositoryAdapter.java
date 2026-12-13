@@ -2,9 +2,11 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEntity;
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundCustomerMapper;
-
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,6 +14,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class JpaCustomerRepositoryAdapter implements CustomerRepository {
+    static final String EMAIL_UNIQUE_CONSTRAINT = "customers_email_unique";
+
     private final JpaCustomerRepository jpaCustomerRepository;
 
     public JpaCustomerRepositoryAdapter(JpaCustomerRepository jpaCustomerRepository) {
@@ -20,9 +24,24 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
 
     @Override
     public Customer save(Customer customer) {
-        JpaCustomerEntity jpaCustomerEntity = new JpaCustomerEntity(customer);
-        jpaCustomerRepository.save(jpaCustomerEntity);
-        return OutboundCustomerMapper.toDomain(jpaCustomerEntity);
+        try {
+            JpaCustomerEntity saved = jpaCustomerRepository.save(new JpaCustomerEntity(customer));
+            return OutboundCustomerMapper.toDomain(saved);
+        } catch (DataIntegrityViolationException e) {
+            if (violates(e, EMAIL_UNIQUE_CONSTRAINT)) {
+                throw new CustomerAlreadyExistsException(customer.getEmail());
+            }
+            throw e;
+        }
+    }
+
+    private static boolean violates(DataIntegrityViolationException e, String constraintName) {
+        for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException) {
+                return constraintName.equals(((ConstraintViolationException) cause).getConstraintName());
+            }
+        }
+        return false;
     }
 
     @Override
