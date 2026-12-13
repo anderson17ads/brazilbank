@@ -11,6 +11,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMap
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundPageMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
+import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
@@ -41,6 +42,7 @@ public class AccountController {
     private final WithdrawAccountUseCase withdrawAccountUseCase;
     private final ListTransactionUseCase listTransactionUseCase;
     private final FindByIdTransactionUseCase findByIdTransactionUseCase;
+    private final CloseAccountUseCase closeAccountUseCase;
 
     public AccountController(
             CreateAccountUseCase createAccountUseCase,
@@ -48,7 +50,8 @@ public class AccountController {
             DepositAccountUseCase depositAccountUseCase,
             WithdrawAccountUseCase withdrawAccountUseCase,
             ListTransactionUseCase listTransactionUseCase,
-            FindByIdTransactionUseCase findByIdTransactionUseCase
+            FindByIdTransactionUseCase findByIdTransactionUseCase,
+            CloseAccountUseCase closeAccountUseCase
     ) {
         this.createAccountUseCase = createAccountUseCase;
         this.listAccountUseCase = listAccountUseCase;
@@ -56,6 +59,7 @@ public class AccountController {
         this.withdrawAccountUseCase = withdrawAccountUseCase;
         this.listTransactionUseCase = listTransactionUseCase;
         this.findByIdTransactionUseCase = findByIdTransactionUseCase;
+        this.closeAccountUseCase = closeAccountUseCase;
     }
 
     @PostMapping
@@ -138,6 +142,12 @@ public class AccountController {
         );
 
         return ResponseEntity.ok(InboundTransactionMapper.toResponse(transaction));
+    }
+
+    @DeleteMapping(ApiPaths.ACCOUNT_BY_ID)
+    public ResponseEntity<Void> close(@PathVariable UUID id) {
+        closeAccountUseCase.execute(id);
+        return ResponseEntity.noContent().build();
     }
 
     private static URI transactionLocation(Transaction transaction) {

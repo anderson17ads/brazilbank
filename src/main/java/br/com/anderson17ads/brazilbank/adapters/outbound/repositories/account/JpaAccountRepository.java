@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface JpaAccountRepository extends JpaRepository<JpaAccountEntity, UUID> {
-    long countByCustomerId(UUID customerId);
+    long countByCustomerIdAndDeletedAtIsNull(UUID customerId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<JpaAccountEntity> findWithLockById(UUID id);

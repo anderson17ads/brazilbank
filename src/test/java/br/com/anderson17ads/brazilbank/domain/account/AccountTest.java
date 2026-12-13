@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
@@ -208,5 +210,60 @@ class AccountTest {
                 .hasMessage(expectedMessage);
 
         assertThat(account.getBalance()).isEqualByComparingTo(BALANCE);
+    }
+
+    @Test
+    void shouldMarkClosedWhenClosingAccountWithZeroBalance() {
+        // given
+        Account account = new Account(NUMBER, new BigDecimal("0.00"), CUSTOMER_ID, TYPE);
+
+        // when
+        account.close();
+
+        // then
+        assertThat(account.isClosed()).isTrue();
+        assertThat(account.getDeletedAt()).isNotNull();
+        assertThat(account.getUpdatedAt()).isEqualTo(account.getDeletedAt());
+    }
+
+    @Test
+    void shouldThrowExceptionWhenClosingAccountWithBalance() {
+        // given
+        Account account = new Account(NUMBER, new BigDecimal("0.01"), CUSTOMER_ID, TYPE);
+
+        // when / then
+        assertThatThrownBy(account::close)
+                .isInstanceOf(AccountHasBalanceException.class)
+                .hasMessageContaining("cannot be closed with balance 0.01");
+
+        assertThat(account.isClosed()).isFalse();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenClosingAnAlreadyClosedAccount() {
+        Account account = closedAccount();
+
+        assertThatThrownBy(account::close).isInstanceOf(AccountClosedException.class);
+    }
+
+    @Test
+    void shouldRejectDepositWhenAccountIsClosed() {
+        Account account = closedAccount();
+
+        assertThatThrownBy(() -> account.deposit(new BigDecimal("10.00"))).isInstanceOf(AccountClosedException.class);
+        assertThat(account.getBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void shouldRejectWithdrawalWhenAccountIsClosed() {
+        Account account = closedAccount();
+
+        assertThatThrownBy(() -> account.withdraw(new BigDecimal("10.00"))).isInstanceOf(AccountClosedException.class);
+    }
+
+    private static Account closedAccount() {
+        Account account = new Account(NUMBER, BigDecimal.ZERO, CUSTOMER_ID, TYPE);
+        account.close();
+        return account;
     }
 }

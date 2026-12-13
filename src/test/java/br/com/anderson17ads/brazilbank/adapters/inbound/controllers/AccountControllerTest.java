@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.application.command.account.DepositAccoun
 import br.com.anderson17ads.brazilbank.application.command.account.ListAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
@@ -15,6 +16,8 @@ import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.List
 import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
@@ -41,9 +44,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -76,6 +81,9 @@ class AccountControllerTest {
 
     @MockBean
     private FindByIdTransactionUseCase findByIdTransactionUseCase;
+
+    @MockBean
+    private CloseAccountUseCase closeAccountUseCase;
 
     @Test
     void shouldReturnCreatedWithLocationWhenAccountIsOpened() throws Exception {
@@ -462,6 +470,52 @@ class AccountControllerTest {
 
         // when / then
         mockMvc.perform(get("/accounts/{id}/transactions/{transactionId}", ACCOUNT_ID, transactionId))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnNoContentWhenAccountIsClosed() throws Exception {
+        // when / then
+        mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
+                .andExpect(status().isNoContent());
+
+        verify(closeAccountUseCase).execute(ACCOUNT_ID);
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenClosingAccountWithBalance() throws Exception {
+        // given
+        doThrow(new AccountHasBalanceException(ACCOUNT_ID, new BigDecimal("10.00")))
+                .when(closeAccountUseCase).execute(ACCOUNT_ID);
+
+        // when / then
+        mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(String.format(
+                        "Account %s cannot be closed with balance 10.00: withdraw or transfer it first", ACCOUNT_ID
+                )));
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenDepositingIntoClosedAccount() throws Exception {
+        // given
+        when(depositAccountUseCase.execute(any(DepositAccountCommand.class)))
+                .thenThrow(new AccountClosedException(ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 10.00}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(String.format("Account %s is closed", ACCOUNT_ID)));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenClosingUnknownAccount() throws Exception {
+        // given
+        doThrow(new AccountNotFoundException(ACCOUNT_ID)).when(closeAccountUseCase).execute(ACCOUNT_ID);
+
+        // when / then
+        mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
                 .andExpect(status().isNotFound());
     }
 }

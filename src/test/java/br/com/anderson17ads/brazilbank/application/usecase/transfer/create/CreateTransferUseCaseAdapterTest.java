@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
@@ -193,5 +194,21 @@ class CreateTransferUseCaseAdapterTest {
         verify(accountRepository, never()).save(any());
         verify(transferRepository, never()).save(any());
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveAnythingWhenTargetAccountIsClosed() {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        when(accountRepository.findByIdWithLock(HIGHER_ID)).thenReturn(Optional.of(new Account(
+                HIGHER_ID, "0000000002-6", BigDecimal.ZERO, UUID.randomUUID(),
+                AccountType.CHECKING, LocalDateTime.now(), null, LocalDateTime.now(), 0L
+        )));
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"))))
+                .isInstanceOf(AccountClosedException.class);
+
+        assertNothingSaved();
     }
 }

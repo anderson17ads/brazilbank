@@ -15,7 +15,7 @@ public class MaxAccountsPerCustomerPolicy {
     }
 
     public void validate(UUID customerId) {
-        long accountCount = accountRepository.countByCustomerId(customerId);
+        long accountCount = accountRepository.countOpenByCustomerId(customerId);
 
         if (accountCount >= MAX_ALLOWED_ACCOUNTS) {
             throw new MaxAccountsPerCustomerExceededException(

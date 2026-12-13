@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.account;
 
+import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCaseAdapter;
@@ -75,5 +77,10 @@ public class AccountUseCaseConfig {
                 transactionFactory,
                 unitOfWork
         );
+    }
+
+    @Bean
+    public CloseAccountUseCase closeAccountUseCase(AccountRepository accountRepository, UnitOfWork unitOfWork) {
+        return new CloseAccountUseCaseAdapter(accountRepository, unitOfWork);
     }
 }

@@ -23,7 +23,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
-  - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`). A abertura trava a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, então aberturas simultâneas para o mesmo cliente são feitas uma de cada vez e o limite vale mesmo sob concorrência.
+  - Máximo de 3 contas **abertas** por cliente (`MaxAccountsPerCustomerPolicy`); contas encerradas não contam. A abertura trava a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, então aberturas simultâneas para o mesmo cliente são feitas uma de cada vez e o limite vale mesmo sob concorrência.
   - Número da conta gerado pelo `AccountNumberPolicy`: sequência do banco (`account_number_seq`) com 10 dígitos e dígito verificador Luhn (ex.: `0000000001-8`), único por `UNIQUE`. Contas antigas mantêm o número no formato anterior (banco nunca renumera conta). A sequência pode ter buracos (aberturas que falham após gerar o número), o que é normal.
   - Saldo inicial não pode ser negativo.
   - Depósito e saque: valor maior que zero e com no máximo 2 casas decimais; atualizam `updatedAt`.
@@ -31,7 +31,11 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Limite de cheque especial, se um dia existir, entra como Policy.
   - Depósito, saque e transferência travam a conta (lock pessimista, `SELECT ... FOR UPDATE`): operações simultâneas na mesma conta esperam a vez em vez de falhar. A transferência trava as duas contas, sempre na mesma ordem.
   - A `version` (lock otimista) continua como rede de segurança: uma alteração sem lock que encontre a conta modificada falha com 409 em vez de sobrescrever o saldo.
-- Casos de uso: criar, listar, depositar, sacar.
+- Encerramento (`DELETE /accounts/{id}`, `account.close()`): *soft delete* que marca `deletedAt`.
+  - Só com saldo **zero** (`AccountHasBalanceException`, 422); o banco também garante (`CHECK (deleted_at IS NULL OR balance = 0)`).
+  - Conta encerrada não aceita depósito, saque, transferência (origem ou destino) nem novo encerramento (`AccountClosedException`, 422). O extrato continua disponível.
+  - Trava a conta como as demais operações de saldo: encerramento e depósito simultâneos nunca deixam conta encerrada com saldo.
+- Casos de uso: criar, listar, depositar, sacar, encerrar.
 
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
@@ -67,6 +71,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Deposit | Entrada de dinheiro numa conta |
 | Withdrawal | Saída de dinheiro de uma conta, limitada ao saldo disponível |
 | Transfer | Movimentação de uma conta de origem para uma de destino; gera uma transação em cada conta |
+| Encerramento (close) | Fim da conta: sem saldo, sem novas movimentações, histórico preservado (*soft delete*) |
 | Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
 | Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
@@ -108,7 +113,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 
 ## Decisões de arquitetura (ADR resumido)

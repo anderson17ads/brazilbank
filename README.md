@@ -188,6 +188,21 @@ GET /accounts?page=0&size=20
   "total_pages": 1
 }
 ```
+### Close an account
+Closes the account (soft delete: `deleted_at` is set and its statement stays available).
+Only an account with zero balance can be closed; a closed account accepts no deposits, withdrawals or transfers.
+Closed accounts do not count toward the limit of 3 open accounts per customer.
+```http
+DELETE /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256
+```
+**Response:** `204 No Content`
+
+**Errors**
+| Status | When |
+|---|---|
+| `404` | Account not found |
+| `422` | The account still has balance, or is already closed |
+
 ### Deposit into an account
 Adds money to the account balance and records a `DEPOSIT` transaction (both in a single database transaction).
 The account is locked while the operation runs, so simultaneous operations on the same account wait for their turn instead of failing.
@@ -216,7 +231,7 @@ Content-Type: application/json
 |---|---|
 | `400` | `amount` missing or not a number |
 | `404` | Account not found |
-| `422` | `amount` is zero, negative or has more than 2 decimal places |
+| `422` | `amount` is zero, negative or has more than 2 decimal places, or the account is closed |
 
 ### Withdraw from an account
 Takes money from the account balance and records a `WITHDRAWAL` transaction (both in a single database transaction).
@@ -247,7 +262,7 @@ Content-Type: application/json
 |---|---|
 | `400` | `amount` missing or not a number |
 | `404` | Account not found |
-| `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance |
+| `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance, or the account is closed |
 
 ### Account statement
 Lists the account transactions (deposits, withdrawals and transfer legs), newest first, one page at a time.
@@ -330,7 +345,7 @@ Content-Type: application/json
 |---|---|
 | `400` | `source_account_id`, `target_account_id` or `amount` missing or malformed |
 | `404` | Source or target account not found |
-| `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; or not enough balance in the source |
+| `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; not enough balance in the source; or one of the accounts is closed |
 
 ---
 

@@ -32,7 +32,7 @@ class MaxAccountsPerCustomerPolicyTest {
     @Test
     void shouldPassWhenCustomerHasNoAccounts() {
         // given
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(0L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(0L);
 
         // when / then
         assertThatCode(() -> policy.validate(CUSTOMER_ID)).doesNotThrowAnyException();
@@ -41,7 +41,7 @@ class MaxAccountsPerCustomerPolicyTest {
     @Test
     void shouldPassWhenCustomerIsOneAccountBelowTheLimit() {
         // given
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(2L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(2L);
 
         // when / then
         assertThatCode(() -> policy.validate(CUSTOMER_ID)).doesNotThrowAnyException();
@@ -50,7 +50,7 @@ class MaxAccountsPerCustomerPolicyTest {
     @Test
     void shouldThrowExceptionWhenCustomerAlreadyHasTheMaximumNumberOfAccounts() {
         // given
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(3L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(3L);
 
         // when / then
         assertThatThrownBy(() -> policy.validate(CUSTOMER_ID))

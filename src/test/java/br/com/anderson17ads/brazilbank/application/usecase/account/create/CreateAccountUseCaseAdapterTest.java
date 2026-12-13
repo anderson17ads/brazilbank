@@ -72,7 +72,7 @@ class CreateAccountUseCaseAdapterTest {
     void shouldLockCustomerBeforeCountingAccountsInsideUnitOfWork() {
         // given
         when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(2L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(2L);
         when(accountRepository.nextAccountNumber()).thenReturn(1L);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -82,7 +82,7 @@ class CreateAccountUseCaseAdapterTest {
         // then
         InOrder order = inOrder(customerRepository, accountRepository);
         order.verify(customerRepository).lockById(CUSTOMER_ID);
-        order.verify(accountRepository).countByCustomerId(CUSTOMER_ID);
+        order.verify(accountRepository).countOpenByCustomerId(CUSTOMER_ID);
         order.verify(accountRepository).save(any(Account.class));
 
         assertThat(ranInsideUnitOfWork).isTrue();
@@ -92,7 +92,7 @@ class CreateAccountUseCaseAdapterTest {
     void shouldOpenAccountWhenCustomerExistsAndIsBelowTheLimit() {
         // given
         when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(0L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(0L);
         when(accountRepository.nextAccountNumber()).thenReturn(1L);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -127,7 +127,7 @@ class CreateAccountUseCaseAdapterTest {
     void shouldNotOpenAccountWhenCustomerAlreadyHasTheMaximumNumberOfAccounts() {
         // given
         when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
-        when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(3L);
+        when(accountRepository.countOpenByCustomerId(CUSTOMER_ID)).thenReturn(3L);
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(COMMAND))

@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
@@ -66,18 +68,44 @@ public class Account {
     }
 
     public void deposit(BigDecimal amount) {
+        requireOpen();
         requireValidAmount(amount, "Deposit");
         this.balance = this.balance.add(amount);
         this.updatedAt = LocalDateTime.now();
     }
 
     public void withdraw(BigDecimal amount) {
+        requireOpen();
         requireValidAmount(amount, "Withdrawal");
         if (this.balance.compareTo(amount) < 0) {
             throw new InsufficientBalanceException(this.id, this.balance, amount);
         }
         this.balance = this.balance.subtract(amount);
         this.updatedAt = LocalDateTime.now();
+    }
+
+    /**
+     * Closes the account (soft delete): its history stays available, but it accepts no more movements.
+     * Only an account with zero balance can be closed, so no money is ever left behind.
+     */
+    public void close() {
+        requireOpen();
+        if (this.balance.compareTo(BigDecimal.ZERO) != 0) {
+            throw new AccountHasBalanceException(this.id, this.balance);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    public boolean isClosed() {
+        return this.deletedAt != null;
+    }
+
+    private void requireOpen() {
+        if (isClosed()) {
+            throw new AccountClosedException(this.id);
+        }
     }
 
     private static void requireValidAmount(BigDecimal amount, String operation) {

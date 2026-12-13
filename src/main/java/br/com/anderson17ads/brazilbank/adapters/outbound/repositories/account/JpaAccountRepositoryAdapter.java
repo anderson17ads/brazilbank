@@ -48,8 +48,8 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public long countByCustomerId(UUID customerId) {
-        return jpaAccountRepository.countByCustomerId(customerId);
+    public long countOpenByCustomerId(UUID customerId) {
+        return jpaAccountRepository.countByCustomerIdAndDeletedAtIsNull(customerId);
     }
 
     @Override

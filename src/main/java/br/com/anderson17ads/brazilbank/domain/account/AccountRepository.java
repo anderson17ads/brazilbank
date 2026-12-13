@@ -18,7 +18,10 @@ public interface AccountRepository {
      */
     PageResult<Account> findAll(int page, int size);
     boolean existsById(UUID id);
-    long countByCustomerId(UUID customerId);
+    /**
+     * Number of open (not closed) accounts of the customer.
+     */
+    long countOpenByCustomerId(UUID customerId);
 
     /**
      * Next value of the account number sequence. Unique even with several app instances;
