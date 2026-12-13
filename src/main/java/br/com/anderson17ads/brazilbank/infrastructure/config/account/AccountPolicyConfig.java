@@ -9,8 +9,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class AccountPolicyConfig {
     @Bean
-    public AccountNumberPolicy accountNumberPolicy() {
-        return new AccountNumberPolicy();
+    public AccountNumberPolicy accountNumberPolicy(AccountRepository accountRepository) {
+        return new AccountNumberPolicy(accountRepository);
     }
 
     @Bean

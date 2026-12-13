@@ -146,7 +146,7 @@ Content-Type: application/json
 [
   {
     "id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
-    "number": "3332ba32-a",
+    "number": "0000000001-8",
     "balance": 20.00,
     "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
     "type": "CHECKING",
@@ -156,7 +156,7 @@ Content-Type: application/json
   },
   {
     "id": "ac59e405-b53d-418e-ae0b-fb7a6102055f",
-    "number": "d3942fd2-1",
+    "number": "0000000002-6",
     "balance": 20.00,
     "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
     "type": "CHECKING",

@@ -24,7 +24,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
   - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`). A abertura trava a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, então aberturas simultâneas para o mesmo cliente são feitas uma de cada vez e o limite vale mesmo sob concorrência.
-  - Número da conta gerado pelo `AccountNumberPolicy`.
+  - Número da conta gerado pelo `AccountNumberPolicy`: sequência do banco (`account_number_seq`) com 10 dígitos e dígito verificador Luhn (ex.: `0000000001-8`), único por `UNIQUE`. Contas antigas mantêm o número no formato anterior (banco nunca renumera conta). A sequência pode ter buracos (aberturas que falham após gerar o número), o que é normal.
   - Saldo inicial não pode ser negativo.
   - Depósito e saque: valor maior que zero e com no máximo 2 casas decimais; atualizam `updatedAt`.
   - Saque: só até o saldo disponível (sem cheque especial). O banco também recusa saldo negativo (`CHECK (balance >= 0)`).
@@ -90,7 +90,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 | # | Onde | Problema | Por que importa |
 |---|---|---|---|
-| 11 | `AccountNumberPolicy` | Número derivado de substring de UUID, e `accounts.number` não tem `UNIQUE` no banco | Pode colidir sem ninguém perceber; banco real usa sequência + dígito verificador |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
 | 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |

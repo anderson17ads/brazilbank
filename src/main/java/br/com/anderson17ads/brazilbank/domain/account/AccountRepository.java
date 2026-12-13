@@ -9,4 +9,10 @@ public interface AccountRepository {
     Optional<Account> findById(UUID id);
     List<Account> findAll();
     long countByCustomerId(UUID customerId);
+
+    /**
+     * Next value of the account number sequence. Unique even with several app instances;
+     * values used by failed openings are skipped (gaps are expected).
+     */
+    long nextAccountNumber();
 }

@@ -63,7 +63,7 @@ class CreateAccountUseCaseAdapterTest {
                 accountRepository,
                 customerRepository,
                 new AccountFactory(),
-                new AccountNumberPolicy(),
+                new AccountNumberPolicy(accountRepository),
                 new CheckCustomerExistsByUuidPolicy(customerRepository),
                 new MaxAccountsPerCustomerPolicy(accountRepository),
                 unitOfWork
@@ -75,6 +75,7 @@ class CreateAccountUseCaseAdapterTest {
         // given
         when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
         when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(2L);
+        when(accountRepository.nextAccountNumber()).thenReturn(1L);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -94,6 +95,7 @@ class CreateAccountUseCaseAdapterTest {
         // given
         when(customerRepository.existsById(CUSTOMER_ID)).thenReturn(true);
         when(accountRepository.countByCustomerId(CUSTOMER_ID)).thenReturn(0L);
+        when(accountRepository.nextAccountNumber()).thenReturn(1L);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -106,7 +108,7 @@ class CreateAccountUseCaseAdapterTest {
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(saved.getValue().getBalance()).isEqualByComparingTo(COMMAND.getBalance());
         assertThat(saved.getValue().getType()).isEqualTo(AccountType.CHECKING);
-        assertThat(saved.getValue().getNumber()).isNotBlank();
+        assertThat(saved.getValue().getNumber()).isEqualTo("0000000001-8");
         assertThat(saved.getValue().getCreatedAt()).isNotNull();
         assertThat(result).isSameAs(saved.getValue());
     }

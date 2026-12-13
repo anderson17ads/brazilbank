@@ -42,4 +42,9 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     public long countByCustomerId(UUID customerId) {
         return jpaAccountRepository.countByCustomerId(customerId);
     }
+
+    @Override
+    public long nextAccountNumber() {
+        return jpaAccountRepository.nextAccountNumber();
+    }
 }
