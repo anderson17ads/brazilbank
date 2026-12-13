@@ -1,23 +1,30 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageDefaults;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundCustomerMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundPageMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 @RequestMapping(ApiPaths.CUSTOMER)
 @RestController
+@Validated
 public class CustomerController {
     private final CreateCustomerUseCase createCustomerUseCase;
     private final ListCustomerUseCase listCustomerUseCase;
@@ -50,12 +57,16 @@ public class CustomerController {
     }
 
     @GetMapping
-    public ResponseEntity<List<CustomerResponse>> listAll() {
-        List<CustomerResponse> response = InboundCustomerMapper.toResponseList(
-                listCustomerUseCase.execute()
-        );
+    public ResponseEntity<PageResponse<CustomerResponse>> listAll(
+            @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
+            @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
+            @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
+            @Min(value = PageDefaults.MIN_SIZE, message = PageDefaults.MIN_SIZE_MESSAGE)
+            @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
+    ) {
+        PageResult<Customer> customers = listCustomerUseCase.execute(InboundCustomerMapper.toListCommand(page, size));
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(InboundPageMapper.toResponse(customers, InboundCustomerMapper::toResponse));
     }
 
     @GetMapping("/{id}")

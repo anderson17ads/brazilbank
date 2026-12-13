@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
-import java.util.List;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,7 +12,11 @@ public interface AccountRepository {
      * that lock the same account wait for their turn instead of failing.
      */
     Optional<Account> findByIdWithLock(UUID id);
-    List<Account> findAll();
+
+    /**
+     * One page of all accounts, newest first (ties ordered by id, so pages never repeat or skip rows).
+     */
+    PageResult<Account> findAll(int page, int size);
     boolean existsById(UUID id);
     long countByCustomerId(UUID customerId);
 

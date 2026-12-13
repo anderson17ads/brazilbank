@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.account.ListAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
@@ -151,15 +152,34 @@ class AccountControllerTest {
     }
 
     @Test
-    void shouldReturnAllAccountsWhenListing() throws Exception {
+    void shouldReturnPageOfAccountsWhenListing() throws Exception {
         // given
-        when(listAccountUseCase.execute()).thenReturn(Collections.singletonList(persistedAccount()));
+        when(listAccountUseCase.execute(any(ListAccountCommand.class)))
+                .thenReturn(new PageResult<>(Collections.singletonList(persistedAccount()), 1, 5, 6));
 
         // when / then
-        mockMvc.perform(get("/accounts"))
+        mockMvc.perform(get("/accounts").param("page", "1").param("size", "5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].id").value(ACCOUNT_ID.toString()));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].id").value(ACCOUNT_ID.toString()))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.total_elements").value(6))
+                .andExpect(jsonPath("$.total_pages").value(2));
+
+        ArgumentCaptor<ListAccountCommand> command = ArgumentCaptor.forClass(ListAccountCommand.class);
+        verify(listAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getPage()).isEqualTo(1);
+        assertThat(command.getValue().getSize()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenAccountPageSizeIsAboveTheMaximum() throws Exception {
+        // when / then
+        mockMvc.perform(get("/accounts").param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("size"));
+
+        verify(listAccountUseCase, never()).execute(any());
     }
 
     private static String validRequestBody() {

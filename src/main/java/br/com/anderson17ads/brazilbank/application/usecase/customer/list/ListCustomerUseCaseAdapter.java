@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.application.usecase.customer.list;
 
+import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
-
-import java.util.List;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 
 public class ListCustomerUseCaseAdapter implements ListCustomerUseCase {
     private final CustomerRepository customerRepository;
@@ -13,7 +13,7 @@ public class ListCustomerUseCaseAdapter implements ListCustomerUseCase {
     }
 
     @Override
-    public List<Customer> execute() {
-        return customerRepository.findAll();
+    public PageResult<Customer> execute(ListCustomerCommand command) {
+        return customerRepository.findAll(command.getPage(), command.getSize());
     }
 }

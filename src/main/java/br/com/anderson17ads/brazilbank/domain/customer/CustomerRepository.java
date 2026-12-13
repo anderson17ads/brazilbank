@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.customer;
 
-import java.util.List;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+
 import java.util.Optional;
 import java.util.UUID;
 
@@ -9,7 +10,11 @@ public interface CustomerRepository {
     Optional<Customer> findById(UUID id);
     boolean existsById(UUID id);
     boolean existsByEmail(String email);
-    List<Customer> findAll();
+
+    /**
+     * One page of all customers, newest first (ties ordered by id, so pages never repeat or skip rows).
+     */
+    PageResult<Customer> findAll(int page, int size);
 
     /**
      * Locks the customer until the current unit of work ends, so that operations

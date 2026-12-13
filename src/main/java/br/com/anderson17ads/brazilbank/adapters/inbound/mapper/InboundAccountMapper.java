@@ -3,10 +3,8 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.account.ListAccountCommand;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 public class InboundAccountMapper {
     public static AccountResponse toResponse(Account account) {
@@ -27,10 +25,8 @@ public class InboundAccountMapper {
         return response;
     }
 
-    public static List<AccountResponse> toResponseList(List<Account> accounts) {
-        return accounts.stream()
-                .map(InboundAccountMapper::toResponse)
-                .collect(Collectors.toList());
+    public static ListAccountCommand toListCommand(int page, int size) {
+        return new ListAccountCommand(page, size);
     }
 
     public static CreateAccountCommand toCommand(AccountRequest request) {

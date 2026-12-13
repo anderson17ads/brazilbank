@@ -5,10 +5,13 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.Fin
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -18,8 +21,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -194,11 +199,46 @@ class CustomerControllerTest {
     @Test
     void shouldReturnUnexpectedErrorWhenAnUnhandledExceptionOccurs() throws Exception {
         // given
-        when(listCustomerUseCase.execute()).thenThrow(new RuntimeException("boom"));
+        when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenThrow(new RuntimeException("boom"));
 
         // when / then
         mockMvc.perform(get("/customers"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
+    }
+
+    @Test
+    void shouldReturnPageOfCustomersWithDefaultPaginationWhenListing() throws Exception {
+        // given
+        when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenReturn(new PageResult<>(
+                Collections.singletonList(new Customer(
+                        UUID.randomUUID(), "Maria Silva", "maria.silva@example.com", "654321", "11987654321",
+                        LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
+                )),
+                0, 20, 1
+        ));
+
+        // when / then
+        mockMvc.perform(get("/customers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].email").value("maria.silva@example.com"))
+                .andExpect(jsonPath("$.total_pages").value(1));
+
+        ArgumentCaptor<ListCustomerCommand> command = ArgumentCaptor.forClass(ListCustomerCommand.class);
+        verify(listCustomerUseCase).execute(command.capture());
+        assertThat(command.getValue().getPage()).isZero();
+        assertThat(command.getValue().getSize()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenCustomerPageIsNegative() throws Exception {
+        // when / then
+        mockMvc.perform(get("/customers").param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("page"))
+                .andExpect(jsonPath("$.errors[0].message").value("Page must be zero or greater"));
+
+        verify(listCustomerUseCase, never()).execute(any());
     }
 }

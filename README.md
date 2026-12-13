@@ -67,44 +67,55 @@ POST /customers
 Content-Type: application/json
 
 {
-  "name": "Anderson de Souza",
-  "email": "anderson17ads@hotmail.com",
+  "name": "João Pereira",
+  "email": "joao.pereira@example.com",
   "document": "123456",
-  "phone": "11994048640",
-  "birth_date": "1988-11-22"
+  "phone": "11900000000",
+  "birth_date": "1985-03-10"
 }
 ```
 ### List all customers
+Paginated, newest first.
 ```http
-GET /customers
-Content-Type: application/json
+GET /customers?page=0&size=20
 ```
-**Response Example**
+| Parameter | Default | Rule |
+|---|---|---|
+| `page` | `0` | Zero or greater |
+| `size` | `20` | Between 1 and 100 (`400` otherwise) |
+
+**Response Example** (`200 OK`)
 ```json
-[
-  {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "name": "Anderson de Souza",
-    "email": "anderson17ads@hotmail.com",
-    "document": "123456",
-    "phone": "11994048640",
-    "birth_date": "1988-11-22",
-    "created_at": "2025-09-30 01:07:05",
-    "updated_at": null,
-    "deleted_at": null
-  },
-  {
-    "id": "660e8400-e29b-41d4-a716-446655440111",
-    "name": "Maria Silva",
-    "email": "maria.silva@example.com",
-    "document": "654321",
-    "phone": "11987654321",
-    "birth_date": "1990-05-15",
-    "created_at": "2025-09-30 01:07:05",
-    "updated_at": null,
-    "deleted_at": null
-  }
-]
+{
+  "content": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "name": "João Pereira",
+      "email": "joao.pereira@example.com",
+      "document": "123456",
+      "phone": "11900000000",
+      "birth_date": "1985-03-10",
+      "created_at": "2025-09-30 01:07:05",
+      "updated_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "660e8400-e29b-41d4-a716-446655440111",
+      "name": "Maria Silva",
+      "email": "maria.silva@example.com",
+      "document": "654321",
+      "phone": "11987654321",
+      "birth_date": "1990-05-15",
+      "created_at": "2025-09-30 01:07:05",
+      "updated_at": null,
+      "deleted_at": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total_elements": 2,
+  "total_pages": 1
+}
 ```
 ### Find customer by Id
 ```http
@@ -115,11 +126,11 @@ Content-Type: application/json
 ```json
 {
     "id": "5bfcd89e-d567-409c-a5b1-48bc912d42aa",
-    "name": "Anderson de Souza",
-    "email": "anderson17ads@hotmail.com",
+    "name": "João Pereira",
+    "email": "joao.pereira@example.com",
     "document": "123456",
-    "phone": "11994048640",
-    "birth_date": "1988-11-22", 
+    "phone": "11900000000",
+    "birth_date": "1985-03-10", 
     "created_at": "2025-09-30 01:07:05",
     "updated_at": null,
     "deleted_at": null
@@ -137,34 +148,45 @@ Content-Type: application/json
 }
 ```
 ### List all accounts
+Paginated, newest first.
 ```http
-GET /accounts
-Content-Type: application/json
+GET /accounts?page=0&size=20
 ```
-**Response Example**
+| Parameter | Default | Rule |
+|---|---|---|
+| `page` | `0` | Zero or greater |
+| `size` | `20` | Between 1 and 100 (`400` otherwise) |
+
+**Response Example** (`200 OK`)
 ```json
-[
-  {
-    "id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
-    "number": "0000000001-8",
-    "balance": 20.00,
-    "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
-    "type": "CHECKING",
-    "created_at": "2025-09-30 01:07:05",
-    "updated_at": null,
-    "deleted_at": null
-  },
-  {
-    "id": "ac59e405-b53d-418e-ae0b-fb7a6102055f",
-    "number": "0000000002-6",
-    "balance": 20.00,
-    "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
-    "type": "CHECKING",
-    "created_at": "2025-09-30 01:07:05",
-    "updated_at": null,
-    "deleted_at": null
-  }
-]
+{
+  "content": [
+    {
+      "id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+      "number": "0000000001-8",
+      "balance": 20.00,
+      "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
+      "type": "CHECKING",
+      "created_at": "2025-09-30 01:07:05",
+      "updated_at": null,
+      "deleted_at": null
+    },
+    {
+      "id": "ac59e405-b53d-418e-ae0b-fb7a6102055f",
+      "number": "0000000002-6",
+      "balance": 20.00,
+      "customer_id": "c28ecd31-189f-4b51-ab55-eadf7c85e1d8",
+      "type": "CHECKING",
+      "created_at": "2025-09-30 01:07:05",
+      "updated_at": null,
+      "deleted_at": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total_elements": 2,
+  "total_pages": 1
+}
 ```
 ### Deposit into an account
 Adds money to the account balance and records a `DEPOSIT` transaction (both in a single database transaction).

@@ -4,6 +4,11 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaAccountEnti
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundAccountMapper;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +16,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class JpaAccountRepositoryAdapter implements AccountRepository {
+    static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+
     private final JpaAccountRepository jpaAccountRepository;
 
     public JpaAccountRepositoryAdapter(JpaAccountRepository jpaAccountRepository) {
@@ -29,12 +36,15 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public List<Account> findAll() {
-        return jpaAccountRepository
-                .findAll()
+    public PageResult<Account> findAll(int page, int size) {
+        Page<JpaAccountEntity> result = jpaAccountRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST));
+
+        List<Account> content = result.getContent()
                 .stream()
                 .map(OutboundAccountMapper::toDomain)
                 .collect(Collectors.toList());
+
+        return new PageResult<>(content, page, size, result.getTotalElements());
     }
 
     @Override

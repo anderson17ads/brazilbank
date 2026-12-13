@@ -28,7 +28,6 @@ import javax.validation.Valid;
 import javax.validation.constraints.Max;
 import javax.validation.constraints.Min;
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 @RequestMapping(ApiPaths.ACCOUNT)
@@ -69,12 +68,16 @@ public class AccountController {
     }
 
     @GetMapping
-    public ResponseEntity<List<AccountResponse>> listAll() {
-        List<AccountResponse> response = InboundAccountMapper.toResponseList(
-                listAccountUseCase.execute()
-        );
+    public ResponseEntity<PageResponse<AccountResponse>> listAll(
+            @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
+            @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
+            @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
+            @Min(value = PageDefaults.MIN_SIZE, message = PageDefaults.MIN_SIZE_MESSAGE)
+            @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
+    ) {
+        PageResult<Account> accounts = listAccountUseCase.execute(InboundAccountMapper.toListCommand(page, size));
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(InboundPageMapper.toResponse(accounts, InboundAccountMapper::toResponse));
     }
 
     @PostMapping(ApiPaths.ACCOUNT_DEPOSITS)
@@ -109,10 +112,10 @@ public class AccountController {
     public ResponseEntity<PageResponse<TransactionResponse>> listTransactions(
             @PathVariable UUID id,
             @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
-            @Min(value = 0, message = "Page must be zero or greater") int page,
+            @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
             @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
-            @Min(value = 1, message = "Size must be at least 1")
-            @Max(value = PageDefaults.MAX_SIZE, message = "Size must be at most " + PageDefaults.MAX_SIZE) int size
+            @Min(value = PageDefaults.MIN_SIZE, message = PageDefaults.MIN_SIZE_MESSAGE)
+            @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
     ) {
         PageResult<Transaction> transactions = listTransactionUseCase.execute(
                 InboundTransactionMapper.toListCommand(id, page, size)
