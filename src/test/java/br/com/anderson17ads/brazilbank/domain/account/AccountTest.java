@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -75,5 +76,67 @@ class AccountTest {
         assertThatThrownBy(() -> new Account(NUMBER, BALANCE, CUSTOMER_ID, null))
                 .isInstanceOf(InvalidAccountException.class)
                 .hasMessage("Account type is required");
+    }
+
+    @Test
+    void shouldIncreaseBalanceAndSetUpdatedAtWhenDepositing() {
+        // given
+        Account account = new Account(NUMBER, new BigDecimal("100.00"), CUSTOMER_ID, TYPE);
+
+        // when
+        account.deposit(new BigDecimal("50.25"));
+
+        // then
+        assertThat(account.getBalance()).isEqualByComparingTo("150.25");
+        assertThat(account.getUpdatedAt()).isNotNull();
+    }
+
+    @Test
+    void shouldAcceptDepositWhenAmountHasNoDecimalPlaces() {
+        Account account = new Account(NUMBER, BigDecimal.ZERO, CUSTOMER_ID, TYPE);
+
+        account.deposit(new BigDecimal("100"));
+
+        assertThat(account.getBalance()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void shouldAcceptDepositWhenAmountIsTheSmallestPossible() {
+        Account account = new Account(NUMBER, BigDecimal.ZERO, CUSTOMER_ID, TYPE);
+
+        account.deposit(new BigDecimal("0.01"));
+
+        assertThat(account.getBalance()).isEqualByComparingTo("0.01");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDepositAmountIsZero() {
+        assertDepositRejected(BigDecimal.ZERO, "Deposit amount must be greater than zero");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDepositAmountIsNegative() {
+        assertDepositRejected(new BigDecimal("-10.00"), "Deposit amount must be greater than zero");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDepositAmountIsMissing() {
+        assertDepositRejected(null, "Deposit amount is required");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenDepositAmountHasMoreThanTwoDecimalPlaces() {
+        assertDepositRejected(new BigDecimal("10.001"), "Deposit amount must have at most 2 decimal places");
+    }
+
+    private static void assertDepositRejected(BigDecimal amount, String expectedMessage) {
+        Account account = new Account(NUMBER, BALANCE, CUSTOMER_ID, TYPE);
+
+        assertThatThrownBy(() -> account.deposit(amount))
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage(expectedMessage);
+
+        assertThat(account.getBalance()).isEqualByComparingTo(BALANCE);
+        assertThat(account.getUpdatedAt()).isNull();
     }
 }

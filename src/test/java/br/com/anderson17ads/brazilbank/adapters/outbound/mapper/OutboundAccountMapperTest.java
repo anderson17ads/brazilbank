@@ -25,6 +25,7 @@ class OutboundAccountMapperTest {
         entity.setCreatedAt(LocalDateTime.of(2025, 9, 30, 1, 7, 5));
         entity.setUpdatedAt(LocalDateTime.of(2025, 10, 1, 8, 0, 0));
         entity.setDeletedAt(LocalDateTime.of(2025, 10, 2, 9, 30, 0));
+        entity.setVersion(7L);
 
         // when
         Account account = OutboundAccountMapper.toDomain(entity);
@@ -38,5 +39,6 @@ class OutboundAccountMapperTest {
         assertThat(account.getCreatedAt()).isEqualTo(entity.getCreatedAt());
         assertThat(account.getUpdatedAt()).isEqualTo(entity.getUpdatedAt());
         assertThat(account.getDeletedAt()).isEqualTo(entity.getDeletedAt());
+        assertThat(account.getVersion()).isEqualTo(7L);
     }
 }

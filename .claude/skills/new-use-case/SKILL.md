@@ -22,7 +22,7 @@ Abra o caso de uso equivalente mais próximo e copie o estilo:
 1. **Domínio** (se necessário): novo método na porta `<root>/domain/<modulo>/<Modulo>Repository.java`; comportamento novo vai na entidade (ex.: `account.deposit(amount)`), não no use case.
 2. **Command** (somente se houver entrada além de um id): `<root>/application/command/<modulo>/<Acao><Modulo>Command.java` — classe imutável, campos `private final`, construtor + getters, **sem Lombok**.
 3. **Porta de entrada**: `<root>/application/usecase/<modulo>/<acao>/<Acao><Modulo>UseCase.java` — interface com um único método `execute(...)` (sem modificador `public` redundante).
-4. **Implementação**: `<Acao><Modulo>UseCaseAdapter.java` no mesmo pacote — dependências `private final` via construtor; ordem do `execute`: validar policies -> criar/alterar domínio -> persistir -> retornar. Nunca retornar `null`.
+4. **Implementação**: `<Acao><Modulo>UseCaseAdapter.java` no mesmo pacote — dependências `private final` via construtor; ordem do `execute`: validar policies -> criar/alterar domínio -> persistir -> retornar. Nunca retornar `null`. Se gravar mais de um agregado, envolver tudo em `unitOfWork.execute(() -> ...)` (porta `application/port/UnitOfWork`).
 5. **Bean**: adicionar `@Bean` em `<root>/infrastructure/config/<modulo>/<Modulo>UseCaseConfig.java` retornando o tipo da **interface**.
 6. **DTOs** (se necessário): `<root>/adapters/inbound/dto/<modulo>/` — Lombok `@Data`, Bean Validation `javax.validation`, `@JsonProperty` em snake_case.
 7. **Mapper de entrada**: método `toCommand`/`toResponse` em `Inbound<Modulo>Mapper` (métodos `static`).

@@ -1,7 +1,10 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.account;
 
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
@@ -9,6 +12,8 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -36,5 +41,20 @@ public class AccountUseCaseConfig {
             AccountRepository accountRepository
     ) {
         return new ListAccountUseCaseAdapter(accountRepository);
+    }
+
+    @Bean
+    public DepositAccountUseCase depositAccountUseCase(
+            AccountRepository accountRepository,
+            TransactionRepository transactionRepository,
+            TransactionFactory transactionFactory,
+            UnitOfWork unitOfWork
+    ) {
+        return new DepositAccountUseCaseAdapter(
+                accountRepository,
+                transactionRepository,
+                transactionFactory,
+                unitOfWork
+        );
     }
 }

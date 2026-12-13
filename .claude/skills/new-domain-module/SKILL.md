@@ -37,7 +37,8 @@ Pacote raiz `<root>` = `br.com.anderson17ads.brazilbank`; `<m>` = módulo em min
 Para cada ação inicial (normalmente create + list + findById), siga a skill `new-use-case`.
 
 ## Considerações de alto volume (o projeto vai processar muito)
-- Operações que alteram saldo: `@Transactional` no **adapter/infra**, nunca no domínio; considerar `@Version` (lock otimista) na entidade JPA.
+- Operações que alteram mais de um agregado (ex.: saldo + transação): envolver o use case na porta `UnitOfWork` (`application/port`), nunca `@Transactional` no domínio/application. Ver `DepositAccountUseCaseAdapter`.
+- Entidades alteradas concorrentemente (ex.: saldo): `@Version` na entidade JPA + campo `version` no domínio (carregado na reconstrução e devolvido ao salvar). O conflito vira 409 no `GlobalExceptionHandler`.
 - Listagens: preferir paginação desde o início (`Pageable` fica no adapter; a porta do domínio recebe `page`/`size` simples).
 - Índices nas colunas usadas em busca (`@Table(indexes = ...)`).
 

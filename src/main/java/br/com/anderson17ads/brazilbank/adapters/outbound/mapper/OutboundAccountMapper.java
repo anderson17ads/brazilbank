@@ -13,7 +13,8 @@ public class OutboundAccountMapper {
                 entity.getType(),
                 entity.getCreatedAt(),
                 entity.getUpdatedAt(),
-                entity.getDeletedAt()
+                entity.getDeletedAt(),
+                entity.getVersion()
         );
     }
 }

@@ -19,9 +19,8 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
 
     @Override
     public Account save(Account account) {
-        JpaAccountEntity entity = new JpaAccountEntity(account);
-        jpaAccountRepository.save(entity);
-        return OutboundAccountMapper.toDomain(entity);
+        JpaAccountEntity saved = jpaAccountRepository.save(new JpaAccountEntity(account));
+        return OutboundAccountMapper.toDomain(saved);
     }
 
     @Override

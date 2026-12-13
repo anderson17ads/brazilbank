@@ -1,0 +1,25 @@
+package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
+
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.DepositRequest;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
+import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
+import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+
+import java.util.UUID;
+
+public class InboundTransactionMapper {
+    public static DepositAccountCommand toDepositCommand(UUID accountId, DepositRequest request) {
+        return new DepositAccountCommand(accountId, request.getAmount());
+    }
+
+    public static TransactionResponse toResponse(Transaction transaction) {
+        TransactionResponse response = new TransactionResponse();
+        response.setId(transaction.getId());
+        response.setAccountId(transaction.getAccountId());
+        response.setType(transaction.getType());
+        response.setAmount(transaction.getAmount());
+        response.setBalanceAfter(transaction.getBalanceAfter());
+        response.setCreatedAt(transaction.getCreatedAt());
+        return response;
+    }
+}

@@ -29,7 +29,8 @@ class InboundAccountMapperTest {
                 AccountType.CHECKING,
                 LocalDateTime.of(2025, 9, 30, 1, 7, 5),
                 null,
-                null
+                null,
+                0L
         );
 
         // when

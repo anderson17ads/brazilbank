@@ -166,6 +166,34 @@ Content-Type: application/json
   }
 ]
 ```
+### Deposit into an account
+Adds money to the account balance and records a `DEPOSIT` transaction (both in a single database transaction).
+```http
+POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/deposits
+Content-Type: application/json
+
+{
+  "amount": 50.00
+}
+```
+**Response Example** (`201 Created`)
+```json
+{
+  "id": "93140392-1449-4afe-9be9-ac708ee13795",
+  "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+  "type": "DEPOSIT",
+  "amount": 50.00,
+  "balance_after": 70.00,
+  "created_at": "2025-09-30 01:07:05"
+}
+```
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `amount` missing or not a number |
+| `404` | Account not found |
+| `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
+| `422` | `amount` is zero, negative or has more than 2 decimal places |
 
 ---
 

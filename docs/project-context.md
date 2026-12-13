@@ -19,13 +19,23 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Casos de uso: criar, listar, buscar por id.
 
 ### Account (conta)
-- Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`.
+- Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista).
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`).
   - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`).
   - Número da conta gerado pelo `AccountNumberPolicy`.
-- Casos de uso: criar, listar.
+  - Saldo inicial não pode ser negativo.
+  - Depósito: valor maior que zero e com no máximo 2 casas decimais; atualiza `updatedAt`.
+  - Alterações concorrentes na mesma conta são detectadas pela `version`: a segunda falha com 409 e deve ser repetida pelo cliente.
+- Casos de uso: criar, listar, depositar.
+
+### Transaction (transação)
+- Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
+- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`.
+- `TransactionType`: `DEPOSIT` (saque e transferência virão a seguir).
+- Invariante: o saldo da conta é igual ao saldo inicial mais a soma das transações.
+- O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
 
 ### Linguagem ubíqua
 
@@ -37,6 +47,10 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Policy | Regra de negócio isolada e reutilizável |
 | Use Case | Uma ação que o sistema oferece (ex.: abrir conta) |
 | Command | Dados de entrada de um Use Case |
+| Transaction | Movimentação registrada no histórico da conta (depósito, saque, transferência) |
+| Deposit | Entrada de dinheiro numa conta |
+| Balance after | Saldo da conta logo após uma transação |
+| Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
 ## Roadmap (sugestão de evolução)
 
@@ -48,13 +62,14 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Migrations com **Flyway** (substituir `ddl-auto: update`).~~ Feito.
    - Documentação da API com **springdoc-openapi** (versão 1.x, compatível com Boot 2.7).
 2. **Operações bancárias**
-   - Depósito, saque e transferência (`Transaction` como novo módulo).
+   - ~~Depósito (`Transaction` como novo módulo).~~ Feito.
+   - Saque e transferência.
    - Value Objects: `Money`, `Email`, `Document (CPF)`, `AccountNumber`.
-   - Saldo alterado apenas por métodos do domínio (`account.deposit(amount)`, `account.withdraw(amount)`).
-   - Controle de concorrência (lock otimista com `@Version` / pessimista) e `@Transactional` no adapter.
+   - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ feito, `account.withdraw(amount)`).
+   - ~~Controle de concorrência com lock otimista (`@Version`) e transação via `UnitOfWork`.~~ Feito.
    - Idempotência de transferências (chave de idempotência).
 3. **Alto volume de processamento**
-   - Extrato paginado (`Pageable`).
+   - Extrato paginado (`Pageable`), usando o índice `transactions(account_id, created_at DESC)` que já existe.
    - Processamento assíncrono com mensageria (RabbitMQ ou Kafka) — ex.: transferências e notificações.
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
@@ -73,7 +88,10 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 11 | `AccountNumberPolicy` | Número derivado de substring de UUID | Pode colidir; banco real usa sequência + dígito verificador |
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
-| 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais (ex.: `account.deposit(...)` atualiza `updatedAt`) |
+| 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `account.deposit(...)` já atualiza `updatedAt` sozinho |
+| 26 | Depósito concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |
+| 27 | `Account.deposit` | Permite depositar em conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
+| 28 | `POST /accounts/{id}/deposits` | Responde 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
 
 ## Decisões de arquitetura (ADR resumido)
 

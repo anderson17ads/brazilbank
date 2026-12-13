@@ -10,6 +10,7 @@ import javax.persistence.Enumerated;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Table;
+import javax.persistence.Version;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -33,6 +34,9 @@ public class JpaAccountEntity {
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;
 
+    @Version
+    private Long version;
+
     public JpaAccountEntity(Account account) {
         this.id = account.getId();
         this.number = account.getNumber();
@@ -42,5 +46,6 @@ public class JpaAccountEntity {
         this.createdAt = account.getCreatedAt();
         this.updatedAt = account.getUpdatedAt();
         this.deletedAt = account.getDeletedAt();
+        this.version = account.getVersion();
     }
 }

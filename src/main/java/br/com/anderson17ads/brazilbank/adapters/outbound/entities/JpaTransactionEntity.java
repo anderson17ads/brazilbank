@@ -1,0 +1,46 @@
+package br.com.anderson17ads.brazilbank.adapters.outbound.entities;
+
+import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import javax.persistence.Entity;
+import javax.persistence.EnumType;
+import javax.persistence.Enumerated;
+import javax.persistence.GeneratedValue;
+import javax.persistence.Id;
+import javax.persistence.Table;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "transactions")
+@Setter
+@Getter
+@NoArgsConstructor
+public class JpaTransactionEntity {
+    @Id
+    @GeneratedValue
+    private UUID id;
+
+    private UUID accountId;
+
+    @Enumerated(EnumType.STRING)
+    private TransactionType type;
+
+    private BigDecimal amount;
+    private BigDecimal balanceAfter;
+    private LocalDateTime createdAt;
+
+    public JpaTransactionEntity(Transaction transaction) {
+        this.id = transaction.getId();
+        this.accountId = transaction.getAccountId();
+        this.type = transaction.getType();
+        this.amount = transaction.getAmount();
+        this.balanceAfter = transaction.getBalanceAfter();
+        this.createdAt = transaction.getCreatedAt();
+    }
+}

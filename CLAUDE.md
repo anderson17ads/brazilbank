@@ -47,6 +47,7 @@ domain/                    Núcleo. Java puro, sem framework.
   <modulo>/policy/         Regras de negócio isoladas (uma regra por classe)
   exception/               Exceções de domínio
 application/               Orquestração dos casos de uso. Java puro.
+  port/                    Portas da aplicação que não são repositórios (ex.: UnitOfWork = transação de banco)
   command/<modulo>/        Objetos de entrada imutáveis dos casos de uso
   usecase/<modulo>/<acao>/ XxxUseCase (porta de entrada) + XxxUseCaseAdapter (implementação)
 adapters/
@@ -62,6 +63,7 @@ adapters/
 infrastructure/
   config/<modulo>/         @Configuration que instancia os beans (Factory, Policy, Repository, UseCase)
   exception/               GlobalExceptionHandler (@RestControllerAdvice)
+  transaction/             SpringUnitOfWork (implementa a porta UnitOfWork com TransactionTemplate)
 ```
 
 ### Regra de dependência (inegociável)
@@ -129,6 +131,9 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
+- Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
+- Agregados alterados concorrentemente (ex.: saldo da conta) usam **lock otimista** (`@Version`); o conflito vira **409**.
+- Valores monetários de entrada: maiores que zero e no máximo 2 casas decimais (regra no domínio).
 
 ## Banco de dados e migrations
 

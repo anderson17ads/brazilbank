@@ -2,30 +2,40 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.DepositRequest;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
 import java.net.URI;
 import java.util.List;
+import java.util.UUID;
 
 @RequestMapping(ApiPaths.ACCOUNT)
 @RestController
 public class AccountController {
     private final CreateAccountUseCase createAccountUseCase;
     private final ListAccountUseCase listAccountUseCase;
+    private final DepositAccountUseCase depositAccountUseCase;
 
     public AccountController(
             CreateAccountUseCase createAccountUseCase,
-            ListAccountUseCase listAccountUseCase
+            ListAccountUseCase listAccountUseCase,
+            DepositAccountUseCase depositAccountUseCase
     ) {
         this.createAccountUseCase = createAccountUseCase;
         this.listAccountUseCase = listAccountUseCase;
+        this.depositAccountUseCase = depositAccountUseCase;
     }
 
     @PostMapping
@@ -48,5 +58,19 @@ public class AccountController {
         );
 
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(ApiPaths.ACCOUNT_DEPOSITS)
+    public ResponseEntity<TransactionResponse> deposit(
+            @PathVariable UUID id,
+            @Valid @RequestBody DepositRequest request
+    ) {
+        Transaction transaction = depositAccountUseCase.execute(
+                InboundTransactionMapper.toDepositCommand(id, request)
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(InboundTransactionMapper.toResponse(transaction));
     }
 }

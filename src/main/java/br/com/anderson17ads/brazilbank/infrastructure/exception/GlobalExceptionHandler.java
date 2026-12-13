@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.exception;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -35,6 +36,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomainException(DomainException e) {
         return buildDomainErrorResponse(e, HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLockingFailureException(OptimisticLockingFailureException e) {
+        ErrorResponse response = new ErrorResponse(
+                HttpStatus.CONFLICT.value(),
+                "The resource was modified by another operation. Please retry.",
+                Collections.emptyList()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
     private static ResponseEntity<ErrorResponse> buildDomainErrorResponse(DomainException e, HttpStatus status) {

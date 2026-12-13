@@ -1,16 +1,23 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -44,6 +51,9 @@ class AccountControllerTest {
 
     @MockBean
     private ListAccountUseCase listAccountUseCase;
+
+    @MockBean
+    private DepositAccountUseCase depositAccountUseCase;
 
     @Test
     void shouldReturnCreatedWithLocationWhenAccountIsOpened() throws Exception {
@@ -152,7 +162,80 @@ class AccountControllerTest {
                 AccountType.CHECKING,
                 LocalDateTime.of(2025, 9, 30, 1, 7, 5),
                 null,
-                null
+                null,
+                0L
         );
+    }
+
+    @Test
+    void shouldReturnCreatedWithTransactionWhenDepositSucceeds() throws Exception {
+        // given
+        UUID transactionId = UUID.randomUUID();
+        when(depositAccountUseCase.execute(any(DepositAccountCommand.class))).thenReturn(new Transaction(
+                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
+                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+        ));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(transactionId.toString()))
+                .andExpect(jsonPath("$.account_id").value(ACCOUNT_ID.toString()))
+                .andExpect(jsonPath("$.type").value("DEPOSIT"))
+                .andExpect(jsonPath("$.amount").value(50.00))
+                .andExpect(jsonPath("$.balance_after").value(550.00))
+                .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenDepositAmountIsMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("amount"));
+
+        verify(depositAccountUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDepositingIntoUnknownAccount() throws Exception {
+        // given
+        when(depositAccountUseCase.execute(any(DepositAccountCommand.class)))
+                .thenThrow(new AccountNotFoundException(ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value(String.format("Account %s not found", ACCOUNT_ID)));
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenDepositAmountIsInvalid() throws Exception {
+        // given
+        when(depositAccountUseCase.execute(any(DepositAccountCommand.class)))
+                .thenThrow(new InvalidAmountException("Deposit amount must be greater than zero"));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": -1}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Deposit amount must be greater than zero"));
+    }
+
+    @Test
+    void shouldReturnConflictWhenAccountWasModifiedConcurrently() throws Exception {
+        // given
+        when(depositAccountUseCase.execute(any(DepositAccountCommand.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException("JpaAccountEntity", ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("The resource was modified by another operation. Please retry."));
     }
 }

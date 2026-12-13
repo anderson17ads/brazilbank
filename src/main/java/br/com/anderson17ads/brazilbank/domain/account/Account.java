@@ -1,12 +1,15 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class Account {
+    private static final int MONEY_SCALE = 2;
+
     private UUID id;
     private String number;
     private BigDecimal balance;
@@ -15,10 +18,13 @@ public class Account {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private LocalDateTime deletedAt;
+    private Long version;
 
     /**
      * Rebuilds an account that already exists (e.g. loaded from the database).
      * No validation here: persisted data must always be readable, even if rules change later.
+     *
+     * @param version optimistic-lock version; detects concurrent changes to the same account
      */
     public Account(
         UUID id,
@@ -28,7 +34,8 @@ public class Account {
         AccountType type,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        LocalDateTime deletedAt
+        LocalDateTime deletedAt,
+        Long version
     ) {
         this.id = id;
         this.number = number;
@@ -38,6 +45,7 @@ public class Account {
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.deletedAt = deletedAt;
+        this.version = version;
     }
 
     /**
@@ -53,6 +61,26 @@ public class Account {
         this.balance = requireValidInitialBalance(balance);
         this.customerId = requirePresent(customerId, "customer id");
         this.type = requirePresent(type, "type");
+    }
+
+    public void deposit(BigDecimal amount) {
+        requireValidAmount(amount, "Deposit");
+        this.balance = this.balance.add(amount);
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    private static void requireValidAmount(BigDecimal amount, String operation) {
+        if (amount == null) {
+            throw new InvalidAmountException(String.format("%s amount is required", operation));
+        }
+        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new InvalidAmountException(String.format("%s amount must be greater than zero", operation));
+        }
+        if (amount.scale() > MONEY_SCALE) {
+            throw new InvalidAmountException(
+                    String.format("%s amount must have at most %d decimal places", operation, MONEY_SCALE)
+            );
+        }
     }
 
     private static String requireNumber(String number) {
@@ -119,5 +147,9 @@ public class Account {
 
     public LocalDateTime getDeletedAt() {
         return deletedAt;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 }
