@@ -39,6 +39,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - `TransactionType`: `DEPOSIT`, `WITHDRAWAL`, `TRANSFER_OUT`, `TRANSFER_IN`.
 - Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
 - O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
+- Extrato: `GET /accounts/{id}/transactions?page=&size=`, do mais recente para o mais antigo (`created_at DESC, id DESC`, coberto pelo índice `transactions(account_id, created_at DESC, id DESC)`). `size` padrão 20, máximo 100. Conta inexistente responde 404, não página vazia.
+- Casos de uso: listar (extrato).
 
 ### Transfer (transferência)
 - Movimentação de dinheiro entre duas contas. Imutável: nunca é alterada nem desfeita (estorno seria uma nova transferência no sentido contrário).
@@ -66,6 +68,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Transfer | Movimentação de uma conta de origem para uma de destino; gera uma transação em cada conta |
 | Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
+| Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
 ## Roadmap (sugestão de evolução)
@@ -86,7 +89,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
    - Idempotência de transferências (chave de idempotência).
 3. **Alto volume de processamento**
-   - Extrato paginado (`Pageable`), usando o índice `transactions(account_id, created_at DESC)` que já existe.
+   - ~~Extrato paginado (`GET /accounts/{id}/transactions`).~~ Feito.
    - Processamento assíncrono com mensageria (RabbitMQ ou Kafka) — ex.: transferências e notificações.
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
@@ -108,6 +111,7 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 28 | `POST /accounts/{id}/deposits`, `/withdrawals` e `POST /transfers` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação/transferência; adicionar junto com o extrato |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
+| 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 
 ## Decisões de arquitetura (ADR resumido)
 

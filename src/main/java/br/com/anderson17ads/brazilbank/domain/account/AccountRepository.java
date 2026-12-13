@@ -12,6 +12,7 @@ public interface AccountRepository {
      */
     Optional<Account> findByIdWithLock(UUID id);
     List<Account> findAll();
+    boolean existsById(UUID id);
     long countByCustomerId(UUID customerId);
 
     /**

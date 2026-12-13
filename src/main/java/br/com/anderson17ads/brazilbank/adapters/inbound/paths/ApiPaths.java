@@ -6,6 +6,7 @@ public final class ApiPaths {
     public static final String ACCOUNT = "/accounts";
     public static final String ACCOUNT_DEPOSITS = "/{id}/deposits";
     public static final String ACCOUNT_WITHDRAWALS = "/{id}/withdrawals";
+    public static final String ACCOUNT_TRANSACTIONS = "/{id}/transactions";
     public static final String CUSTOMER = "/customers";
     public static final String TRANSFER = "/transfers";
 }

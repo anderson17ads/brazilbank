@@ -1,46 +1,58 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageDefaults;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.DepositRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.WithdrawalRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundPageMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
+import javax.validation.constraints.Max;
+import javax.validation.constraints.Min;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 
 @RequestMapping(ApiPaths.ACCOUNT)
 @RestController
+@Validated
 public class AccountController {
     private final CreateAccountUseCase createAccountUseCase;
     private final ListAccountUseCase listAccountUseCase;
     private final DepositAccountUseCase depositAccountUseCase;
     private final WithdrawAccountUseCase withdrawAccountUseCase;
+    private final ListTransactionUseCase listTransactionUseCase;
 
     public AccountController(
             CreateAccountUseCase createAccountUseCase,
             ListAccountUseCase listAccountUseCase,
             DepositAccountUseCase depositAccountUseCase,
-            WithdrawAccountUseCase withdrawAccountUseCase
+            WithdrawAccountUseCase withdrawAccountUseCase,
+            ListTransactionUseCase listTransactionUseCase
     ) {
         this.createAccountUseCase = createAccountUseCase;
         this.listAccountUseCase = listAccountUseCase;
         this.depositAccountUseCase = depositAccountUseCase;
         this.withdrawAccountUseCase = withdrawAccountUseCase;
+        this.listTransactionUseCase = listTransactionUseCase;
     }
 
     @PostMapping
@@ -91,5 +103,21 @@ public class AccountController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(InboundTransactionMapper.toResponse(transaction));
+    }
+
+    @GetMapping(ApiPaths.ACCOUNT_TRANSACTIONS)
+    public ResponseEntity<PageResponse<TransactionResponse>> listTransactions(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
+            @Min(value = 0, message = "Page must be zero or greater") int page,
+            @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
+            @Min(value = 1, message = "Size must be at least 1")
+            @Max(value = PageDefaults.MAX_SIZE, message = "Size must be at most " + PageDefaults.MAX_SIZE) int size
+    ) {
+        PageResult<Transaction> transactions = listTransactionUseCase.execute(
+                InboundTransactionMapper.toListCommand(id, page, size)
+        );
+
+        return ResponseEntity.ok(InboundPageMapper.toResponse(transactions, InboundTransactionMapper::toResponse));
     }
 }

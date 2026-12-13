@@ -2,10 +2,20 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.transacti
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransactionEntity;
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundTransactionMapper;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 public class JpaTransactionRepositoryAdapter implements TransactionRepository {
+    static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+
     private final JpaTransactionRepository jpaTransactionRepository;
 
     public JpaTransactionRepositoryAdapter(JpaTransactionRepository jpaTransactionRepository) {
@@ -16,5 +26,20 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     public Transaction save(Transaction transaction) {
         JpaTransactionEntity saved = jpaTransactionRepository.save(new JpaTransactionEntity(transaction));
         return OutboundTransactionMapper.toDomain(saved);
+    }
+
+    @Override
+    public PageResult<Transaction> findByAccountId(UUID accountId, int page, int size) {
+        Page<JpaTransactionEntity> result = jpaTransactionRepository.findByAccountId(
+                accountId,
+                PageRequest.of(page, size, NEWEST_FIRST)
+        );
+
+        List<Transaction> content = result.getContent()
+                .stream()
+                .map(OutboundTransactionMapper::toDomain)
+                .collect(Collectors.toList());
+
+        return new PageResult<>(content, page, size, result.getTotalElements());
     }
 }

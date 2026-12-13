@@ -227,6 +227,51 @@ Content-Type: application/json
 | `404` | Account not found |
 | `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance |
 
+### Account statement
+Lists the account transactions (deposits, withdrawals and transfer legs), newest first, one page at a time.
+```http
+GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions?page=0&size=20
+```
+| Parameter | Default | Rule |
+|---|---|---|
+| `page` | `0` | Zero or greater |
+| `size` | `20` | Between 1 and 100 |
+
+**Response Example** (`200 OK`)
+```json
+{
+  "content": [
+    {
+      "id": "aa1d2a5e-6c3e-4f0b-9f57-2f3e0c4c1d10",
+      "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+      "type": "TRANSFER_OUT",
+      "amount": 30.00,
+      "balance_after": 100.00,
+      "created_at": "2025-09-30 01:09:12",
+      "transfer_id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe"
+    },
+    {
+      "id": "377a8210-68e6-4d6d-b5f8-c99de4a2007b",
+      "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+      "type": "DEPOSIT",
+      "amount": 50.00,
+      "balance_after": 130.00,
+      "created_at": "2025-09-30 01:07:05",
+      "transfer_id": null
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total_elements": 2,
+  "total_pages": 1
+}
+```
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `page` or `size` out of range or not a number |
+| `404` | Account not found |
+
 ### Transfer between accounts
 Moves money from one account to another in a single database transaction: debits the source, credits the target
 and records a `TRANSFER_OUT` transaction on the source and a `TRANSFER_IN` on the target, both linked by `transfer_id`.

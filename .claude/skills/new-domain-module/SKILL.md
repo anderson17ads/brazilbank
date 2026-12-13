@@ -39,7 +39,7 @@ Para cada ação inicial (normalmente create + list + findById), siga a skill `n
 ## Considerações de alto volume (o projeto vai processar muito)
 - Operações que alteram mais de um agregado (ex.: saldo + transação): envolver o use case na porta `UnitOfWork` (`application/port`), nunca `@Transactional` no domínio/application. Ver `DepositAccountUseCaseAdapter`.
 - Entidades alteradas concorrentemente (ex.: saldo): carregar com lock pessimista (`@Lock(PESSIMISTIC_WRITE)` no Spring Data, exposto na porta como `findByIdWithLock`) dentro do `UnitOfWork`; se travar mais de uma linha, sempre na mesma ordem. Manter também `@Version` na entidade JPA + campo `version` no domínio (carregado na reconstrução e devolvido ao salvar). O conflito vira 409 no `GlobalExceptionHandler`.
-- Listagens: preferir paginação desde o início (`Pageable` fica no adapter; a porta do domínio recebe `page`/`size` simples).
+- Listagens: paginar desde o início. A porta do domínio recebe `page`/`size` e devolve `domain/shared/PageResult`; o `Pageable` fica no adapter; o controller valida `page`/`size` com `@Min`/`@Max` (`PageDefaults`) e devolve `PageResponse` via `InboundPageMapper`. Ver o extrato (`GET /accounts/{id}/transactions`).
 - Índices nas colunas usadas em busca (`@Table(indexes = ...)`).
 
 ## Final

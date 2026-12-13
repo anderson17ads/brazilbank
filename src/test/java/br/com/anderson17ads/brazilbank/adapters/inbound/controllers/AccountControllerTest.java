@@ -3,10 +3,12 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
@@ -14,9 +16,11 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBala
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -26,9 +30,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -60,6 +66,9 @@ class AccountControllerTest {
 
     @MockBean
     private WithdrawAccountUseCase withdrawAccountUseCase;
+
+    @MockBean
+    private ListTransactionUseCase listTransactionUseCase;
 
     @Test
     void shouldReturnCreatedWithLocationWhenAccountIsOpened() throws Exception {
@@ -312,5 +321,86 @@ class AccountControllerTest {
         mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void shouldReturnStatementPageWithDefaultPaginationWhenNoParamsAreGiven() throws Exception {
+        // given
+        Transaction newest = new Transaction(
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, new BigDecimal("30.00"),
+                new BigDecimal("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null
+        );
+        Transaction oldest = new Transaction(
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
+                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null
+        );
+        when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
+                .thenReturn(new PageResult<>(Arrays.asList(newest, oldest), 0, 20, 2));
+
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].type").value("WITHDRAWAL"))
+                .andExpect(jsonPath("$.content[1].type").value("DEPOSIT"))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.total_elements").value(2))
+                .andExpect(jsonPath("$.total_pages").value(1));
+
+        ArgumentCaptor<ListTransactionCommand> command = ArgumentCaptor.forClass(ListTransactionCommand.class);
+        verify(listTransactionUseCase).execute(command.capture());
+        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().getPage()).isZero();
+        assertThat(command.getValue().getSize()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldPassRequestedPaginationWhenParamsAreGiven() throws Exception {
+        // given
+        when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
+                .thenReturn(new PageResult<>(Collections.<Transaction>emptyList(), 3, 50, 120));
+
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("page", "3").param("size", "50"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_pages").value(3));
+
+        ArgumentCaptor<ListTransactionCommand> command = ArgumentCaptor.forClass(ListTransactionCommand.class);
+        verify(listTransactionUseCase).execute(command.capture());
+        assertThat(command.getValue().getPage()).isEqualTo(3);
+        assertThat(command.getValue().getSize()).isEqualTo(50);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenPageSizeIsAboveTheMaximum() throws Exception {
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("size"))
+                .andExpect(jsonPath("$.errors[0].message").value("Size must be at most 100"));
+
+        verify(listTransactionUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenPageIsNegative() throws Exception {
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("page", "-1"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("page"));
+
+        verify(listTransactionUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenListingTransactionsOfUnknownAccount() throws Exception {
+        // given
+        when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
+                .thenThrow(new AccountNotFoundException(ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID))
+                .andExpect(status().isNotFound());
     }
 }

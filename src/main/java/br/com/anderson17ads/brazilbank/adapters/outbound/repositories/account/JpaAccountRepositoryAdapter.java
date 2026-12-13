@@ -46,4 +46,9 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     public long nextAccountNumber() {
         return jpaAccountRepository.nextAccountNumber();
     }
+
+    @Override
+    public boolean existsById(UUID id) {
+        return jpaAccountRepository.existsById(id);
+    }
 }

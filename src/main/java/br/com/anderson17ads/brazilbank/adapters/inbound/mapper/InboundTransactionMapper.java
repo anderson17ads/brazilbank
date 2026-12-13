@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.WithdrawalRe
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 
 import java.util.UUID;
@@ -16,6 +17,10 @@ public class InboundTransactionMapper {
 
     public static WithdrawAccountCommand toWithdrawCommand(UUID accountId, WithdrawalRequest request) {
         return new WithdrawAccountCommand(accountId, request.getAmount());
+    }
+
+    public static ListTransactionCommand toListCommand(UUID accountId, int page, int size) {
+        return new ListTransactionCommand(accountId, page, size);
     }
 
     public static TransactionResponse toResponse(Transaction transaction) {
