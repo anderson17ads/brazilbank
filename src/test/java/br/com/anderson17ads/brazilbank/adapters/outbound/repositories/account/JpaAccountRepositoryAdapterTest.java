@@ -28,15 +28,15 @@ class JpaAccountRepositoryAdapterTest {
     }
 
     @Test
-    void shouldReturnAccountWhenIdExists() {
+    void shouldReturnLockedAccountWhenIdExists() {
         // given
         UUID id = UUID.randomUUID();
         JpaAccountEntity entity = new JpaAccountEntity();
         entity.setId(id);
-        when(jpaAccountRepository.findById(id)).thenReturn(Optional.of(entity));
+        when(jpaAccountRepository.findWithLockById(id)).thenReturn(Optional.of(entity));
 
         // when
-        Optional<Account> result = adapter.findById(id);
+        Optional<Account> result = adapter.findByIdWithLock(id);
 
         // then
         assertThat(result).isPresent();
@@ -47,10 +47,10 @@ class JpaAccountRepositoryAdapterTest {
     void shouldReturnEmptyWhenIdDoesNotExist() {
         // given
         UUID id = UUID.randomUUID();
-        when(jpaAccountRepository.findById(id)).thenReturn(Optional.empty());
+        when(jpaAccountRepository.findWithLockById(id)).thenReturn(Optional.empty());
 
         // when
-        Optional<Account> result = adapter.findById(id);
+        Optional<Account> result = adapter.findByIdWithLock(id);
 
         // then
         assertThat(result).isEmpty();

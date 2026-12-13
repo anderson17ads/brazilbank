@@ -33,7 +33,7 @@ public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     }
 
     private Transaction withdraw(WithdrawAccountCommand command) {
-        Account account = accountRepository.findById(command.getAccountId())
+        Account account = accountRepository.findByIdWithLock(command.getAccountId())
                 .orElseThrow(() -> new AccountNotFoundException(command.getAccountId()));
 
         account.withdraw(command.getAmount());

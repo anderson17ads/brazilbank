@@ -132,7 +132,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
-- Agregados alterados concorrentemente (ex.: saldo da conta) usam **lock otimista** (`@Version`); o conflito vira **409**.
+- Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.
 - Regra do tipo "conta e depois grava" (ex.: limite de contas por cliente) é vulnerável a corrida: dentro do `unitOfWork`, travar antes a linha "dona" do limite (ex.: `customerRepository.lockById(...)`, lock pessimista) e só então validar.
 - Use case que trava **mais de uma linha** (ex.: transferência) trava sempre na mesma ordem (menor id primeiro), seja qual for o sentido da operação, para nunca haver deadlock.
 - Valores monetários de entrada: maiores que zero e no máximo 2 casas decimais (regra no domínio).

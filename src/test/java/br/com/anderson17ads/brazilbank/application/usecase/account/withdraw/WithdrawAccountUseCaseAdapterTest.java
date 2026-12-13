@@ -67,7 +67,7 @@ class WithdrawAccountUseCaseAdapterTest {
     @Test
     void shouldUpdateBalanceAndRecordTransactionWhenWithdrawalIsValid() {
         // given
-        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -89,7 +89,7 @@ class WithdrawAccountUseCaseAdapterTest {
     @Test
     void shouldNotSaveAnythingWhenBalanceIsInsufficient() {
         // given
-        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("150.00"))))
@@ -105,7 +105,7 @@ class WithdrawAccountUseCaseAdapterTest {
     @Test
     void shouldNotSaveAnythingWhenAccountDoesNotExist() {
         // given
-        when(accountRepository.findById(ACCOUNT_ID)).thenReturn(Optional.empty());
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"))))

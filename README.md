@@ -168,6 +168,7 @@ Content-Type: application/json
 ```
 ### Deposit into an account
 Adds money to the account balance and records a `DEPOSIT` transaction (both in a single database transaction).
+The account is locked while the operation runs, so simultaneous operations on the same account wait for their turn instead of failing.
 ```http
 POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/deposits
 Content-Type: application/json
@@ -193,11 +194,11 @@ Content-Type: application/json
 |---|---|
 | `400` | `amount` missing or not a number |
 | `404` | Account not found |
-| `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
 | `422` | `amount` is zero, negative or has more than 2 decimal places |
 
 ### Withdraw from an account
 Takes money from the account balance and records a `WITHDRAWAL` transaction (both in a single database transaction).
+The account is locked while the operation runs, so simultaneous operations on the same account wait for their turn instead of failing.
 The balance can never become negative.
 ```http
 POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/withdrawals
@@ -224,7 +225,6 @@ Content-Type: application/json
 |---|---|
 | `400` | `amount` missing or not a number |
 | `404` | Account not found |
-| `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
 | `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance |
 
 ### Transfer between accounts
@@ -256,7 +256,6 @@ Content-Type: application/json
 |---|---|
 | `400` | `source_account_id`, `target_account_id` or `amount` missing or malformed |
 | `404` | Source or target account not found |
-| `409` | The account was changed by a deposit or withdrawal at the same time — retry the request |
 | `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; or not enough balance in the source |
 
 ---

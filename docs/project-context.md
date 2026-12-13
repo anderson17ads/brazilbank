@@ -19,7 +19,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Casos de uso: criar, listar, buscar por id.
 
 ### Account (conta)
-- Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista).
+- Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista, como rede de segurança).
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
@@ -29,8 +29,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Depósito e saque: valor maior que zero e com no máximo 2 casas decimais; atualizam `updatedAt`.
   - Saque: só até o saldo disponível (sem cheque especial). O banco também recusa saldo negativo (`CHECK (balance >= 0)`).
   - Limite de cheque especial, se um dia existir, entra como Policy.
-  - Depósito e saque concorrentes na mesma conta são detectados pela `version` (lock otimista): a segunda falha com 409 e deve ser repetida pelo cliente.
-  - Transferências travam as duas contas (lock pessimista), sempre na mesma ordem, e esperam a vez em vez de falhar.
+  - Depósito, saque e transferência travam a conta (lock pessimista, `SELECT ... FOR UPDATE`): operações simultâneas na mesma conta esperam a vez em vez de falhar. A transferência trava as duas contas, sempre na mesma ordem.
+  - A `version` (lock otimista) continua como rede de segurança: uma alteração sem lock que encontre a conta modificada falha com 409 em vez de sobrescrever o saldo.
 - Casos de uso: criar, listar, depositar, sacar.
 
 ### Transaction (transação)
@@ -83,7 +83,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Transferência entre contas.~~ Feito.
    - Value Objects: `Money`, `Email`, `Document (CPF)`, `AccountNumber`.
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
-   - ~~Controle de concorrência com lock otimista (`@Version`) e transação via `UnitOfWork`.~~ Feito.
+   - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
    - Idempotência de transferências (chave de idempotência).
 3. **Alto volume de processamento**
    - Extrato paginado (`Pageable`), usando o índice `transactions(account_id, created_at DESC)` que já existe.
@@ -105,7 +105,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
-| 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Transferência já usa lock pessimista (teste real: 40 simultâneas na mesma conta → 40 aceitas); aplicar o mesmo `findByIdWithLock` no depósito e no saque resolveria. Um depósito concorrente com uma transferência na mesma conta hoje recebe 409 |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 28 | `POST /accounts/{id}/deposits`, `/withdrawals` e `POST /transfers` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação/transferência; adicionar junto com o extrato |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
