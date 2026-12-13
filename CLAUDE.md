@@ -141,6 +141,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - **Nunca editar** uma migration já commitada (o Flyway valida o checksum); corrigir sempre com uma nova versão.
 - Ao alterar uma `JpaXxxEntity`, criar a migration correspondente no mesmo commit; o `ddl-auto: validate` faz a aplicação falhar ao subir se entidade e banco divergirem.
 - Enums persistidos sempre com `@Enumerated(EnumType.STRING)`.
+- Invariantes do domínio também viram restrições no banco (`NOT NULL`, `UNIQUE`, `CHECK`, chave estrangeira com índice): a regra no código evita o erro comum; a do banco garante sob concorrência ou bug.
 - Migrations que transformam dados devem ser testadas contra um banco com dados (não só vazio).
 
 ## Testes
