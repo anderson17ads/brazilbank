@@ -98,7 +98,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 28 | `POST /accounts/{id}/deposits` e `/withdrawals` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
 | 32 | `MaxAccountsPerCustomerPolicy` | Mesmo problema de check-then-act: aberturas simultâneas para o mesmo cliente podem passar de 3 contas | Opções: travar a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, ou contador com `@Version` no cliente |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
-| 34 | `CustomerRepository` / `AccountRepository` | `deleteById` (exclusão física) e `findByEmail` nas portas sem nenhum uso | Contradiz o soft delete (`deletedAt`) e infla as portas (YAGNI/ISP) |
 
 ## Decisões de arquitetura (ADR resumido)
 

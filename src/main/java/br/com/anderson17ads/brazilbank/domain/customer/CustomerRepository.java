@@ -7,9 +7,7 @@ import java.util.UUID;
 public interface CustomerRepository {
     Customer save(Customer customer);
     Optional<Customer> findById(UUID id);
-    Optional<Customer> findByEmail(String email);
     boolean existsById(UUID id);
     boolean existsByEmail(String email);
     List<Customer> findAll();
-    void deleteById(UUID id);
 }

@@ -39,11 +39,6 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public void deleteById(UUID id) {
-        jpaAccountRepository.deleteById(id);
-    }
-
-    @Override
     public long countByCustomerId(UUID customerId) {
         return jpaAccountRepository.countByCustomerId(customerId);
     }

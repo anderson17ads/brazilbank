@@ -51,17 +51,6 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     }
 
     @Override
-    public Optional<Customer> findByEmail(String email) {
-        Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findByEmail(email);
-
-        if (jpaCustomerEntity.isPresent()) {
-            return jpaCustomerEntity.map(OutboundCustomerMapper::toDomain);
-        }
-
-        return Optional.empty();
-    }
-
-    @Override
     public boolean existsById(UUID id) {
         return jpaCustomerRepository.existsById(id);
     }
@@ -78,10 +67,5 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
                 .stream()
                 .map(OutboundCustomerMapper::toDomain)
                 .collect(Collectors.toList());
-    }
-
-    @Override
-    public void deleteById(UUID id) {
-        jpaCustomerRepository.deleteById(id);
     }
 }
