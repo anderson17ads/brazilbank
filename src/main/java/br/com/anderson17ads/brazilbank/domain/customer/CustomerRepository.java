@@ -10,4 +10,11 @@ public interface CustomerRepository {
     boolean existsById(UUID id);
     boolean existsByEmail(String email);
     List<Customer> findAll();
+
+    /**
+     * Locks the customer until the current unit of work ends, so that operations
+     * on the same customer (e.g. opening accounts) run one after the other.
+     * Does nothing if the customer does not exist.
+     */
+    void lockById(UUID id);
 }

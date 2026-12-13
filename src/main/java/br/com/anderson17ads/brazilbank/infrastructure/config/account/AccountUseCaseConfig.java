@@ -13,6 +13,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
+import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -24,17 +25,21 @@ public class AccountUseCaseConfig {
     @Bean
     public CreateAccountUseCase createAccountUseCase(
             AccountRepository accountRepository,
+            CustomerRepository customerRepository,
             AccountFactory accountFactory,
             AccountNumberPolicy accountNumberPolicy,
             CheckCustomerExistsByUuidPolicy checkCustomerExistsByUuidPolicy,
-            MaxAccountsPerCustomerPolicy maxAccountsPerCustomerPolicy
+            MaxAccountsPerCustomerPolicy maxAccountsPerCustomerPolicy,
+            UnitOfWork unitOfWork
     ) {
         return new CreateAccountUseCaseAdapter(
                 accountRepository,
+                customerRepository,
                 accountFactory,
                 accountNumberPolicy,
                 checkCustomerExistsByUuidPolicy,
-                maxAccountsPerCustomerPolicy
+                maxAccountsPerCustomerPolicy,
+                unitOfWork
         );
     }
 

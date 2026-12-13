@@ -23,7 +23,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
-  - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`).
+  - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`). A abertura trava a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, então aberturas simultâneas para o mesmo cliente são feitas uma de cada vez e o limite vale mesmo sob concorrência.
   - Número da conta gerado pelo `AccountNumberPolicy`.
   - Saldo inicial não pode ser negativo.
   - Depósito e saque: valor maior que zero e com no máximo 2 casas decimais; atualizam `updatedAt`.
@@ -96,7 +96,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 28 | `POST /accounts/{id}/deposits` e `/withdrawals` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
-| 32 | `MaxAccountsPerCustomerPolicy` | Mesmo problema de check-then-act: aberturas simultâneas para o mesmo cliente podem passar de 3 contas | Opções: travar a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, ou contador com `@Version` no cliente |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
 
 ## Decisões de arquitetura (ADR resumido)

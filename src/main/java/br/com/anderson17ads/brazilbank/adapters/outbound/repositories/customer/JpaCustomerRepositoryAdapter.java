@@ -68,4 +68,9 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
                 .map(OutboundCustomerMapper::toDomain)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public void lockById(UUID id) {
+        jpaCustomerRepository.findWithLockById(id);
+    }
 }
