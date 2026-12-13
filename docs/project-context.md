@@ -22,7 +22,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista).
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
-  - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`).
+  - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
   - Máximo de 3 contas por cliente (`MaxAccountsPerCustomerPolicy`).
   - Número da conta gerado pelo `AccountNumberPolicy`.
   - Saldo inicial não pode ser negativo.
@@ -96,7 +96,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
 | 28 | `POST /accounts/{id}/deposits` e `/withdrawals` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
-| 30 | `accounts.customer_id` | Sem chave estrangeira para `customers` e sem índice | Permite conta órfã; `countByCustomerId` (usado a cada abertura de conta) varre a tabela inteira |
 | 31 | Schema de `accounts` / `customers` | Colunas obrigatórias no domínio (`number`, `balance`, `customer_id`, `type`, `name`, `email`...) aceitam `NULL` no banco (herança do `ddl-auto`) | O banco deveria refletir as invariantes do domínio, como já faz `transactions` |
 | 32 | `MaxAccountsPerCustomerPolicy` | Mesmo problema de check-then-act: aberturas simultâneas para o mesmo cliente podem passar de 3 contas | Opções: travar a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, ou contador com `@Version` no cliente |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
@@ -109,3 +108,4 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
 - **Factories no domínio**: centralizam a criação e a marcação de `createdAt`.
+- **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.
