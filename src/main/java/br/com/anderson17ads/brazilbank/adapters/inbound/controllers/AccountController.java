@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.DepositRequest;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.WithdrawalRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
@@ -10,6 +11,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import org.springframework.http.HttpStatus;
@@ -27,15 +29,18 @@ public class AccountController {
     private final CreateAccountUseCase createAccountUseCase;
     private final ListAccountUseCase listAccountUseCase;
     private final DepositAccountUseCase depositAccountUseCase;
+    private final WithdrawAccountUseCase withdrawAccountUseCase;
 
     public AccountController(
             CreateAccountUseCase createAccountUseCase,
             ListAccountUseCase listAccountUseCase,
-            DepositAccountUseCase depositAccountUseCase
+            DepositAccountUseCase depositAccountUseCase,
+            WithdrawAccountUseCase withdrawAccountUseCase
     ) {
         this.createAccountUseCase = createAccountUseCase;
         this.listAccountUseCase = listAccountUseCase;
         this.depositAccountUseCase = depositAccountUseCase;
+        this.withdrawAccountUseCase = withdrawAccountUseCase;
     }
 
     @PostMapping
@@ -67,6 +72,20 @@ public class AccountController {
     ) {
         Transaction transaction = depositAccountUseCase.execute(
                 InboundTransactionMapper.toDepositCommand(id, request)
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(InboundTransactionMapper.toResponse(transaction));
+    }
+
+    @PostMapping(ApiPaths.ACCOUNT_WITHDRAWALS)
+    public ResponseEntity<TransactionResponse> withdraw(
+            @PathVariable UUID id,
+            @Valid @RequestBody WithdrawalRequest request
+    ) {
+        Transaction transaction = withdrawAccountUseCase.execute(
+                InboundTransactionMapper.toWithdrawCommand(id, request)
         );
 
         return ResponseEntity

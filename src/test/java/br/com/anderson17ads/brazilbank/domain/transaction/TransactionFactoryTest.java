@@ -32,4 +32,24 @@ class TransactionFactoryTest {
         assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("150.00");
         assertThat(transaction.getCreatedAt()).isNotNull();
     }
+
+    @Test
+    void shouldRecordWithdrawalWithResultingBalanceWhenCreatingWithdrawal() {
+        // given
+        UUID accountId = UUID.randomUUID();
+        Account account = new Account(
+                accountId, "3332ba32-a", new BigDecimal("70.00"), UUID.randomUUID(),
+                AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
+        );
+
+        // when
+        Transaction transaction = new TransactionFactory().createWithdrawal(account, new BigDecimal("30.00"));
+
+        // then
+        assertThat(transaction.getAccountId()).isEqualTo(accountId);
+        assertThat(transaction.getType()).isEqualTo(TransactionType.WITHDRAWAL);
+        assertThat(transaction.getAmount()).isEqualByComparingTo("30.00");
+        assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("70.00");
+        assertThat(transaction.getCreatedAt()).isNotNull();
+    }
 }

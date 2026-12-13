@@ -195,6 +195,36 @@ Content-Type: application/json
 | `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
 | `422` | `amount` is zero, negative or has more than 2 decimal places |
 
+### Withdraw from an account
+Takes money from the account balance and records a `WITHDRAWAL` transaction (both in a single database transaction).
+The balance can never become negative.
+```http
+POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/withdrawals
+Content-Type: application/json
+
+{
+  "amount": 30.00
+}
+```
+**Response Example** (`201 Created`)
+```json
+{
+  "id": "377a8210-68e6-4d6d-b5f8-c99de4a2007b",
+  "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+  "type": "WITHDRAWAL",
+  "amount": 30.00,
+  "balance_after": 40.00,
+  "created_at": "2025-09-30 01:07:05"
+}
+```
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `amount` missing or not a number |
+| `404` | Account not found |
+| `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
+| `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance |
+
 ---
 
 ## 🧑‍💻 Autor

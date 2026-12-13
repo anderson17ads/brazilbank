@@ -7,6 +7,8 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.Depos
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountFactory;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
@@ -51,6 +53,21 @@ public class AccountUseCaseConfig {
             UnitOfWork unitOfWork
     ) {
         return new DepositAccountUseCaseAdapter(
+                accountRepository,
+                transactionRepository,
+                transactionFactory,
+                unitOfWork
+        );
+    }
+
+    @Bean
+    public WithdrawAccountUseCase withdrawAccountUseCase(
+            AccountRepository accountRepository,
+            TransactionRepository transactionRepository,
+            TransactionFactory transactionFactory,
+            UnitOfWork unitOfWork
+    ) {
+        return new WithdrawAccountUseCaseAdapter(
                 accountRepository,
                 transactionRepository,
                 transactionFactory,

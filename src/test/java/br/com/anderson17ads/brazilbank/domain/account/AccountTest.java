@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
+import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import org.junit.jupiter.api.Test;
@@ -138,5 +139,71 @@ class AccountTest {
 
         assertThat(account.getBalance()).isEqualByComparingTo(BALANCE);
         assertThat(account.getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void shouldDecreaseBalanceAndSetUpdatedAtWhenWithdrawing() {
+        // given
+        Account account = new Account(NUMBER, new BigDecimal("100.00"), CUSTOMER_ID, TYPE);
+
+        // when
+        account.withdraw(new BigDecimal("30.50"));
+
+        // then
+        assertThat(account.getBalance()).isEqualByComparingTo("69.50");
+        assertThat(account.getUpdatedAt()).isNotNull();
+    }
+
+    @Test
+    void shouldLeaveZeroBalanceWhenWithdrawingTheWholeBalance() {
+        Account account = new Account(NUMBER, new BigDecimal("100.00"), CUSTOMER_ID, TYPE);
+
+        account.withdraw(new BigDecimal("100.00"));
+
+        assertThat(account.getBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void shouldThrowExceptionWhenWithdrawalIsGreaterThanBalance() {
+        // given
+        Account account = new Account(NUMBER, new BigDecimal("100.00"), CUSTOMER_ID, TYPE);
+
+        // when / then
+        assertThatThrownBy(() -> account.withdraw(new BigDecimal("100.01")))
+                .isInstanceOf(InsufficientBalanceException.class)
+                .hasMessageContaining("requested 100.01, available 100.00");
+
+        assertThat(account.getBalance()).isEqualByComparingTo("100.00");
+        assertThat(account.getUpdatedAt()).isNull();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenWithdrawalAmountIsZero() {
+        assertWithdrawalRejected(BigDecimal.ZERO, "Withdrawal amount must be greater than zero");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenWithdrawalAmountIsNegative() {
+        assertWithdrawalRejected(new BigDecimal("-10.00"), "Withdrawal amount must be greater than zero");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenWithdrawalAmountIsMissing() {
+        assertWithdrawalRejected(null, "Withdrawal amount is required");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenWithdrawalAmountHasMoreThanTwoDecimalPlaces() {
+        assertWithdrawalRejected(new BigDecimal("10.001"), "Withdrawal amount must have at most 2 decimal places");
+    }
+
+    private static void assertWithdrawalRejected(BigDecimal amount, String expectedMessage) {
+        Account account = new Account(NUMBER, BALANCE, CUSTOMER_ID, TYPE);
+
+        assertThatThrownBy(() -> account.withdraw(amount))
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage(expectedMessage);
+
+        assertThat(account.getBalance()).isEqualByComparingTo(BALANCE);
     }
 }

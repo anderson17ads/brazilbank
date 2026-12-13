@@ -2,12 +2,15 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
@@ -54,6 +57,9 @@ class AccountControllerTest {
 
     @MockBean
     private DepositAccountUseCase depositAccountUseCase;
+
+    @MockBean
+    private WithdrawAccountUseCase withdrawAccountUseCase;
 
     @Test
     void shouldReturnCreatedWithLocationWhenAccountIsOpened() throws Exception {
@@ -237,5 +243,74 @@ class AccountControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("The resource was modified by another operation. Please retry."));
+    }
+
+    @Test
+    void shouldReturnCreatedWithTransactionWhenWithdrawalSucceeds() throws Exception {
+        // given
+        UUID transactionId = UUID.randomUUID();
+        when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class))).thenReturn(new Transaction(
+                transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, new BigDecimal("30.00"),
+                new BigDecimal("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+        ));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(transactionId.toString()))
+                .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
+                .andExpect(jsonPath("$.amount").value(30.00))
+                .andExpect(jsonPath("$.balance_after").value(470.00));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenWithdrawalAmountIsMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("amount"));
+
+        verify(withdrawAccountUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenBalanceIsInsufficient() throws Exception {
+        // given
+        when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class)))
+                .thenThrow(new InsufficientBalanceException(ACCOUNT_ID, new BigDecimal("100.00"), new BigDecimal("150.00")));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 150.00}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value(String.format(
+                        "Insufficient balance in account %s: requested 150.00, available 100.00", ACCOUNT_ID
+                )));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenWithdrawingFromUnknownAccount() throws Exception {
+        // given
+        when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class)))
+                .thenThrow(new AccountNotFoundException(ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnConflictWhenWithdrawalHitsConcurrentChange() throws Exception {
+        // given
+        when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class)))
+                .thenThrow(new ObjectOptimisticLockingFailureException("JpaAccountEntity", ACCOUNT_ID));
+
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
+                .andExpect(status().isConflict());
     }
 }

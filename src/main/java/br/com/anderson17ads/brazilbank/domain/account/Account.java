@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.domain.account;
 
+import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 
@@ -66,6 +67,15 @@ public class Account {
     public void deposit(BigDecimal amount) {
         requireValidAmount(amount, "Deposit");
         this.balance = this.balance.add(amount);
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void withdraw(BigDecimal amount) {
+        requireValidAmount(amount, "Withdrawal");
+        if (this.balance.compareTo(amount) < 0) {
+            throw new InsufficientBalanceException(this.id, this.balance, amount);
+        }
+        this.balance = this.balance.subtract(amount);
         this.updatedAt = LocalDateTime.now();
     }
 
