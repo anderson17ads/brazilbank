@@ -26,4 +26,7 @@ public class TransactionResponse {
     @JsonProperty("created_at")
     @JsonFormat(pattern = JsonDateFormats.DATE_TIME)
     private LocalDateTime createdAt;
+
+    @JsonProperty("transfer_id")
+    private UUID transferId;
 }

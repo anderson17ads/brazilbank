@@ -1,0 +1,75 @@
+package br.com.anderson17ads.brazilbank.domain.transfer;
+
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * Money moved from one account to another. Immutable: once recorded, a transfer is never changed.
+ * The amount rules (positive, at most 2 decimal places, enough balance) are enforced by
+ * Account.withdraw/deposit, which run before the transfer is saved.
+ */
+public class Transfer {
+    private final UUID id;
+    private final UUID sourceAccountId;
+    private final UUID targetAccountId;
+    private final BigDecimal amount;
+    private final LocalDateTime createdAt;
+
+    /**
+     * Creates a new transfer, validating it and marking when it happened.
+     */
+    public Transfer(UUID sourceAccountId, UUID targetAccountId, BigDecimal amount) {
+        this(
+                null,
+                requirePresent(sourceAccountId, "Source account"),
+                requirePresent(targetAccountId, "Target account"),
+                requirePresent(amount, "Amount"),
+                LocalDateTime.now()
+        );
+
+        if (sourceAccountId.equals(targetAccountId)) {
+            throw new InvalidTransferException("Source and target accounts must be different");
+        }
+    }
+
+    /**
+     * Rebuilds a transfer that was already recorded (no validation, so stored data is always readable).
+     */
+    public Transfer(UUID id, UUID sourceAccountId, UUID targetAccountId, BigDecimal amount, LocalDateTime createdAt) {
+        this.id = id;
+        this.sourceAccountId = sourceAccountId;
+        this.targetAccountId = targetAccountId;
+        this.amount = amount;
+        this.createdAt = createdAt;
+    }
+
+    private static <T> T requirePresent(T value, String field) {
+        if (value == null) {
+            throw new InvalidTransferException(String.format("%s is required", field));
+        }
+        return value;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getSourceAccountId() {
+        return sourceAccountId;
+    }
+
+    public UUID getTargetAccountId() {
+        return targetAccountId;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+}

@@ -179,7 +179,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(depositAccountUseCase.execute(any(DepositAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
-                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
         ));
 
         // when / then
@@ -251,7 +251,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, new BigDecimal("30.00"),
-                new BigDecimal("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                new BigDecimal("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
         ));
 
         // when / then

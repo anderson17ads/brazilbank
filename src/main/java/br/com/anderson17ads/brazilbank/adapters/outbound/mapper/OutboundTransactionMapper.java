@@ -11,7 +11,8 @@ public class OutboundTransactionMapper {
                 entity.getType(),
                 entity.getAmount(),
                 entity.getBalanceAfter(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getTransferId()
         );
     }
 }

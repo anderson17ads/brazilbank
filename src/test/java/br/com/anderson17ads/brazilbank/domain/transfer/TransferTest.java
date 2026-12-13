@@ -1,0 +1,58 @@
+package br.com.anderson17ads.brazilbank.domain.transfer;
+
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class TransferTest {
+
+    private static final UUID SOURCE_ID = UUID.randomUUID();
+    private static final UUID TARGET_ID = UUID.randomUUID();
+    private static final BigDecimal AMOUNT = new BigDecimal("25.00");
+
+    @Test
+    void shouldMarkCreatedAtWhenTransferIsCreated() {
+        // when
+        Transfer transfer = new Transfer(SOURCE_ID, TARGET_ID, AMOUNT);
+
+        // then
+        assertThat(transfer.getId()).isNull();
+        assertThat(transfer.getSourceAccountId()).isEqualTo(SOURCE_ID);
+        assertThat(transfer.getTargetAccountId()).isEqualTo(TARGET_ID);
+        assertThat(transfer.getAmount()).isEqualByComparingTo(AMOUNT);
+        assertThat(transfer.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenSourceAndTargetAreTheSameAccount() {
+        assertThatThrownBy(() -> new Transfer(SOURCE_ID, SOURCE_ID, AMOUNT))
+                .isInstanceOf(InvalidTransferException.class)
+                .hasMessage("Source and target accounts must be different");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenSourceAccountIsMissing() {
+        assertThatThrownBy(() -> new Transfer(null, TARGET_ID, AMOUNT))
+                .isInstanceOf(InvalidTransferException.class)
+                .hasMessage("Source account is required");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenTargetAccountIsMissing() {
+        assertThatThrownBy(() -> new Transfer(SOURCE_ID, null, AMOUNT))
+                .isInstanceOf(InvalidTransferException.class)
+                .hasMessage("Target account is required");
+    }
+
+    @Test
+    void shouldThrowExceptionWhenAmountIsMissing() {
+        assertThatThrownBy(() -> new Transfer(SOURCE_ID, TARGET_ID, null))
+                .isInstanceOf(InvalidTransferException.class)
+                .hasMessage("Amount is required");
+    }
+}

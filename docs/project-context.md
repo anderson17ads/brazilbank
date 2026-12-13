@@ -29,15 +29,26 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Depósito e saque: valor maior que zero e com no máximo 2 casas decimais; atualizam `updatedAt`.
   - Saque: só até o saldo disponível (sem cheque especial). O banco também recusa saldo negativo (`CHECK (balance >= 0)`).
   - Limite de cheque especial, se um dia existir, entra como Policy.
-  - Alterações concorrentes na mesma conta são detectadas pela `version`: a segunda falha com 409 e deve ser repetida pelo cliente.
+  - Depósito e saque concorrentes na mesma conta são detectados pela `version` (lock otimista): a segunda falha com 409 e deve ser repetida pelo cliente.
+  - Transferências travam as duas contas (lock pessimista), sempre na mesma ordem, e esperam a vez em vez de falhar.
 - Casos de uso: criar, listar, depositar, sacar.
 
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
-- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`.
-- `TransactionType`: `DEPOSIT`, `WITHDRAWAL` (transferência virá a seguir).
-- Invariante: o saldo da conta é igual ao saldo inicial mais os depósitos menos os saques.
+- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência).
+- `TransactionType`: `DEPOSIT`, `WITHDRAWAL`, `TRANSFER_OUT`, `TRANSFER_IN`.
+- Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
 - O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
+
+### Transfer (transferência)
+- Movimentação de dinheiro entre duas contas. Imutável: nunca é alterada nem desfeita (estorno seria uma nova transferência no sentido contrário).
+- Campos: `id`, `sourceAccountId`, `targetAccountId`, `amount`, `createdAt` (marcado pela própria entidade ao nascer).
+- Regras:
+  - Origem e destino precisam existir e ser contas diferentes.
+  - Valor segue as regras de saque/depósito (maior que zero, no máximo 2 casas) e não pode passar do saldo da origem.
+  - Gravada como um registro em `transfers` e duas transações ligadas por `transfer_id`: `TRANSFER_OUT` na origem e `TRANSFER_IN` no destino, tudo no mesmo `UnitOfWork`.
+  - As duas contas são travadas (`SELECT ... FOR UPDATE`) **sempre em ordem crescente de id**, seja qual for o sentido: assim duas transferências opostas (A → B e B → A) não entram em deadlock.
+- Invariante: transferências não criam nem destroem dinheiro (a soma dos saldos não muda).
 
 ### Linguagem ubíqua
 
@@ -52,6 +63,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Transaction | Movimentação registrada no histórico da conta (depósito, saque, transferência) |
 | Deposit | Entrada de dinheiro numa conta |
 | Withdrawal | Saída de dinheiro de uma conta, limitada ao saldo disponível |
+| Transfer | Movimentação de uma conta de origem para uma de destino; gera uma transação em cada conta |
+| Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
@@ -67,7 +80,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
 2. **Operações bancárias**
    - ~~Depósito (`Transaction` como novo módulo).~~ Feito.
    - ~~Saque (sem saldo negativo).~~ Feito.
-   - Transferência entre contas.
+   - ~~Transferência entre contas.~~ Feito.
    - Value Objects: `Money`, `Email`, `Document (CPF)`, `AccountNumber`.
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
    - ~~Controle de concorrência com lock otimista (`@Version`) e transação via `UnitOfWork`.~~ Feito.
@@ -92,9 +105,9 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 24 | `Account` / `Customer` | Métodos públicos `create()`, `update()`, `delete()` só mexem em datas e podem ser chamados a qualquer momento (ex.: `create()` duas vezes reescreve o `createdAt`) | A entidade deveria marcar `createdAt` sozinha ao nascer, e `update`/`delete` deveriam ser efeitos de comportamentos reais. Parcial: `deposit(...)` e `withdraw(...)` já atualizam `updatedAt` sozinhos |
-| 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Opções: retry automático curto no `UnitOfWork`/use case, ou lock pessimista (`SELECT ... FOR UPDATE`) para contas muito disputadas |
+| 26 | Depósito/saque concorrente | Sob alta concorrência na **mesma conta**, a maioria das requisições recebe 409 (teste real: 50 simultâneas → ~7 aceitas) e o cliente precisa repetir | Correto (nenhum depósito se perde), mas pouco amigável. Transferência já usa lock pessimista (teste real: 40 simultâneas na mesma conta → 40 aceitas); aplicar o mesmo `findByIdWithLock` no depósito e no saque resolveria. Um depósito concorrente com uma transferência na mesma conta hoje recebe 409 |
 | 27 | `Account.deposit` / `withdraw` | Permitem movimentar conta com `deletedAt` preenchido | Não há exclusão de conta ainda; quando houver, conta encerrada não deve aceitar movimentação |
-| 28 | `POST /accounts/{id}/deposits` e `/withdrawals` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação; adicionar junto com o extrato |
+| 28 | `POST /accounts/{id}/deposits`, `/withdrawals` e `POST /transfers` | Respondem 201 sem cabeçalho `Location` | Ainda não existe endpoint para consultar uma transação/transferência; adicionar junto com o extrato |
 | 33 | `GET /customers` e `GET /accounts` | `findAll()` sem paginação | Com volume, carrega a tabela inteira em memória e numa única resposta |
 
 ## Decisões de arquitetura (ADR resumido)

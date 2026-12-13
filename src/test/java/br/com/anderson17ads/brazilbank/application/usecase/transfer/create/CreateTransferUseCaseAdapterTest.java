@@ -1,0 +1,197 @@
+package br.com.anderson17ads.brazilbank.application.usecase.transfer.create;
+
+import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
+import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
+import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
+import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
+import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CreateTransferUseCaseAdapterTest {
+
+    private static final UUID LOWER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    private static final UUID HIGHER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
+    private static final UUID TRANSFER_ID = UUID.randomUUID();
+
+    @Mock
+    private AccountRepository accountRepository;
+
+    @Mock
+    private TransferRepository transferRepository;
+
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    private boolean ranInsideUnitOfWork;
+
+    private CreateTransferUseCaseAdapter useCase;
+
+    @BeforeEach
+    void setUp() {
+        UnitOfWork unitOfWork = new UnitOfWork() {
+            @Override
+            public <T> T execute(Supplier<T> operation) {
+                ranInsideUnitOfWork = true;
+                return operation.get();
+            }
+        };
+
+        useCase = new CreateTransferUseCaseAdapter(
+                accountRepository,
+                transferRepository,
+                transactionRepository,
+                new TransactionFactory(),
+                unitOfWork
+        );
+    }
+
+    @Test
+    void shouldMoveMoneyAndRecordBothLegsWhenTransferIsValid() {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        givenAccount(HIGHER_ID, "50.00");
+        givenRepositoriesSave();
+
+        // when
+        Transfer result = useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("30.00")));
+
+        // then
+        ArgumentCaptor<Account> savedAccounts = ArgumentCaptor.forClass(Account.class);
+        verify(accountRepository, times(2)).save(savedAccounts.capture());
+        assertThat(savedAccounts.getAllValues().get(0).getBalance()).isEqualByComparingTo("70.00");
+        assertThat(savedAccounts.getAllValues().get(1).getBalance()).isEqualByComparingTo("80.00");
+
+        ArgumentCaptor<Transaction> savedTransactions = ArgumentCaptor.forClass(Transaction.class);
+        verify(transactionRepository, times(2)).save(savedTransactions.capture());
+        List<Transaction> legs = savedTransactions.getAllValues();
+        assertThat(legs.get(0).getType()).isEqualTo(TransactionType.TRANSFER_OUT);
+        assertThat(legs.get(0).getAccountId()).isEqualTo(LOWER_ID);
+        assertThat(legs.get(0).getBalanceAfter()).isEqualByComparingTo("70.00");
+        assertThat(legs.get(1).getType()).isEqualTo(TransactionType.TRANSFER_IN);
+        assertThat(legs.get(1).getAccountId()).isEqualTo(HIGHER_ID);
+        assertThat(legs.get(1).getBalanceAfter()).isEqualByComparingTo("80.00");
+        assertThat(legs).extracting(Transaction::getTransferId).containsOnly(TRANSFER_ID);
+
+        assertThat(result.getId()).isEqualTo(TRANSFER_ID);
+        assertThat(ranInsideUnitOfWork).isTrue();
+    }
+
+    @Test
+    void shouldLockLowerIdFirstWhenSourceHasTheLowerId() {
+        assertLowerIdIsLockedFirst(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00")));
+    }
+
+    @Test
+    void shouldLockLowerIdFirstWhenTargetHasTheLowerId() {
+        assertLowerIdIsLockedFirst(new CreateTransferCommand(HIGHER_ID, LOWER_ID, new BigDecimal("10.00")));
+    }
+
+    @Test
+    void shouldNotSaveAnythingWhenSourceBalanceIsInsufficient() {
+        // given
+        givenAccount(LOWER_ID, "20.00");
+        givenAccount(HIGHER_ID, "50.00");
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("20.01"))))
+                .isInstanceOf(InsufficientBalanceException.class);
+
+        assertNothingSaved();
+    }
+
+    @Test
+    void shouldNotSaveAnythingWhenTargetAccountDoesNotExist() {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        when(accountRepository.findByIdWithLock(HIGHER_ID)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"))))
+                .isInstanceOf(AccountNotFoundException.class)
+                .hasMessage(String.format("Account %s not found", HIGHER_ID));
+
+        assertNothingSaved();
+    }
+
+    @Test
+    void shouldNotLockAnyAccountWhenSourceAndTargetAreTheSame() {
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, LOWER_ID, new BigDecimal("10.00"))))
+                .isInstanceOf(InvalidTransferException.class);
+
+        verifyNoInteractions(accountRepository, transferRepository, transactionRepository);
+    }
+
+    private void assertLowerIdIsLockedFirst(CreateTransferCommand command) {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        givenAccount(HIGHER_ID, "100.00");
+        givenRepositoriesSave();
+
+        // when
+        useCase.execute(command);
+
+        // then
+        InOrder order = inOrder(accountRepository);
+        order.verify(accountRepository).findByIdWithLock(LOWER_ID);
+        order.verify(accountRepository).findByIdWithLock(HIGHER_ID);
+    }
+
+    private void givenAccount(UUID id, String balance) {
+        when(accountRepository.findByIdWithLock(id)).thenReturn(Optional.of(new Account(
+                id, "0000000001-8", new BigDecimal(balance), UUID.randomUUID(),
+                AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
+        )));
+    }
+
+    private void givenRepositoriesSave() {
+        when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(transferRepository.save(any(Transfer.class))).thenAnswer(invocation -> {
+            Transfer transfer = invocation.getArgument(0);
+            return new Transfer(
+                    TRANSFER_ID, transfer.getSourceAccountId(), transfer.getTargetAccountId(),
+                    transfer.getAmount(), transfer.getCreatedAt()
+            );
+        });
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    private void assertNothingSaved() {
+        verify(accountRepository, never()).save(any());
+        verify(transferRepository, never()).save(any());
+        verify(transactionRepository, never()).save(any());
+    }
+}

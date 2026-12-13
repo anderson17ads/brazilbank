@@ -184,7 +184,8 @@ Content-Type: application/json
   "type": "DEPOSIT",
   "amount": 50.00,
   "balance_after": 70.00,
-  "created_at": "2025-09-30 01:07:05"
+  "created_at": "2025-09-30 01:07:05",
+  "transfer_id": null
 }
 ```
 **Errors**
@@ -214,7 +215,8 @@ Content-Type: application/json
   "type": "WITHDRAWAL",
   "amount": 30.00,
   "balance_after": 40.00,
-  "created_at": "2025-09-30 01:07:05"
+  "created_at": "2025-09-30 01:07:05",
+  "transfer_id": null
 }
 ```
 **Errors**
@@ -224,6 +226,38 @@ Content-Type: application/json
 | `404` | Account not found |
 | `409` | The account was changed by another operation at the same time (optimistic lock) — retry the request |
 | `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance |
+
+### Transfer between accounts
+Moves money from one account to another in a single database transaction: debits the source, credits the target
+and records a `TRANSFER_OUT` transaction on the source and a `TRANSFER_IN` on the target, both linked by `transfer_id`.
+Both accounts are locked while the transfer runs, so simultaneous transfers on the same account wait for their turn instead of failing.
+```http
+POST /transfers
+Content-Type: application/json
+
+{
+  "source_account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+  "target_account_id": "3355d111-f293-457a-b2f2-28d8aaa0e8cd",
+  "amount": 25.00
+}
+```
+**Response Example** (`201 Created`)
+```json
+{
+  "id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe",
+  "source_account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+  "target_account_id": "3355d111-f293-457a-b2f2-28d8aaa0e8cd",
+  "amount": 25.00,
+  "created_at": "2025-09-30 01:07:05"
+}
+```
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `source_account_id`, `target_account_id` or `amount` missing or malformed |
+| `404` | Source or target account not found |
+| `409` | The account was changed by a deposit or withdrawal at the same time — retry the request |
+| `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; or not enough balance in the source |
 
 ---
 

@@ -1,0 +1,31 @@
+package br.com.anderson17ads.brazilbank.infrastructure.config.transfer;
+
+import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class TransferUseCaseConfig {
+    @Bean
+    public CreateTransferUseCase createTransferUseCase(
+            AccountRepository accountRepository,
+            TransferRepository transferRepository,
+            TransactionRepository transactionRepository,
+            TransactionFactory transactionFactory,
+            UnitOfWork unitOfWork
+    ) {
+        return new CreateTransferUseCaseAdapter(
+                accountRepository,
+                transferRepository,
+                transactionRepository,
+                transactionFactory,
+                unitOfWork
+        );
+    }
+}

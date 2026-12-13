@@ -26,6 +26,7 @@ public class InboundTransactionMapper {
         response.setAmount(transaction.getAmount());
         response.setBalanceAfter(transaction.getBalanceAfter());
         response.setCreatedAt(transaction.getCreatedAt());
+        response.setTransferId(transaction.getTransferId());
         return response;
     }
 }

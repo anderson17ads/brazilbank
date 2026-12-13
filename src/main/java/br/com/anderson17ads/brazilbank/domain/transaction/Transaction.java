@@ -15,6 +15,7 @@ public class Transaction {
     private final BigDecimal amount;
     private final BigDecimal balanceAfter;
     private final LocalDateTime createdAt;
+    private final UUID transferId;
 
     public Transaction(
             UUID id,
@@ -22,7 +23,8 @@ public class Transaction {
             TransactionType type,
             BigDecimal amount,
             BigDecimal balanceAfter,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            UUID transferId
     ) {
         this.id = id;
         this.accountId = accountId;
@@ -30,6 +32,7 @@ public class Transaction {
         this.amount = amount;
         this.balanceAfter = balanceAfter;
         this.createdAt = createdAt;
+        this.transferId = transferId;
     }
 
     public UUID getId() {
@@ -54,5 +57,12 @@ public class Transaction {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    /**
+     * The transfer this transaction belongs to, or null for deposits and withdrawals.
+     */
+    public UUID getTransferId() {
+        return transferId;
     }
 }

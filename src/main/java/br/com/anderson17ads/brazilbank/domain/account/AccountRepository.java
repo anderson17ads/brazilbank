@@ -7,6 +7,12 @@ import java.util.UUID;
 public interface AccountRepository {
     Account save(Account account);
     Optional<Account> findById(UUID id);
+
+    /**
+     * Loads the account and locks it until the current unit of work ends: other operations
+     * that lock the same account wait for their turn instead of failing.
+     */
+    Optional<Account> findByIdWithLock(UUID id);
     List<Account> findAll();
     long countByCustomerId(UUID customerId);
 

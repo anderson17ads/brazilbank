@@ -34,6 +34,7 @@ public class JpaTransactionEntity {
     private BigDecimal amount;
     private BigDecimal balanceAfter;
     private LocalDateTime createdAt;
+    private UUID transferId;
 
     public JpaTransactionEntity(Transaction transaction) {
         this.id = transaction.getId();
@@ -42,5 +43,6 @@ public class JpaTransactionEntity {
         this.amount = transaction.getAmount();
         this.balanceAfter = transaction.getBalanceAfter();
         this.createdAt = transaction.getCreatedAt();
+        this.transferId = transaction.getTransferId();
     }
 }

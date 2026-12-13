@@ -1,0 +1,115 @@
+package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
+
+import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
+import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
+import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(TransferController.class)
+class TransferControllerTest {
+
+    private static final UUID SOURCE_ID = UUID.randomUUID();
+    private static final UUID TARGET_ID = UUID.randomUUID();
+    private static final String VALID_BODY = String.format(
+            "{\"source_account_id\": \"%s\", \"target_account_id\": \"%s\", \"amount\": 25.00}", SOURCE_ID, TARGET_ID
+    );
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private CreateTransferUseCase createTransferUseCase;
+
+    @Test
+    void shouldReturnCreatedWithTransferWhenTransferSucceeds() throws Exception {
+        // given
+        UUID transferId = UUID.randomUUID();
+        when(createTransferUseCase.execute(any(CreateTransferCommand.class))).thenReturn(new Transfer(
+                transferId, SOURCE_ID, TARGET_ID, new BigDecimal("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+        ));
+
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(transferId.toString()))
+                .andExpect(jsonPath("$.source_account_id").value(SOURCE_ID.toString()))
+                .andExpect(jsonPath("$.target_account_id").value(TARGET_ID.toString()))
+                .andExpect(jsonPath("$.amount").value(25.00))
+                .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+
+        ArgumentCaptor<CreateTransferCommand> command = ArgumentCaptor.forClass(CreateTransferCommand.class);
+        verify(createTransferUseCase).execute(command.capture());
+        assertThat(command.getValue().getSourceAccountId()).isEqualTo(SOURCE_ID);
+        assertThat(command.getValue().getTargetAccountId()).isEqualTo(TARGET_ID);
+        assertThat(command.getValue().getAmount()).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void shouldReturnBadRequestWithFieldErrorsWhenRequiredFieldsAreMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[*].field").value(
+                        containsInAnyOrder("sourceAccountId", "targetAccountId", "amount")
+                ));
+
+        verify(createTransferUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenSourceBalanceIsInsufficient() throws Exception {
+        // given
+        when(createTransferUseCase.execute(any(CreateTransferCommand.class)))
+                .thenThrow(new InsufficientBalanceException(SOURCE_ID, new BigDecimal("10.00"), new BigDecimal("25.00")));
+
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenTransferringToTheSameAccount() throws Exception {
+        // given
+        when(createTransferUseCase.execute(any(CreateTransferCommand.class)))
+                .thenThrow(new InvalidTransferException("Source and target accounts must be different"));
+
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Source and target accounts must be different"));
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenAnAccountDoesNotExist() throws Exception {
+        // given
+        when(createTransferUseCase.execute(any(CreateTransferCommand.class)))
+                .thenThrow(new AccountNotFoundException(TARGET_ID));
+
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isNotFound());
+    }
+}
