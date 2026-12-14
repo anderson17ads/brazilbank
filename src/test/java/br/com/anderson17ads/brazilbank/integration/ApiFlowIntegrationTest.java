@@ -27,10 +27,12 @@ class ApiFlowIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldCompleteTheWholeJourneyFromRegistrationToClosing() {
-        // registration and account opening
+        // registration, login and account opening
         String customerId = created(post("/customers", "{\"name\": \"Maria Silva\", \"email\": \"Maria@Example.com\", "
                 + "\"document\": \"529.982.247-25\", \"phone\": \"11987654321\", \"birth_date\": \"1990-05-15\", "
                 + "\"password\": \"my-password-123\"}"));
+        JsonNode login = post("/auth/login", "{\"email\": \"maria@example.com\", \"password\": \"my-password-123\"}").getBody();
+        restTemplate = clientWithToken(login.get("access_token").asText());
         String source = created(post("/accounts", accountBody(customerId, "100.00")));
         String target = created(post("/accounts", accountBody(customerId, "0.00")));
 
@@ -55,7 +57,9 @@ class ApiFlowIntegrationTest extends IntegrationTest {
     @Test
     void shouldNotRepeatOrSkipTransactionsWhenPagingThroughIdenticalTimestamps() {
         // given
-        UUID account = givenAccount(givenCustomer(), "0.00");
+        UUID customer = givenCustomer();
+        UUID account = givenAccount(customer, "0.00");
+        restTemplate = loggedInAs(customer);
         jdbcTemplate.update("INSERT INTO transactions "
                 + "(id, account_id, type, amount, balance_after, created_at, idempotency_key) "
                 + "SELECT gen_random_uuid(), ?, 'DEPOSIT', 1, n, TIMESTAMP '2025-09-30 01:07:05', gen_random_uuid() "

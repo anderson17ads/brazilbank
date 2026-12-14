@@ -20,7 +20,6 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -50,9 +49,6 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
 
     @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
-
-    @Autowired
-    private TestRestTemplate restTemplate;
 
     @Autowired
     private RabbitTemplate rabbitTemplate;
@@ -223,7 +219,8 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
     }
 
     private List<String> notificationsSeenBy(UUID customerId) {
-        JsonNode page = restTemplate.getForObject("/customers/{id}/notifications", JsonNode.class, customerId);
+        JsonNode page = loggedInAs(customerId)
+                .getForObject("/customers/{id}/notifications", JsonNode.class, customerId);
         return page.get("content").findValuesAsText("message");
     }
 

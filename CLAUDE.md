@@ -22,7 +22,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
-| Spring Security | 5.7 (via Boot) | Só `crypto` (hash de senha) e `oauth2-jose` (JWT) por enquanto. `JWT_SECRET` é obrigatório no `.env` |
+| Spring Security | 5.7 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
@@ -144,6 +144,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Value Objects têm construtor privado e métodos de criação com nome (ex.: `AccountNumber.fromSequence(...)` para um número novo, `AccountNumber.restore(...)` para um já gravado). Na borda (Response, entidade JPA) viram tipo simples com `getValue()`/`getAmount()`.
 - Dados pessoais (ex.: CPF) não vão completos para logs nem mensagens de erro: o Value Object mascara no `toString()`; o valor real só sai por `getValue()`.
 - Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, DTOs usam `@ToString.Exclude` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
+- A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
@@ -172,7 +173,8 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 - Pasta `src/test/java` espelhando o pacote de produção.
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
-- Controllers: `@WebMvcTest` + `MockMvc`.
+- Controllers: `@WebMvcTest` + `@AutoConfigureMockMvc(addFilters = false)` + `MockMvc`. Os filtros de segurança ficam fora: quem testa o token é o `AccessTokenIntegrationTest`.
+- Chamada HTTP em teste de integração: `loggedInAs(customerId)` devolve um cliente que já envia o token.
 - Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL e RabbitMQ do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
 - Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
@@ -190,5 +192,5 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 1. `./gradlew build` passa (compilação Java 8 + testes).
 2. Nenhum import proibido em `domain`/`application`.
-3. Novo endpoint documentado no `README.md` (seção "Example Endpoints") e no Swagger: `@Operation` e um `@ApiResponse` para o sucesso e para cada erro próprio. O 400 e o formato do erro vêm do `OpenApiConfig`; o `ApiDocumentationIntegrationTest` falha se faltar a descrição.
+3. Novo endpoint documentado no `README.md` (seção "Example Endpoints") e no Swagger: `@Operation` e um `@ApiResponse` para o sucesso e para cada erro próprio. O 400, o 401 e o formato do erro vêm do `OpenApiConfig`; o `ApiDocumentationIntegrationTest` falha se faltar a descrição.
 4. Débitos técnicos encontrados e não resolvidos anotados em `docs/project-context.md`.

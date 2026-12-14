@@ -8,6 +8,9 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.util.Arrays;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -15,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ApiDocumentationIntegrationTest extends IntegrationTest {
 
+    private static final List<String> PUBLIC_OPERATIONS = Arrays.asList("post /customers", "post /auth/login");
     private static final String ERROR_SCHEMA = "#/components/schemas/ErrorResponse";
 
     @Autowired
@@ -39,6 +43,9 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
                     assertThat(operation.getValue().path("summary").asText()).as("summary of " + name).isNotEmpty();
                     assertThat(responses.at("/400/content/application~1json/schema/$ref").asText())
                             .as("400 of " + name).isEqualTo(ERROR_SCHEMA);
+                    assertThat(responses.has("401")).as("401 of " + name).isEqualTo(!name.equals("post /customers"));
+                    assertThat(operation.getValue().has("security")).as("public " + name)
+                            .isEqualTo(PUBLIC_OPERATIONS.contains(name));
                     if (path.getKey().contains("{")) {
                         assertThat(responses.has("404")).as("404 of " + name).isTrue();
                     }
@@ -47,6 +54,13 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
                         assertThat(responses.has("200")).as("200 of " + name).isFalse();
                     }
                 }));
+    }
+
+    @Test
+    void shouldAskForTheTokenUnlessTheOperationIsPublic() {
+        assertThat(documentation.at("/components/securitySchemes/access_token/scheme").asText()).isEqualTo("bearer");
+        assertThat(documentation.at("/security/0").has("access_token")).isTrue();
+        assertThat(documentation.at("/paths/~1auth~1login/post/security")).isEmpty();
     }
 
     @Test

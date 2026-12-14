@@ -34,9 +34,8 @@ dependencies {
     // RabbitMQ (mensageria)
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
 
-    // Hash de senha e tokens JWT
-    implementation 'org.springframework.security:spring-security-crypto'
-    implementation 'org.springframework.security:spring-security-oauth2-jose'
+    // Spring Security: hash de senha, emissão e verificação dos tokens JWT
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
 
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'

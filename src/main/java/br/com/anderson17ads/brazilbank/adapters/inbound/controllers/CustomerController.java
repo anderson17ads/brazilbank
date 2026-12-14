@@ -18,6 +18,7 @@ import br.com.anderson17ads.brazilbank.domain.notification.Notification;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -51,9 +52,10 @@ public class CustomerController {
         this.listNotificationUseCase = listNotificationUseCase;
     }
 
-    @Operation(summary = "Create a customer")
+    @Operation(summary = "Create a customer", description = "Public: this is how a customer gets the password used to log in.")
     @ApiResponse(responseCode = "201", description = "Customer created", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "422", description = "Invalid or already registered e-mail or CPF, birth date in the future, or weak password")
+    @SecurityRequirements
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
         Customer created = createCustomerUseCase.execute(

@@ -17,7 +17,7 @@ Espelhe o pacote: `src/main/java/<pkg>/Xxx.java` -> `src/test/java/<pkg>/XxxTest
 |---|---|---|
 | `domain` (entidade, policy, factory) | Unitário puro | Não |
 | `application` (UseCaseAdapter) | Unitário com `@ExtendWith(MockitoExtension.class)`, mocks das portas | Não |
-| `adapters/inbound/controllers` | `@WebMvcTest(XxxController.class)` + `@MockBean` dos use cases | Sim (fatia web) |
+| `adapters/inbound/controllers` | `@WebMvcTest(XxxController.class)` + `@AutoConfigureMockMvc(addFilters = false)` + `@MockBean` dos use cases | Sim (fatia web) |
 | Banco (locks, restrições, queries, migrations) e fluxo HTTP completo | Classe em `integration/` que estende `IntegrationTest` (PostgreSQL do Testcontainers); corridas com `Simultaneously.run(...)` | Sim (aplicação inteira, precisa do Docker) |
 
 ## Padrão

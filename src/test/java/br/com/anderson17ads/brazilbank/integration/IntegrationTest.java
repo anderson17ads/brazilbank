@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
@@ -10,6 +11,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -39,6 +44,12 @@ abstract class IntegrationTest {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private AccessTokenIssuer accessTokenIssuer;
+
+    @Autowired
+    private Environment environment;
 
     @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
@@ -76,6 +87,19 @@ abstract class IntegrationTest {
         return createAccountUseCase.execute(
                 new CreateAccountCommand(new BigDecimal(balance), customerId, AccountType.CHECKING)
         ).getId();
+    }
+
+    /**
+     * An HTTP client that sends the token of the customer in every request.
+     */
+    protected TestRestTemplate loggedInAs(UUID customerId) {
+        return clientWithToken(accessTokenIssuer.issue(customerId).getValue());
+    }
+
+    protected TestRestTemplate clientWithToken(String token) {
+        return new TestRestTemplate(new RestTemplateBuilder()
+                .rootUri("http://localhost:" + environment.getProperty("local.server.port"))
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
     protected Money balanceOf(UUID accountId) {

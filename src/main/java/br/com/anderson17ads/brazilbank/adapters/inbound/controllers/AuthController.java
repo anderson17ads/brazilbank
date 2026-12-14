@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Logged in", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "401", description = "Wrong e-mail or password")
     @ApiResponse(responseCode = "422", description = "Invalid e-mail format")
+    @SecurityRequirements
     @PostMapping(ApiPaths.AUTH_LOGIN)
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         AccessToken token = loginUseCase.execute(InboundAuthMapper.toCommand(request));

@@ -75,6 +75,9 @@ Or using IntelliJ, just run the `BrazilbankApplication` class.
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.
 The OpenAPI specification is at `/v3/api-docs`.
 
+Most endpoints require a token. To try them there: create a customer, log in, copy the `access_token` from the response,
+click **Authorize** and paste it.
+
 ---
 
 ## 🧪 Tests
@@ -115,6 +118,23 @@ Sending is simulated: the notification is recorded in the `notifications` table 
 ---
 
 ## 📌 Example Endpoints
+
+Only [creating a customer](#create-a-customer) and [logging in](#log-in) are public. Every other request must send the
+token returned by the login:
+```http
+GET /accounts
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+```
+Without a valid token, the answer is `401`:
+```json
+{
+  "timestamp": "2025-09-30T04:07:05.123Z",
+  "status": 401,
+  "message": "Missing, invalid or expired access token",
+  "errors": []
+}
+```
+To keep the examples below short, they leave out the `Authorization` header and the `401` error.
 
 ### Create a customer
 ```http
@@ -160,7 +180,9 @@ Content-Type: application/json
   "expires_in": 3600
 }
 ```
-The token identifies the customer and expires in 1 hour. The other endpoints do not require it yet.
+The token identifies the customer and expires in 1 hour: log in again to get a new one, without sending the old token.
+
+For now, any logged-in customer can access the data of the others. Restricting each one to their own data is the next step.
 
 **Errors**
 | Status | When |

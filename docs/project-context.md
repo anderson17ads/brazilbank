@@ -87,7 +87,9 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Senha (`Password`): mínimo de 8 caracteres e máximo de 72 bytes (o BCrypt ignora o que passar disso). Só o hash é gravado.
 - Login (`POST /auth/login`): e-mail e senha devolvem um token JWT assinado, válido por 1 hora, que carrega só o id do cliente.
   - Senha errada e e-mail desconhecido respondem o mesmo 401, em tempo parecido: assim ninguém descobre quem é cliente.
-- O token ainda não é exigido nos outros endpoints (próxima etapa).
+- Todos os endpoints exigem o token (`Authorization: Bearer <token>`), menos o cadastro, o login e a documentação. Sem token válido, a resposta é 401.
+  - O token é aceito se foi assinado com a nossa chave, emitido por esta aplicação e não venceu (com 1 minuto de tolerância para relógios diferentes). O servidor não guarda sessão.
+- O token ainda não limita o acesso: um cliente logado enxerga os dados dos outros (próxima etapa).
 - Casos de uso: entrar (login).
 
 ### Linguagem ubíqua
@@ -154,7 +156,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - Dockerfile da aplicação.
    - Segurança com Spring Security + JWT:
      - ~~Cadastro com senha e login.~~ Feito.
-     - Exigir o token nos endpoints e no Swagger.
+     - ~~Exigir o token nos endpoints e no Swagger.~~ Feito.
      - Cada cliente só acessa o que é seu.
 
 ## Débitos técnicos conhecidos
@@ -169,6 +171,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 37 | `notification.transfer-completed.dlq` | Ninguém é avisado quando uma mensagem cai na DLQ | Uma notificação que falhou fica parada até alguém olhar. Resolver junto com a observabilidade (métrica e alerta) |
 | 38 | `POST /auth/login` | Sem limite de tentativas | Alguém pode testar milhares de senhas. O BCrypt deixa cada tentativa lenta, mas falta bloquear ou atrasar após várias falhas |
 | 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
+| 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
+| 41 | `GlobalExceptionHandler` | Método HTTP não aceito pela rota (ex.: `PUT /accounts`) e `Content-Type` errado respondem 500 | O erro é de quem chamou: deveria ser 405 e 415. O handler genérico de `Exception` captura esses casos antes do Spring |
 
 ## Decisões de arquitetura (ADR resumido)
 

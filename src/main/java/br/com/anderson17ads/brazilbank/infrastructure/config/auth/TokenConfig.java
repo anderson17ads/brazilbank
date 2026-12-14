@@ -6,7 +6,10 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import javax.crypto.SecretKey;
@@ -37,6 +40,16 @@ public class TokenConfig {
     @Bean
     public JwtEncoder jwtEncoder(SecretKey tokenSigningKey) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(tokenSigningKey));
+    }
+
+    /**
+     * Accepts only tokens signed with our key, issued by this application and not expired.
+     */
+    @Bean
+    public JwtDecoder jwtDecoder(SecretKey tokenSigningKey) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(tokenSigningKey).build();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(JwtAccessTokenIssuerAdapter.ISSUER));
+        return decoder;
     }
 
     @Bean

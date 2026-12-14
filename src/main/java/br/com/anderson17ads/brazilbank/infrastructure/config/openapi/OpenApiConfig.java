@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.openapi;
 
 import br.com.anderson17ads.brazilbank.infrastructure.exception.ErrorResponse;
 import io.swagger.v3.core.converter.ModelConverters;
+import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.info.Info;
@@ -11,6 +12,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.SpringDocUtils;
 import org.springdoc.core.customizers.OpenApiCustomiser;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +28,8 @@ import java.util.TreeMap;
 @Configuration
 public class OpenApiConfig {
     private static final String BAD_REQUEST = "400";
+    private static final String UNAUTHORIZED = "401";
+    private static final String ACCESS_TOKEN = "access_token";
     private static final String ERROR_SCHEMA = ErrorResponse.class.getSimpleName();
     private static final String ERROR_SCHEMA_REF = "#/components/schemas/" + ERROR_SCHEMA;
 
@@ -37,17 +42,24 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI openApi() {
-        return new OpenAPI().info(new Info()
-                .title("Brazil Bank API")
-                .version("v1")
-                .description("Digital bank simulation: customers, accounts, deposits, withdrawals and transfers.\n\n"
-                        + "To try it: create a customer, open two accounts with the customer `id`, "
-                        + "then deposit, withdraw and transfer."));
+        return new OpenAPI()
+                .components(new Components().addSecuritySchemes(ACCESS_TOKEN, new SecurityScheme()
+                        .type(SecurityScheme.Type.HTTP)
+                        .scheme("bearer")
+                        .bearerFormat("JWT")
+                        .description("The `access_token` returned by `POST /auth/login`")))
+                .addSecurityItem(new SecurityRequirement().addList(ACCESS_TOKEN))
+                .info(new Info()
+                        .title("Brazil Bank API")
+                        .version("v1")
+                        .description("Digital bank simulation: customers, accounts, deposits, withdrawals and transfers.\n\n"
+                                + "To try it: create a customer, log in and paste the `access_token` in the **Authorize** button. "
+                                + "Then open two accounts with the customer `id`, deposit, withdraw and transfer."));
     }
 
     /**
-     * Every error has the same body and every endpoint can answer 400, so controllers only describe
-     * when their own errors happen.
+     * Every error has the same body, every endpoint can answer 400 and every protected one can answer 401,
+     * so controllers only describe when their own errors happen.
      */
     @Bean
     public OpenApiCustomiser errorResponsesCustomiser() {
@@ -64,12 +76,23 @@ public class OpenApiConfig {
         ApiResponses responses = operation.getResponses();
         responses.computeIfAbsent(BAD_REQUEST,
                 status -> new ApiResponse().description("A parameter, header or body field is missing or malformed"));
+        if (requiresToken(operation)) {
+            responses.computeIfAbsent(UNAUTHORIZED,
+                    status -> new ApiResponse().description("Missing, invalid or expired access token"));
+        }
         responses.forEach((status, response) -> {
             if (isError(status)) {
                 response.setContent(errorContent());
             }
         });
         operation.setResponses(sortedByStatus(responses));
+    }
+
+    /**
+     * Public endpoints have an empty {@code @SecurityRequirements}; the others inherit the general rule.
+     */
+    private static boolean requiresToken(Operation operation) {
+        return operation.getSecurity() == null || !operation.getSecurity().isEmpty();
     }
 
     private static ApiResponses sortedByStatus(ApiResponses responses) {
