@@ -21,7 +21,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 8
-          cache: gradle
+
+      # restore-keys: quando o build.gradle muda, aproveita o cache anterior e baixa só as dependências novas.
+      # O "cache: gradle" do setup-java baixaria tudo de novo, com risco de o Maven Central recusar (erro 429).
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
 
       # Compila e roda os testes unitários e de integração (o runner já tem Docker para o Testcontainers)
       - name: Build and test
