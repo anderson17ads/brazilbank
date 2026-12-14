@@ -69,18 +69,20 @@ Content-Type: application/json
 {
   "name": "João Pereira",
   "email": "joao.pereira@example.com",
-  "document": "123456",
+  "document": "12345678909",
   "phone": "11900000000",
   "birth_date": "1985-03-10"
 }
 ```
 `email` is case-insensitive and stored in lower case: `Joao@Example.com` and `joao@example.com` are the same e-mail.
 
+`document` is a CPF, with or without punctuation, and is stored as digits only.
+
 **Errors**
 | Status | When |
 |---|---|
 | `400` | A required field is missing or blank |
-| `422` | `email` is invalid or already registered, or `birth_date` is in the future |
+| `422` | `email` is invalid or already registered, `document` is not a valid CPF or is already registered, or `birth_date` is in the future |
 
 ### List all customers
 Paginated, newest first.
@@ -100,7 +102,7 @@ GET /customers?page=0&size=20
       "id": "550e8400-e29b-41d4-a716-446655440000",
       "name": "João Pereira",
       "email": "joao.pereira@example.com",
-      "document": "123456",
+      "document": "12345678909",
       "phone": "11900000000",
       "birth_date": "1985-03-10",
       "created_at": "2025-09-30 01:07:05",
@@ -111,7 +113,7 @@ GET /customers?page=0&size=20
       "id": "660e8400-e29b-41d4-a716-446655440111",
       "name": "Maria Silva",
       "email": "maria.silva@example.com",
-      "document": "654321",
+      "document": "98765432100",
       "phone": "11987654321",
       "birth_date": "1990-05-15",
       "created_at": "2025-09-30 01:07:05",
@@ -136,7 +138,7 @@ Content-Type: application/json
     "id": "5bfcd89e-d567-409c-a5b1-48bc912d42aa",
     "name": "João Pereira",
     "email": "joao.pereira@example.com",
-    "document": "123456",
+    "document": "12345678909",
     "phone": "11900000000",
     "birth_date": "1985-03-10", 
     "created_at": "2025-09-30 01:07:05",

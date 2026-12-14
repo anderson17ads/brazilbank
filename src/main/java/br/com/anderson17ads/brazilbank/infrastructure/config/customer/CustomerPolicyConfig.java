@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.customer;
 
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByDocumentPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByEmailPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
 import org.springframework.context.annotation.Bean;
@@ -20,5 +21,12 @@ public class CustomerPolicyConfig {
             CustomerRepository customerRepository
     ) {
         return new CheckCustomerAlreadyExistsByEmailPolicy(customerRepository);
+    }
+
+    @Bean
+    public CheckCustomerAlreadyExistsByDocumentPolicy checkCustomerAlreadyExistsByDocumentPolicy(
+            CustomerRepository customerRepository
+    ) {
+        return new CheckCustomerAlreadyExistsByDocumentPolicy(customerRepository);
     }
 }

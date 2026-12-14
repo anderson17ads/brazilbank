@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEntity;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import org.hibernate.exception.ConstraintViolationException;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.verify;
 class JpaCustomerRepositoryAdapterTest {
 
     private static final Email EMAIL = Email.of("maria.silva@example.com");
+    private static final Document DOCUMENT = Document.of("52998224725");
 
     @Mock
     private JpaCustomerRepository jpaCustomerRepository;
@@ -75,6 +77,18 @@ class JpaCustomerRepositoryAdapterTest {
     }
 
     @Test
+    void shouldThrowCustomerAlreadyExistsWhenDatabaseRejectsDuplicateDocument() {
+        // given
+        when(jpaCustomerRepository.save(any(JpaCustomerEntity.class)))
+                .thenThrow(violationOf(JpaCustomerRepositoryAdapter.DOCUMENT_UNIQUE_CONSTRAINT));
+
+        // when / then
+        assertThatThrownBy(() -> adapter.save(newCustomer()))
+                .isInstanceOf(CustomerAlreadyExistsException.class)
+                .hasMessage("Customer with document ***.982.247-** already exists");
+    }
+
+    @Test
     void shouldRethrowOriginalExceptionWhenAnotherConstraintIsViolated() {
         // given
         DataIntegrityViolationException otherViolation = violationOf("some_other_constraint");
@@ -92,7 +106,7 @@ class JpaCustomerRepositoryAdapterTest {
     }
 
     private static Customer newCustomer() {
-        return new Customer("Maria Silva", EMAIL, "654321", "11987654321", LocalDate.of(1990, 5, 15));
+        return new Customer("Maria Silva", EMAIL, DOCUMENT, "11987654321", LocalDate.of(1990, 5, 15));
     }
 
     @Test
@@ -101,6 +115,7 @@ class JpaCustomerRepositoryAdapterTest {
         JpaCustomerEntity entity = new JpaCustomerEntity();
         entity.setId(UUID.randomUUID());
         entity.setEmail(EMAIL.getValue());
+        entity.setDocument(DOCUMENT.getValue());
         when(jpaCustomerRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(0, 2), 3));
 

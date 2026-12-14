@@ -10,6 +10,7 @@ public interface CustomerRepository {
     Optional<Customer> findById(UUID id);
     boolean existsById(UUID id);
     boolean existsByEmail(Email email);
+    boolean existsByDocument(Document document);
 
     /**
      * One page of all customers, newest first (ties ordered by id, so pages never repeat or skip rows).

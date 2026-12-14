@@ -6,5 +6,11 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
+  datasource:
+    hikari:
+      data-source-properties:
+        # Without this, a rejected insert logs the offending values (e.g. "Key (document)=(<full CPF>)").
+        logServerErrorDetail: false
+
   profiles:
     active: ${ACTIVE_PROFILE:dev}

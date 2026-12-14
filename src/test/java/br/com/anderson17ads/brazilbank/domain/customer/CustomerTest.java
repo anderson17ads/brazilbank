@@ -15,7 +15,7 @@ class CustomerTest {
 
     private static final String NAME = "Maria Silva";
     private static final Email EMAIL = Email.of("maria.silva@example.com");
-    private static final String DOCUMENT = "654321";
+    private static final Document DOCUMENT = Document.of("52998224725");
     private static final String PHONE = "11987654321";
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 15);
 

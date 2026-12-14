@@ -10,7 +10,7 @@ public class Customer {
     private UUID id;
     private String name;
     private Email email;
-    private String document;
+    private Document document;
     private String phone;
     private LocalDate birthDate;
     private LocalDateTime createdAt;
@@ -25,7 +25,7 @@ public class Customer {
             UUID id,
             String name,
             Email email,
-            String document,
+            Document document,
             String phone,
             LocalDate birthDate,
             LocalDateTime createdAt,
@@ -49,13 +49,13 @@ public class Customer {
     public Customer(
             String name,
             Email email,
-            String document,
+            Document document,
             String phone,
             LocalDate birthDate
     ) {
         this.name = requireText(name, "name");
         this.email = requirePresent(email, "email");
-        this.document = requireText(document, "document");
+        this.document = requirePresent(document, "document");
         this.phone = requireText(phone, "phone");
         this.birthDate = requireValidBirthDate(birthDate);
         this.createdAt = LocalDateTime.now();
@@ -95,7 +95,7 @@ public class Customer {
         return email;
     }
 
-    public String getDocument() {
+    public Document getDocument() {
         return document;
     }
 

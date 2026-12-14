@@ -10,6 +10,7 @@ import java.util.UUID;
 
 public interface JpaCustomerRepository extends JpaRepository<JpaCustomerEntity, UUID> {
     boolean existsByEmail(String email);
+    boolean existsByDocument(String document);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<JpaCustomerEntity> findWithLockById(UUID id);

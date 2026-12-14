@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.Fin
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByDocumentPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByEmailPolicy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,11 +17,13 @@ public class CustomerUseCaseConfig {
     @Bean
     public CreateCustomerUseCase createCustomerUseCase(
             CustomerRepository customerRepository,
-            CheckCustomerAlreadyExistsByEmailPolicy checkCustomerAlreadyExistsByEmailPolicy
+            CheckCustomerAlreadyExistsByEmailPolicy checkCustomerAlreadyExistsByEmailPolicy,
+            CheckCustomerAlreadyExistsByDocumentPolicy checkCustomerAlreadyExistsByDocumentPolicy
     ) {
         return new CreateCustomerUseCaseAdapter(
                 customerRepository,
-                checkCustomerAlreadyExistsByEmailPolicy
+                checkCustomerAlreadyExistsByEmailPolicy,
+                checkCustomerAlreadyExistsByDocumentPolicy
         );
     }
 

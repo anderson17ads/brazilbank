@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.mapper;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEntity;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 
 public class OutboundCustomerMapper {
@@ -10,7 +11,7 @@ public class OutboundCustomerMapper {
                 entity.getId(),
                 entity.getName(),
                 Email.restore(entity.getEmail()),
-                entity.getDocument(),
+                Document.restore(entity.getDocument()),
                 entity.getPhone(),
                 entity.getBirthDate(),
                 entity.getCreatedAt(),

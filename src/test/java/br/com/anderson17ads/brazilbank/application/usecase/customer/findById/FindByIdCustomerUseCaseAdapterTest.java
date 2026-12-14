@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.customer.findById;
 
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +39,7 @@ class FindByIdCustomerUseCaseAdapterTest {
         Customer customer = new Customer(
                 "Maria Silva",
                 Email.of("maria.silva@example.com"),
-                "654321",
+                Document.of("52998224725"),
                 "11987654321",
                 LocalDate.of(1990, 5, 15)
         );

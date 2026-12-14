@@ -13,10 +13,13 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 ## Domínio atual
 
 ### Customer (cliente)
-- Campos: `id (UUID)`, `name`, `email (Email)`, `document`, `phone`, `birthDate`, `createdAt`, `updatedAt`, `deletedAt`.
+- Campos: `id (UUID)`, `name`, `email (Email)`, `document (Document)`, `phone`, `birthDate`, `createdAt`, `updatedAt`, `deletedAt`.
 - Regras:
   - E-mail (`Email`) sempre sem espaços nas pontas e em minúsculas, então `Maria@x.com` e `maria@x.com` são o mesmo e-mail; formato inválido responde 422. O banco também garante a normalização (`CHECK (email = lower(trim(email)))`).
   - E-mail é único (`CheckCustomerAlreadyExistsByEmailPolicy`), garantido também por `UNIQUE` no banco: quem perde uma corrida de cadastros simultâneos recebe o mesmo 422 da policy.
+  - Documento (`Document`) é um CPF com dígitos verificadores válidos, aceito com ou sem pontuação e gravado só com os 11 dígitos. Clientes cadastrados antes dessa regra mantêm o documento que tinham (por isso não há `CHECK` de formato no banco).
+  - Documento é único (`CheckCustomerAlreadyExistsByDocumentPolicy`), garantido também por `UNIQUE` no banco, como o e-mail.
+  - CPF é dado pessoal: `Document.toString()` sai mascarado (`***.982.247-**`) e o driver do banco não registra os valores em caso de erro (`logServerErrorDetail: false`).
 - Casos de uso: criar, listar, buscar por id.
 
 ### Account (conta)
@@ -66,6 +69,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Account | Conta bancária com saldo, pertencente a um Customer |
 | Balance | Saldo da conta, sempre `Money` |
 | Account number | Value Object do número da conta: `fromSequence` cria um novo, `restore` reconstrói um já gravado (inclusive no formato antigo) |
+| Document | Value Object do CPF do cliente: validado pelos dígitos verificadores, comparado por valor e mascarado ao virar texto |
 | Email | Value Object do e-mail do cliente: normalizado, validado no formato e comparado por valor |
 | Money | Value Object de dinheiro (BRL): imutável, no máximo 2 casas, comparado por valor |
 | Policy | Regra de negócio isolada e reutilizável |
@@ -94,7 +98,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Depósito (`Transaction` como novo módulo).~~ Feito.
    - ~~Saque (sem saldo negativo).~~ Feito.
    - ~~Transferência entre contas.~~ Feito.
-   - Value Objects: ~~`Money`~~, ~~`AccountNumber`~~ e ~~`Email`~~ (feitos), `Document (CPF)`.
+   - ~~Value Objects: `Money`, `AccountNumber`, `Email` e `Document` (CPF).~~ Feito.
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
    - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
    - Idempotência de transferências (chave de idempotência).
@@ -126,5 +130,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
 - **Entidade nasce completa**: o construtor de criação valida e marca `createdAt`; não há `create()`/`update()`/`delete()` públicos. **Factory só quando a criação tem lógica ou colaboradores** (ex.: `TransactionFactory`, que lê o saldo atual da conta); uma factory que só faria `new` é código sem função (YAGNI).
-- **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`).
+- **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`, `Document`).
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

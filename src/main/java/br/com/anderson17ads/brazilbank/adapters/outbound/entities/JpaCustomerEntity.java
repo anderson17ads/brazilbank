@@ -34,7 +34,7 @@ public class JpaCustomerEntity {
         this.id = customer.getId();
         this.name = customer.getName();
         this.email = customer.getEmail().getValue();
-        this.document = customer.getDocument();
+        this.document = customer.getDocument().getValue();
         this.phone = customer.getPhone();
         this.birthDate = customer.getBirthDate();
         this.createdAt = customer.getCreatedAt();

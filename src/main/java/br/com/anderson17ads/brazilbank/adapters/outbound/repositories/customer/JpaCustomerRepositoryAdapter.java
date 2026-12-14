@@ -4,6 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEnt
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundCustomerMapper;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
@@ -23,6 +24,7 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     static final String EMAIL_UNIQUE_CONSTRAINT = "customers_email_unique";
+    static final String DOCUMENT_UNIQUE_CONSTRAINT = "customers_document_unique";
 
     private final JpaCustomerRepository jpaCustomerRepository;
 
@@ -38,6 +40,9 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         } catch (DataIntegrityViolationException e) {
             if (violates(e, EMAIL_UNIQUE_CONSTRAINT)) {
                 throw new CustomerAlreadyExistsException(customer.getEmail());
+            }
+            if (violates(e, DOCUMENT_UNIQUE_CONSTRAINT)) {
+                throw new CustomerAlreadyExistsException(customer.getDocument());
             }
             throw e;
         }
@@ -66,6 +71,11 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     @Override
     public boolean existsByEmail(Email email) {
         return jpaCustomerRepository.existsByEmail(email.getValue());
+    }
+
+    @Override
+    public boolean existsByDocument(Document document) {
+        return jpaCustomerRepository.existsByDocument(document.getValue());
     }
 
     @Override

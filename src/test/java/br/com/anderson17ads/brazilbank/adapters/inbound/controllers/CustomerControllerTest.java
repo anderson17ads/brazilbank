@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCus
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
+import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
@@ -43,7 +44,7 @@ class CustomerControllerTest {
     private static final String VALID_CREATE_BODY = "{"
             + "\"name\": \"Maria Silva\", "
             + "\"email\": \"maria.silva@example.com\", "
-            + "\"document\": \"654321\", "
+            + "\"document\": \"52998224725\", "
             + "\"phone\": \"11987654321\", "
             + "\"birth_date\": \"1990-05-15\""
             + "}";
@@ -68,7 +69,7 @@ class CustomerControllerTest {
                 id,
                 "Maria Silva",
                 Email.of("maria.silva@example.com"),
-                "654321",
+                Document.of("52998224725"),
                 "11987654321",
                 LocalDate.of(1990, 5, 15),
                 LocalDateTime.of(2025, 9, 30, 1, 7, 5),
@@ -116,7 +117,7 @@ class CustomerControllerTest {
         // given
         UUID id = UUID.randomUUID();
         when(createCustomerUseCase.execute(any(CreateCustomerCommand.class))).thenReturn(new Customer(
-                id, "Maria Silva", Email.of("maria.silva@example.com"), "654321", "11987654321",
+                id, "Maria Silva", Email.of("maria.silva@example.com"), Document.of("52998224725"), "11987654321",
                 LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
         ));
 
@@ -213,7 +214,7 @@ class CustomerControllerTest {
         // given
         when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenReturn(new PageResult<>(
                 Collections.singletonList(new Customer(
-                        UUID.randomUUID(), "Maria Silva", Email.of("maria.silva@example.com"), "654321", "11987654321",
+                        UUID.randomUUID(), "Maria Silva", Email.of("maria.silva@example.com"), Document.of("52998224725"), "11987654321",
                         LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
                 )),
                 0, 20, 1
