@@ -117,8 +117,8 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - Cache (Redis) para consultas frequentes.
    - Observabilidade: Actuator, métricas, logs estruturados.
 4. **Qualidade e entrega**
-   - Testcontainers para testes de integração com PostgreSQL real.
-   - CI no GitHub Actions (`./gradlew build`).
+   - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
+   - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
    - Dockerfile da aplicação.
    - Segurança com Spring Security + JWT.
 
@@ -139,4 +139,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
 - **Entidade nasce completa**: o construtor de criação valida e marca `createdAt`; não há `create()`/`update()`/`delete()` públicos. **Factory só quando a criação tem lógica ou colaboradores** (ex.: `TransactionFactory`, que lê o saldo atual da conta); uma factory que só faria `new` é código sem função (YAGNI).
 - **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`, `Document`).
+- **Testes de integração em tarefa própria do Gradle** (`integrationTest`, separada por `@Tag`): `./gradlew test` continua rápido e sem Docker; `./gradlew build` e o CI rodam tudo.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

@@ -40,8 +40,31 @@ dependencies {
 
     // Testes
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    // PostgreSQL descartável em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
+    testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')
+    testImplementation 'org.testcontainers:postgresql'
 }
 
+// Testes unitários e web: rápidos, sem Docker
 tasks.named('test') {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        excludeTags 'integration'
+    }
+}
+
+// Testes de integração com PostgreSQL real: precisam do Docker ligado
+tasks.register('integrationTest', Test) {
+    description = 'Runs the integration tests against a real PostgreSQL (requires Docker).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'integration'
+    }
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('integrationTest')
 }

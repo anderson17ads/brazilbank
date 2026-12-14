@@ -1,5 +1,7 @@
 # Brazil Bank
 
+[![CI](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml/badge.svg)](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml)
+
 **Brazil Bank** is a banking application built with **Java 8** and **Spring Boot**, following the **Hexagonal Architecture (Ports and Adapters)** approach.  
 The goal of this project is to provide a clean, maintainable, and scalable design where business rules are completely decoupled from frameworks and external dependencies.
 
@@ -22,6 +24,8 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **PostgreSQL**
 - **Lombok**
 - **Gradle**
+- **JUnit 5**, **Mockito** and **Testcontainers**
+- **GitHub Actions** (CI)
 
 ---
 
@@ -56,6 +60,20 @@ docker-compose up -d
 ```
 
 Or using IntelliJ, just run the `BrazilbankApplication` class.
+
+---
+
+## 🧪 Tests
+
+| Command | What runs | Docker |
+|---|---|---|
+| `./gradlew test` | Unit and web tests | Not needed |
+| `./gradlew integrationTest` | The whole application against a real PostgreSQL | Required |
+| `./gradlew build` | Everything, as in CI | Required |
+
+Integration tests use [Testcontainers](https://testcontainers.com): they start a disposable PostgreSQL and never touch
+your development database. They cover what mocks cannot prove, such as simultaneous transfers, database constraints and
+migrations over existing data.
 
 ---
 

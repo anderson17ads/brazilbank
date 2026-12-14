@@ -1,0 +1,77 @@
+package br.com.anderson17ads.brazilbank.integration;
+
+import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
+import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.UUID;
+
+/**
+ * Base for tests that run the whole application against a real PostgreSQL, with all migrations applied.
+ * They cover what mocks cannot prove: locks, constraints, transactions and queries.
+ */
+@Tag("integration")
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.jpa.show-sql=false"
+)
+abstract class IntegrationTest {
+
+    @Autowired
+    protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private CreateCustomerUseCase createCustomerUseCase;
+
+    @Autowired
+    private CreateAccountUseCase createAccountUseCase;
+
+    /**
+     * Takes precedence over application.yml and .env: these tests never touch the development database.
+     */
+    @DynamicPropertySource
+    static void useContainerDatabase(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> PostgresContainer.getInstance().getJdbcUrl());
+        registry.add("spring.datasource.username", () -> PostgresContainer.getInstance().getUsername());
+        registry.add("spring.datasource.password", () -> PostgresContainer.getInstance().getPassword());
+    }
+
+    @BeforeEach
+    void cleanDatabase() {
+        jdbcTemplate.execute("TRUNCATE transactions, transfers, accounts, customers");
+    }
+
+    protected UUID givenCustomer() {
+        return createCustomerUseCase.execute(new CreateCustomerCommand(
+                "Maria Silva", "maria.silva@example.com", "52998224725", "11987654321", LocalDate.of(1990, 5, 15)
+        )).getId();
+    }
+
+    protected UUID givenAccount(UUID customerId, String balance) {
+        return createAccountUseCase.execute(
+                new CreateAccountCommand(new BigDecimal(balance), customerId, AccountType.CHECKING)
+        ).getId();
+    }
+
+    protected Money balanceOf(UUID accountId) {
+        return Money.of(jdbcTemplate.queryForObject(
+                "SELECT balance FROM accounts WHERE id = ?", BigDecimal.class, accountId
+        ));
+    }
+
+    protected int count(String table) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+}

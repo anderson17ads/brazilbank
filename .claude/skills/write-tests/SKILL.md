@@ -18,7 +18,7 @@ Espelhe o pacote: `src/main/java/<pkg>/Xxx.java` -> `src/test/java/<pkg>/XxxTest
 | `domain` (entidade, policy, factory) | Unitário puro | Não |
 | `application` (UseCaseAdapter) | Unitário com `@ExtendWith(MockitoExtension.class)`, mocks das portas | Não |
 | `adapters/inbound/controllers` | `@WebMvcTest(XxxController.class)` + `@MockBean` dos use cases | Sim (fatia web) |
-| `adapters/outbound` | `@DataJpaTest` — só quando houver banco de teste configurado; pergunte antes | Sim |
+| Banco (locks, restrições, queries, migrations) e fluxo HTTP completo | Classe em `integration/` que estende `IntegrationTest` (PostgreSQL do Testcontainers); corridas com `Simultaneously.run(...)` | Sim (aplicação inteira, precisa do Docker) |
 
 ## Padrão
 ```java
@@ -61,4 +61,4 @@ class CreateCustomerUseCaseAdapterTest {
 - Valores monetários no domínio: `Money.of("100.00")` e `isEqualTo(Money.of(...))`. Nos Commands/DTOs: `new BigDecimal("100.00")`.
 - Java 8: sem `var`, `List.of` (use `Arrays.asList`/`Collections.singletonList`).
 - Classes e métodos de teste com visibilidade de pacote (JUnit 5).
-- Rode `./gradlew test` e mostre o resultado ao usuário. Se um teste revelar um bug, **relate** em vez de ajustar o teste para passar.
+- Rode `./gradlew test` (e `./gradlew integrationTest`, se mexeu em banco ou concorrência) e mostre o resultado ao usuário. Se um teste revelar um bug, **relate** em vez de ajustar o teste para passar.

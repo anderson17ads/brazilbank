@@ -24,14 +24,17 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
+| Testcontainers | 1.21 | PostgreSQL descartável nos testes de integração. Não usar a 2.x: ela exige um Jackson mais novo que o do Boot 2.7 |
+| CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` a cada push na `master` e em pull requests |
 
 ## Comandos
 
 ```bash
 docker-compose up -d          # sobe o PostgreSQL
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
-./gradlew build               # compila + testes
-./gradlew test                # apenas testes
+./gradlew build               # compila + todos os testes (precisa do Docker ligado)
+./gradlew test                # testes unitários e web, sem Docker
+./gradlew integrationTest     # testes de integração com PostgreSQL real (precisa do Docker ligado)
 ./gradlew test --tests "*CreateCustomerUseCaseAdapterTest"   # um teste
 ```
 
@@ -150,13 +153,15 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Ao alterar uma `JpaXxxEntity`, criar a migration correspondente no mesmo commit; o `ddl-auto: validate` faz a aplicação falhar ao subir se entidade e banco divergirem.
 - Enums persistidos sempre com `@Enumerated(EnumType.STRING)`.
 - Invariantes do domínio também viram restrições no banco (`NOT NULL`, `UNIQUE`, `CHECK`, chave estrangeira com índice): a regra no código evita o erro comum; a do banco garante sob concorrência ou bug.
-- Migrations que transformam dados devem ser testadas contra um banco com dados (não só vazio).
+- Migrations que transformam dados devem ser testadas contra um banco com dados, não só vazio (ver `MigrationIntegrationTest`).
 
 ## Testes
 
 - Pasta `src/test/java` espelhando o pacote de produção.
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
-- Controllers: `@WebMvcTest` + `MockMvc`. Repositórios: `@DataJpaTest` (quando houver banco de teste).
+- Controllers: `@WebMvcTest` + `MockMvc`.
+- Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra um PostgreSQL do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
+- Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
 - Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
 - Toda nova Policy e todo novo UseCase deve vir acompanhado de teste.
 
