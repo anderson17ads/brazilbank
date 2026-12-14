@@ -12,8 +12,32 @@ spring:
         # Without this, a rejected insert logs the offending values (e.g. "Key (document)=(<full CPF>)").
         logServerErrorDetail: false
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5s
+    # Lets the publisher wait until RabbitMQ confirms it stored the messages.
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        # A message that still fails after the retries goes to the dead letter queue, not back to the same queue.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1s
+          multiplier: 2
+
   profiles:
     active: ${ACTIVE_PROFILE:dev}
+
+outbox:
+  scheduler:
+    enabled: true
+    # Milliseconds between the end of one run and the start of the next.
+    delay: 5000
 
 springdoc:
   # Errors are documented by OpenApiConfig, not guessed from the GlobalExceptionHandler.

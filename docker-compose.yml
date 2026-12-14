@@ -12,5 +12,21 @@ services:
     volumes:
       - brazilbank_data:/var/lib/postgresql/data
 
+  brazilbank-rabbitmq:
+    image: rabbitmq:4.0-management
+    container_name: brazilbank-rabbitmq
+    # Fixed name: RabbitMQ stores its data in a folder named after the host
+    hostname: brazilbank-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      # Management page
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    volumes:
+      - brazilbank_rabbitmq_data:/var/lib/rabbitmq
+
 volumes:
   brazilbank_data:
+  brazilbank_rabbitmq_data:

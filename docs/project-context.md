@@ -64,9 +64,21 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - A mesma chave com outro destino ou valor responde 422 (`IdempotencyKeyReusedException`).
   - A chave vale por conta de origem (`UNIQUE (source_account_id, idempotency_key)`) e é consultada **depois** de travar as contas: requisições simultâneas com a mesma chave esperam a vez e encontram a transferência já gravada.
   - Uma transferência recusada (ex.: saldo insuficiente) não grava a chave: a mesma chave pode ser usada na nova tentativa.
-- Evento `TransferCompletedEvent` (`transfer.completed`): gravado na tabela `outbox_events` na mesma transação de banco da transferência, então existe evento se, e somente se, existe transferência. Repetir a mesma chave não gera outro evento. O envio para a fila ainda não existe (próxima etapa), e os eventos se acumulam na tabela até lá.
+- Evento `TransferCompletedEvent` (`transfer.completed`): gravado na tabela `outbox_events` na mesma transação de banco da transferência, então existe evento se, e somente se, existe transferência. Repetir a mesma chave não gera outro evento. O envio é feito depois, em segundo plano (ver Notification).
 - Invariante: transferências não criam nem destroem dinheiro (a soma dos saldos não muda).
 - Casos de uso: criar, buscar por id.
+
+### Notification (notificação)
+- Aviso a um cliente sobre uma transferência: um para quem enviou (`TRANSFER_SENT`) e um para quem recebeu (`TRANSFER_RECEIVED`). Imutável. O envio é simulado: fica gravado na tabela `notifications`.
+- Campos: `id`, `customerId`, `transferId`, `type`, `message`, `createdAt`.
+- Caminho do evento:
+  1. A cada 5 segundos, o `OutboxScheduler` envia os eventos pendentes ao RabbitMQ, em lotes de até 100, e só os marca (`published_at`) depois que o RabbitMQ confirma que os guardou. As linhas são lidas com `FOR UPDATE SKIP LOCKED`, então duas instâncias da aplicação não enviam o mesmo lote.
+  2. A *exchange* `brazilbank.events` entrega o evento à fila `notification.transfer-completed`.
+  3. O `TransferNotificationListener` chama o `NotifyTransferUseCase`, que grava as duas notificações.
+- Se o RabbitMQ estiver fora do ar, as transferências continuam funcionando e os eventos esperam na tabela.
+- Uma mensagem pode chegar mais de uma vez (ex.: queda entre enviar e marcar). A repetição não gera outra notificação: o use case consulta antes, e o `UNIQUE (transfer_id, type)` garante sob concorrência.
+- Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais.
+- Casos de uso: notificar transferência, publicar eventos pendentes.
 
 ### Linguagem ubíqua
 
@@ -93,6 +105,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
 | Evento de domínio | Algo que já aconteceu e pode interessar a outros (ex.: `TransferCompletedEvent`); nome sempre no passado |
 | Outbox | Tabela onde o evento é gravado junto com a mudança, para ser enviado depois sem risco de se perder |
+| Exchange / fila | No RabbitMQ, quem publica envia à *exchange*, que entrega uma cópia a cada fila interessada |
+| Dead letter queue (DLQ) | Fila das mensagens que falharam em todas as tentativas, guardadas para investigação |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
 ## Roadmap (sugestão de evolução)
@@ -115,9 +129,10 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Idempotência de depósitos e saques, com a mesma solução.~~ Feito.
 3. **Alto volume de processamento**
    - ~~Extrato paginado (`GET /accounts/{id}/transactions`).~~ Feito.
-   - Processamento assíncrono com mensageria (RabbitMQ), a partir da notificação de transferência concluída:
+   - ~~Processamento assíncrono com mensageria (RabbitMQ)~~ Feito, a partir da notificação de transferência concluída:
      - ~~Outbox: evento gravado junto com a transferência.~~ Feito.
-     - Envio dos eventos ao RabbitMQ e consumidor da notificação.
+     - ~~Envio dos eventos ao RabbitMQ e consumidor da notificação.~~ Feito.
+     - Consulta das notificações pela API (`GET /customers/{id}/notifications`).
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
    - Observabilidade: Actuator, métricas, logs estruturados.
@@ -135,6 +150,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
+| 36 | Tabela `outbox_events` | Eventos já enviados nunca são apagados | A tabela cresce uma linha por transferência. O índice parcial mantém a busca dos pendentes rápida, mas o espaço só aumenta: apagar periodicamente os enviados há mais de N dias |
+| 37 | `notification.transfer-completed.dlq` | Ninguém é avisado quando uma mensagem cai na DLQ | Uma notificação que falhou fica parada até alguém olhar. Resolver junto com a observabilidade (métrica e alerta) |
 
 ## Decisões de arquitetura (ADR resumido)
 

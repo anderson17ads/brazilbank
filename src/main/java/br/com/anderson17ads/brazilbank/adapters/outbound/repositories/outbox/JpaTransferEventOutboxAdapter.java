@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaOutboxEventEntity;
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundTransferEventMapper;
+import br.com.anderson17ads.brazilbank.adapters.outbound.messages.EventTypes;
 import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferCompletedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -10,8 +11,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 public class JpaTransferEventOutboxAdapter implements TransferEventOutbox {
-    private static final String TRANSFER_COMPLETED = "transfer.completed";
-
     private final JpaOutboxEventRepository jpaOutboxEventRepository;
     private final ObjectMapper objectMapper;
 
@@ -28,7 +27,7 @@ public class JpaTransferEventOutboxAdapter implements TransferEventOutbox {
     @Transactional(propagation = Propagation.MANDATORY)
     public void add(TransferCompletedEvent event) {
         jpaOutboxEventRepository.save(new JpaOutboxEventEntity(
-                TRANSFER_COMPLETED,
+                EventTypes.TRANSFER_COMPLETED,
                 toJson(OutboundTransferEventMapper.toMessage(event)),
                 event.getOccurredAt()
         ));
@@ -38,7 +37,7 @@ public class JpaTransferEventOutboxAdapter implements TransferEventOutbox {
         try {
             return objectMapper.writeValueAsString(message);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not serialize event " + TRANSFER_COMPLETED, e);
+            throw new IllegalStateException("Could not serialize event " + EventTypes.TRANSFER_COMPLETED, e);
         }
     }
 }

@@ -11,6 +11,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Account domain with business rules separated in services
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
+- Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
 - Lombok to reduce boilerplate code
@@ -22,6 +23,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Spring Boot 2.7.x**
 - **Spring Data JPA**
 - **PostgreSQL**
+- **RabbitMQ**
 - **Lombok**
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
@@ -44,13 +46,14 @@ Copy the example file and adjust the values (the `.env` file is not versioned):
 cp .env.example .env
 ```
 
-### 3. Run PostgreSQL with Docker
-The database is managed via **Docker Compose**, which reads its values from the `.env` file.
+### 3. Run PostgreSQL and RabbitMQ with Docker
+Both are managed via **Docker Compose**, which reads its values from the `.env` file.
 
-Start the container:
+Start the containers:
 ```bash
 docker-compose up -d
 ```
+The RabbitMQ management page is at <http://localhost:15672> (user and password `guest`, unless changed in `.env`).
 
 ---
 
@@ -73,12 +76,34 @@ The OpenAPI specification is at `/v3/api-docs`.
 | Command | What runs | Docker |
 |---|---|---|
 | `./gradlew test` | Unit and web tests | Not needed |
-| `./gradlew integrationTest` | The whole application against a real PostgreSQL | Required |
+| `./gradlew integrationTest` | The whole application against real PostgreSQL and RabbitMQ | Required |
 | `./gradlew build` | Everything, as in CI | Required |
 
-Integration tests use [Testcontainers](https://testcontainers.com): they start a disposable PostgreSQL and never touch
-your development database. They cover what mocks cannot prove, such as simultaneous transfers, database constraints and
+Integration tests use [Testcontainers](https://testcontainers.com): they start disposable containers and never touch
+your development environment. They cover what mocks cannot prove, such as simultaneous transfers, database constraints and
 migrations over existing data.
+
+---
+
+## 📨 Transfer notifications
+
+The customer gets the transfer response right away; both sides are notified afterwards, in the background.
+
+```
+POST /transfers ──► transfer + event saved in the same database transaction (outbox_events)
+                        │
+                        ▼  scheduler, every 5 seconds
+                    RabbitMQ: exchange brazilbank.events ──► queue notification.transfer-completed
+                                                                  │
+                                                                  ▼  consumer
+                                                              notifications table
+```
+
+- **No event is lost:** if RabbitMQ is down, transfers keep working and the events wait in the database.
+- **No one is notified twice:** a message may be delivered more than once, and the consumer ignores repetitions.
+- **Bad messages do not block the queue:** after 3 attempts they go to `notification.transfer-completed.dlq`.
+
+Sending is simulated: the notification is recorded in the `notifications` table.
 
 ---
 

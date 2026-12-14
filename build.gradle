@@ -31,6 +31,9 @@ dependencies {
     // Migrations versionadas do banco (src/main/resources/db/migration)
     implementation 'org.flywaydb:flyway-core'
 
+    // RabbitMQ (mensageria)
+    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
@@ -44,9 +47,13 @@ dependencies {
     // Testes
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
 
-    // PostgreSQL descartável em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
+    // PostgreSQL e RabbitMQ descartáveis em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
     testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')
     testImplementation 'org.testcontainers:postgresql'
+    testImplementation 'org.testcontainers:rabbitmq'
+
+    // Espera por resultados assíncronos nos testes
+    testImplementation 'org.awaitility:awaitility'
 }
 
 // Testes unitários e web: rápidos, sem Docker
@@ -56,9 +63,9 @@ tasks.named('test') {
     }
 }
 
-// Testes de integração com PostgreSQL real: precisam do Docker ligado
+// Testes de integração com PostgreSQL e RabbitMQ reais: precisam do Docker ligado
 tasks.register('integrationTest', Test) {
-    description = 'Runs the integration tests against a real PostgreSQL (requires Docker).'
+    description = 'Runs the integration tests against real PostgreSQL and RabbitMQ (requires Docker).'
     group = 'verification'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath

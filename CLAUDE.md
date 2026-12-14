@@ -21,6 +21,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
+| RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
@@ -31,11 +32,11 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 ## Comandos
 
 ```bash
-docker-compose up -d          # sobe o PostgreSQL
+docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
-./gradlew integrationTest     # testes de integração com PostgreSQL real (precisa do Docker ligado)
+./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
 ./gradlew test --tests "*CreateCustomerUseCaseAdapterTest"   # um teste
 ```
 
@@ -61,9 +62,13 @@ adapters/
     dto/<modulo>/          Request/Response (Lombok + Bean Validation + @JsonProperty)
     mapper/                Request -> Command, Domain -> Response
     paths/ApiPaths         Constantes de rotas
+    listeners/             @RabbitListener — o "controller" da fila: só traduz mensagem -> use case
+    messages/              Mensagens recebidas, só com os campos que o consumidor usa
+    schedulers/            @Scheduled — só chama um use case de tempos em tempos
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
+    messaging/             Envio ao RabbitMQ (implementa MessagePublisher)
     messages/              Mensagens lidas por outros sistemas (JSON em snake_case), separadas dos eventos do domínio
     mapper/                JpaEntity <-> Domain, Event -> Message
 infrastructure/
@@ -142,6 +147,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
 - Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.
 - Avisar outros sistemas sobre algo que aconteceu = **outbox**: o evento (`<Fato>Event`, no `domain`, com nome no passado) é gravado em `outbox_events` dentro do mesmo `unitOfWork` da mudança. Nunca enviar mensagem direto do use case: uma queda entre gravar e enviar perderia o aviso, ou anunciaria algo que foi desfeito.
+- A entrega de mensagens é **pelo menos uma vez**: todo consumidor é idempotente, com consulta prévia e `UNIQUE` no banco (ex.: `notifications (transfer_id, type)`). Cada consumidor tem a própria fila, com a sua *dead letter queue* (`<fila>.dlq`).
 - Regra do tipo "conta e depois grava" (ex.: limite de contas por cliente) é vulnerável a corrida: dentro do `unitOfWork`, travar antes a linha "dona" do limite (ex.: `customerRepository.lockById(...)`, lock pessimista) e só então validar.
 - Use case que trava **mais de uma linha** (ex.: transferência) trava sempre na mesma ordem (menor id primeiro), seja qual for o sentido da operação, para nunca haver deadlock.
 - Operação que não pode ser repetida por engano (transferência, depósito, saque) exige o cabeçalho `Idempotency-Key`: a chave é gravada com o registro, `UNIQUE` no banco, e consultada depois do lock. Repetição devolve o registro original.
@@ -163,7 +169,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Pasta `src/test/java` espelhando o pacote de produção.
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
 - Controllers: `@WebMvcTest` + `MockMvc`.
-- Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra um PostgreSQL do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
+- Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL e RabbitMQ do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
 - Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
 - Toda nova Policy e todo novo UseCase deve vir acompanhado de teste.

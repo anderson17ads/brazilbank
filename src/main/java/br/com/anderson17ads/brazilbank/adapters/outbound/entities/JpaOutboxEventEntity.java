@@ -24,6 +24,7 @@ public class JpaOutboxEventEntity {
     private String type;
     private String payload;
     private LocalDateTime createdAt;
+    private LocalDateTime publishedAt;
 
     public JpaOutboxEventEntity(String type, String payload, LocalDateTime createdAt) {
         this.type = type;

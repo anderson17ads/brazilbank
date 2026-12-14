@@ -7,6 +7,12 @@ import java.util.UUID;
 
 public interface AccountRepository {
     Account save(Account account);
+
+    /**
+     * Only for reading. To change the balance, use {@link #findByIdWithLock}.
+     */
+    Optional<Account> findById(UUID id);
+
     /**
      * Loads the account and locks it until the current unit of work ends: other operations
      * that lock the same account wait for their turn instead of failing.

@@ -19,13 +19,18 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Base for tests that run the whole application against a real PostgreSQL, with all migrations applied.
+ * Base for tests that run the whole application against a real PostgreSQL, with all migrations applied,
+ * and a real RabbitMQ.
  * They cover what mocks cannot prove: locks, constraints, transactions and queries.
  */
 @Tag("integration")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "spring.jpa.show-sql=false"
+        properties = {
+                "spring.jpa.show-sql=false",
+                // Tests publish the outbox themselves, at the right moment
+                "outbox.scheduler.enabled=false"
+        }
 )
 abstract class IntegrationTest {
 
@@ -39,18 +44,22 @@ abstract class IntegrationTest {
     private CreateAccountUseCase createAccountUseCase;
 
     /**
-     * Takes precedence over application.yml and .env: these tests never touch the development database.
+     * Takes precedence over application.yml and .env: these tests never touch the development environment.
      */
     @DynamicPropertySource
-    static void useContainerDatabase(DynamicPropertyRegistry registry) {
+    static void useContainers(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> PostgresContainer.getInstance().getJdbcUrl());
         registry.add("spring.datasource.username", () -> PostgresContainer.getInstance().getUsername());
         registry.add("spring.datasource.password", () -> PostgresContainer.getInstance().getPassword());
+        registry.add("spring.rabbitmq.host", () -> RabbitContainer.getInstance().getHost());
+        registry.add("spring.rabbitmq.port", () -> RabbitContainer.getInstance().getAmqpPort());
+        registry.add("spring.rabbitmq.username", () -> RabbitContainer.getInstance().getAdminUsername());
+        registry.add("spring.rabbitmq.password", () -> RabbitContainer.getInstance().getAdminPassword());
     }
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE outbox_events, transactions, transfers, accounts, customers");
+        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, customers");
     }
 
     protected UUID givenCustomer() {

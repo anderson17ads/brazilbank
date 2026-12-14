@@ -31,6 +31,11 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
+    public Optional<Account> findById(UUID id) {
+        return jpaAccountRepository.findById(id).map(OutboundAccountMapper::toDomain);
+    }
+
+    @Override
     public Optional<Account> findByIdWithLock(UUID id) {
         return jpaAccountRepository.findWithLockById(id).map(OutboundAccountMapper::toDomain);
     }
