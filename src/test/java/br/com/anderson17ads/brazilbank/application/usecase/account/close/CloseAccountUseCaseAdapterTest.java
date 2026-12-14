@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.account.close;
 
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
@@ -90,7 +91,7 @@ class CloseAccountUseCaseAdapterTest {
 
     private static Account accountWithBalance(String balance) {
         return new Account(
-                ACCOUNT_ID, "0000000001-8", Money.of(balance), UUID.randomUUID(),
+                ACCOUNT_ID, AccountNumber.restore("0000000001-8"), Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
     }

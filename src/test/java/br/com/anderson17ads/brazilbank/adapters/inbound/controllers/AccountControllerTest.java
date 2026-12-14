@@ -14,6 +14,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.With
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
@@ -205,7 +206,7 @@ class AccountControllerTest {
     private static Account persistedAccount() {
         return new Account(
                 ACCOUNT_ID,
-                "3332ba32-a",
+                AccountNumber.restore("3332ba32-a"),
                 Money.of("500.00"),
                 CUSTOMER_ID,
                 AccountType.CHECKING,

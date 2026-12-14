@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
@@ -18,7 +19,7 @@ class TransactionFactoryTest {
         // given
         UUID accountId = UUID.randomUUID();
         Account account = new Account(
-                accountId, "3332ba32-a", Money.of("150.00"), UUID.randomUUID(),
+                accountId, AccountNumber.restore("3332ba32-a"), Money.of("150.00"), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
 
@@ -39,7 +40,7 @@ class TransactionFactoryTest {
         // given
         UUID accountId = UUID.randomUUID();
         Account account = new Account(
-                accountId, "3332ba32-a", Money.of("70.00"), UUID.randomUUID(),
+                accountId, AccountNumber.restore("3332ba32-a"), Money.of("70.00"), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
 
@@ -61,11 +62,11 @@ class TransactionFactoryTest {
         UUID targetId = UUID.randomUUID();
         UUID transferId = UUID.randomUUID();
         Account source = new Account(
-                sourceId, "0000000001-8", Money.of("75.00"), UUID.randomUUID(),
+                sourceId, AccountNumber.restore("0000000001-8"), Money.of("75.00"), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
         Account target = new Account(
-                targetId, "0000000002-6", Money.of("125.00"), UUID.randomUUID(),
+                targetId, AccountNumber.restore("0000000002-6"), Money.of("125.00"), UUID.randomUUID(),
                 AccountType.SAVINGS, LocalDateTime.now(), null, null, 0L
         );
         Transfer transfer = new Transfer(transferId, sourceId, targetId, Money.of("25.00"), LocalDateTime.now());
@@ -91,7 +92,7 @@ class TransactionFactoryTest {
     @Test
     void shouldNotLinkToAnyTransferWhenCreatingDeposit() {
         Account account = new Account(
-                UUID.randomUUID(), "0000000001-8", Money.of("10.00"), UUID.randomUUID(),
+                UUID.randomUUID(), AccountNumber.restore("0000000001-8"), Money.of("10.00"), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
 

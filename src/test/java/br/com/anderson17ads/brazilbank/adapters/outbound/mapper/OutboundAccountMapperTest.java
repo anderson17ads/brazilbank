@@ -33,7 +33,7 @@ class OutboundAccountMapperTest {
 
         // then
         assertThat(account.getId()).isEqualTo(entity.getId());
-        assertThat(account.getNumber()).isEqualTo(entity.getNumber());
+        assertThat(account.getNumber().getValue()).isEqualTo(entity.getNumber());
         assertThat(account.getBalance()).isEqualTo(Money.of(entity.getBalance()));
         assertThat(account.getCustomerId()).isEqualTo(entity.getCustomerId());
         assertThat(account.getType()).isEqualTo(entity.getType());

@@ -7,9 +7,6 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountEx
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.UUID;
 
@@ -18,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AccountTest {
 
-    private static final String NUMBER = "3332ba32-a";
+    private static final AccountNumber NUMBER = AccountNumber.fromSequence(1);
     private static final Money BALANCE = Money.of("500.00");
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final AccountType TYPE = AccountType.CHECKING;
@@ -61,11 +58,9 @@ class AccountTest {
                 .hasMessage("Account initial balance is required");
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {"   "})
-    void shouldThrowExceptionWhenNumberIsBlank(String number) {
-        assertThatThrownBy(() -> new Account(number, BALANCE, CUSTOMER_ID, TYPE))
+    @Test
+    void shouldThrowExceptionWhenNumberIsMissing() {
+        assertThatThrownBy(() -> new Account(null, BALANCE, CUSTOMER_ID, TYPE))
                 .isInstanceOf(InvalidAccountException.class)
                 .hasMessage("Account number is required");
     }

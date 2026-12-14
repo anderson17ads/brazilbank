@@ -14,7 +14,7 @@ public class InboundAccountMapper {
 
         AccountResponse response = new AccountResponse();
         response.setId(account.getId());
-        response.setNumber(account.getNumber());
+        response.setNumber(account.getNumber().getValue());
         response.setBalance(account.getBalance().getAmount());
         response.setCustomerId(account.getCustomerId());
         response.setType(account.getType());

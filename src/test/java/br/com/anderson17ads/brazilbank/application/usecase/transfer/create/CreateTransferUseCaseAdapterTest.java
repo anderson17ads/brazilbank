@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.transfer.create;
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
@@ -174,7 +175,7 @@ class CreateTransferUseCaseAdapterTest {
 
     private void givenAccount(UUID id, String balance) {
         when(accountRepository.findByIdWithLock(id)).thenReturn(Optional.of(new Account(
-                id, "0000000001-8", Money.of(balance), UUID.randomUUID(),
+                id, AccountNumber.restore("0000000001-8"), Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         )));
     }
@@ -202,7 +203,7 @@ class CreateTransferUseCaseAdapterTest {
         // given
         givenAccount(LOWER_ID, "100.00");
         when(accountRepository.findByIdWithLock(HIGHER_ID)).thenReturn(Optional.of(new Account(
-                HIGHER_ID, "0000000002-6", Money.ZERO, UUID.randomUUID(),
+                HIGHER_ID, AccountNumber.restore("0000000002-6"), Money.ZERO, UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, LocalDateTime.now(), 0L
         )));
 

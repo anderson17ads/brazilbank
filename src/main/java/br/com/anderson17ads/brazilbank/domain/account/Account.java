@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public class Account {
     private UUID id;
-    private String number;
+    private AccountNumber number;
     private Money balance;
     private UUID customerId;
     private AccountType type;
@@ -29,7 +29,7 @@ public class Account {
      */
     public Account(
         UUID id,
-        String number,
+        AccountNumber number,
         Money balance,
         UUID customerId,
         AccountType type,
@@ -53,12 +53,12 @@ public class Account {
      * Opens a new account, guaranteeing it starts in a valid state and marking when it was opened.
      */
     public Account(
-        String number,
+        AccountNumber number,
         Money balance,
         UUID customerId,
         AccountType type
     ) {
-        this.number = requireNumber(number);
+        this.number = requirePresent(number, "number");
         this.balance = requireValidInitialBalance(balance);
         this.customerId = requirePresent(customerId, "customer id");
         this.type = requirePresent(type, "type");
@@ -115,13 +115,6 @@ public class Account {
         }
     }
 
-    private static String requireNumber(String number) {
-        if (number == null || number.trim().isEmpty()) {
-            throw new InvalidAccountException("Account number is required");
-        }
-        return number;
-    }
-
     private static Money requireValidInitialBalance(Money balance) {
         requirePresent(balance, "initial balance");
         if (balance.isNegative()) {
@@ -141,7 +134,7 @@ public class Account {
         return id;
     }
 
-    public String getNumber() {
+    public AccountNumber getNumber() {
         return number;
     }
 

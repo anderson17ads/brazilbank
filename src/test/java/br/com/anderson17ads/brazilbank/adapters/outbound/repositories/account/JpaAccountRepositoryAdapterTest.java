@@ -43,6 +43,7 @@ class JpaAccountRepositoryAdapterTest {
         UUID id = UUID.randomUUID();
         JpaAccountEntity entity = new JpaAccountEntity();
         entity.setId(id);
+        entity.setNumber("0000000001-8");
         entity.setBalance(new BigDecimal("10.00"));
         when(jpaAccountRepository.findWithLockById(id)).thenReturn(Optional.of(entity));
 
@@ -72,6 +73,7 @@ class JpaAccountRepositoryAdapterTest {
         // given
         JpaAccountEntity entity = new JpaAccountEntity();
         entity.setId(UUID.randomUUID());
+        entity.setNumber("0000000001-8");
         entity.setBalance(new BigDecimal("10.00"));
         when(jpaAccountRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(0, 2), 3));

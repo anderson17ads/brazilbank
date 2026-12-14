@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.account.create;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
@@ -48,7 +49,7 @@ public class CreateAccountUseCaseAdapter implements CreateAccountUseCase {
         checkCustomerExistsByUuidPolicy.validate(command.getCustomerId());
         maxAccountsPerCustomerPolicy.validate(command.getCustomerId());
 
-        String number = accountNumberPolicy.generate();
+        AccountNumber number = accountNumberPolicy.generate();
 
         Account account = new Account(
                 number,

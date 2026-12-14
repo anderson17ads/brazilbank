@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.account.create;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
@@ -108,7 +109,7 @@ class CreateAccountUseCaseAdapterTest {
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(saved.getValue().getBalance()).isEqualTo(Money.of(COMMAND.getBalance()));
         assertThat(saved.getValue().getType()).isEqualTo(AccountType.CHECKING);
-        assertThat(saved.getValue().getNumber()).isEqualTo("0000000001-8");
+        assertThat(saved.getValue().getNumber()).isEqualTo(AccountNumber.fromSequence(1));
         assertThat(saved.getValue().getCreatedAt()).isNotNull();
         assertThat(result).isSameAs(saved.getValue());
     }

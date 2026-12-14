@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountResponse;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -23,7 +24,7 @@ class InboundAccountMapperTest {
         // given
         Account account = new Account(
                 UUID.randomUUID(),
-                "3332ba32-a",
+                AccountNumber.restore("3332ba32-a"),
                 Money.of("500.00"),
                 UUID.randomUUID(),
                 AccountType.CHECKING,

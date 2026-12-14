@@ -43,7 +43,7 @@ Pacote raiz: `br.com.anderson17ads.brazilbank`
 
 ```
 domain/                    Núcleo. Java puro, sem framework.
-  <modulo>/                Entidade, Repository (porta de saída), enums, Factory (só quando a criação tem lógica)
+  <modulo>/                Entidade, Value Objects, Repository (porta de saída), enums, Factory (só quando a criação tem lógica)
   <modulo>/policy/         Regras de negócio isoladas (uma regra por classe)
   exception/               Exceções de domínio
   shared/                  Tipos genéricos do domínio, sem framework (ex.: PageResult)
@@ -129,6 +129,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Injeção **sempre por construtor**, campos `private final`. Nada de `@Autowired` em campo.
 - Métodos pequenos, nomes que revelam intenção, sem comentários óbvios, sem números mágicos (use constantes).
 - Dinheiro no `domain` é sempre o Value Object `Money` (`domain/shared`): imutável, no máximo 2 casas, sempre com escala 2 (por isso `equals` funciona). `BigDecimal` só nas bordas (DTO, Command, entidade JPA), nunca `double`/`float`; a conversão `Money.of(...)` acontece no use case, antes de abrir a transação.
+- Value Objects têm construtor privado e métodos de criação com nome (ex.: `AccountNumber.fromSequence(...)` para um número novo, `AccountNumber.restore(...)` para um já gravado). Na borda (Response, entidade JPA) viram tipo simples com `getValue()`/`getAmount()`.
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
