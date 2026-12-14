@@ -78,7 +78,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Se o RabbitMQ estiver fora do ar, as transferências continuam funcionando e os eventos esperam na tabela.
 - Uma mensagem pode chegar mais de uma vez (ex.: queda entre enviar e marcar). A repetição não gera outra notificação: o use case consulta antes, e o `UNIQUE (transfer_id, type)` garante sob concorrência.
 - Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais.
-- Casos de uso: notificar transferência, publicar eventos pendentes.
+- Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. Cliente inexistente responde 404.
+- Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
 ### Linguagem ubíqua
 
@@ -132,7 +133,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Processamento assíncrono com mensageria (RabbitMQ)~~ Feito, a partir da notificação de transferência concluída:
      - ~~Outbox: evento gravado junto com a transferência.~~ Feito.
      - ~~Envio dos eventos ao RabbitMQ e consumidor da notificação.~~ Feito.
-     - Consulta das notificações pela API (`GET /customers/{id}/notifications`).
+     - ~~Consulta das notificações pela API (`GET /customers/{id}/notifications`).~~ Feito.
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
    - Observabilidade: Actuator, métricas, logs estruturados.

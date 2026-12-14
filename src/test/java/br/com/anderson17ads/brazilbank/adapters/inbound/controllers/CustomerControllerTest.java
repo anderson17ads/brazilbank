@@ -1,13 +1,17 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.application.command.notification.ListNotificationCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
+import br.com.anderson17ads.brazilbank.domain.notification.Notification;
+import br.com.anderson17ads.brazilbank.domain.notification.NotificationType;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
@@ -60,6 +64,9 @@ class CustomerControllerTest {
 
     @MockBean
     private FindByIdCustomerUseCase findByIdCustomerUseCase;
+
+    @MockBean
+    private ListNotificationUseCase listNotificationUseCase;
 
     @Test
     void shouldReturnCustomerWhenIdExists() throws Exception {
@@ -231,6 +238,58 @@ class CustomerControllerTest {
         verify(listCustomerUseCase).execute(command.capture());
         assertThat(command.getValue().getPage()).isZero();
         assertThat(command.getValue().getSize()).isEqualTo(20);
+    }
+
+    @Test
+    void shouldReturnPageOfNotificationsWhenCustomerExists() throws Exception {
+        // given
+        UUID customerId = UUID.randomUUID();
+        UUID transferId = UUID.randomUUID();
+        when(listNotificationUseCase.execute(any(ListNotificationCommand.class))).thenReturn(new PageResult<>(
+                Collections.singletonList(new Notification(
+                        UUID.randomUUID(), customerId, transferId, NotificationType.TRANSFER_RECEIVED,
+                        "You received R$ 25.00 from account 0000000001-8", LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                )),
+                1, 5, 6
+        ));
+
+        // when / then
+        mockMvc.perform(get("/customers/{id}/notifications", customerId).param("page", "1").param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].customer_id").value(customerId.toString()))
+                .andExpect(jsonPath("$.content[0].type").value("TRANSFER_RECEIVED"))
+                .andExpect(jsonPath("$.content[0].message").value("You received R$ 25.00 from account 0000000001-8"))
+                .andExpect(jsonPath("$.content[0].transfer_id").value(transferId.toString()))
+                .andExpect(jsonPath("$.content[0].created_at").value("2025-09-30 01:07:05"))
+                .andExpect(jsonPath("$.total_pages").value(2));
+
+        ArgumentCaptor<ListNotificationCommand> command = ArgumentCaptor.forClass(ListNotificationCommand.class);
+        verify(listNotificationUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(customerId);
+        assertThat(command.getValue().getPage()).isEqualTo(1);
+        assertThat(command.getValue().getSize()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenListingNotificationsOfUnknownCustomer() throws Exception {
+        // given
+        UUID id = UUID.randomUUID();
+        when(listNotificationUseCase.execute(any(ListNotificationCommand.class)))
+                .thenThrow(new CustomerNotFoundException(id));
+
+        // when / then
+        mockMvc.perform(get("/customers/{id}/notifications", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenNotificationPageSizeIsAboveTheLimit() throws Exception {
+        // when / then
+        mockMvc.perform(get("/customers/{id}/notifications", UUID.randomUUID()).param("size", "101"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("size"));
+
+        verify(listNotificationUseCase, never()).execute(any());
     }
 
     @Test

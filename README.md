@@ -103,7 +103,8 @@ POST /transfers ──► transfer + event saved in the same database transactio
 - **No one is notified twice:** a message may be delivered more than once, and the consumer ignores repetitions.
 - **Bad messages do not block the queue:** after 3 attempts they go to `notification.transfer-completed.dlq`.
 
-Sending is simulated: the notification is recorded in the `notifications` table.
+Sending is simulated: the notification is recorded in the `notifications` table and can be read with
+[`GET /customers/{id}/notifications`](#list-notifications-of-a-customer).
 
 ---
 
@@ -194,6 +195,38 @@ Content-Type: application/json
     "deleted_at": null
 }
 ```
+
+### List notifications of a customer
+Paginated, newest first, with the same `page` and `size` parameters as the other lists. Notifications are created in the
+background, so they may take a few seconds to appear after a transfer.
+```http
+GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa/notifications?page=0&size=20
+```
+**Response Example** (`200 OK`)
+```json
+{
+  "content": [
+    {
+      "id": "0d2f1c3b-7a64-4c1e-8f0e-6b1d2a9c5e77",
+      "customer_id": "5bfcd89e-d567-409c-a5b1-48bc912d42aa",
+      "type": "TRANSFER_RECEIVED",
+      "message": "You received R$ 25.00 from account 0000000001-8",
+      "transfer_id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe",
+      "created_at": "2025-09-30 01:07:08"
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total_elements": 1,
+  "total_pages": 1
+}
+```
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `page` or `size` out of range or not a number |
+| `404` | Customer not found |
+
 ### Create an account
 ```http
 POST /accounts

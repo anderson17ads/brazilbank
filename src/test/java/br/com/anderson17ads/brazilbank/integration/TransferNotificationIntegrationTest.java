@@ -3,13 +3,16 @@ package br.com.anderson17ads.brazilbank.integration;
 import br.com.anderson17ads.brazilbank.adapters.inbound.listeners.TransferNotificationListener;
 import br.com.anderson17ads.brazilbank.adapters.outbound.messages.EventTypes;
 import br.com.anderson17ads.brazilbank.adapters.outbound.messaging.RabbitMessagePublisherAdapter;
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.notification.NotifyTransferCommand;
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.infrastructure.config.messaging.RabbitConfig;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -17,10 +20,12 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.client.TestRestTemplate;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,11 +49,18 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
     private NotifyTransferUseCase notifyTransferUseCase;
 
     @Autowired
+    private CreateCustomerUseCase createCustomerUseCase;
+
+    @Autowired
+    private TestRestTemplate restTemplate;
+
+    @Autowired
     private RabbitTemplate rabbitTemplate;
 
     @Autowired
     private AmqpAdmin amqpAdmin;
 
+    private UUID sender;
     private UUID source;
     private UUID target;
 
@@ -56,9 +68,9 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
     void setUp() {
         amqpAdmin.purgeQueue(TransferNotificationListener.QUEUE);
         amqpAdmin.purgeQueue(RabbitConfig.TRANSFER_NOTIFICATION_DLQ);
-        UUID customerId = givenCustomer();
-        source = givenAccount(customerId, "100.00");
-        target = givenAccount(customerId, "0.00");
+        sender = givenCustomer();
+        source = givenAccount(sender, "100.00");
+        target = givenAccount(sender, "0.00");
     }
 
     @Test
@@ -76,6 +88,32 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
         awaitNotifications(transfer, 2);
         assertThat(messages("TRANSFER_SENT")).containsExactly("You sent R$ 25.00 to account " + numberOf(target));
         assertThat(messages("TRANSFER_RECEIVED")).containsExactly("You received R$ 25.00 from account " + numberOf(source));
+    }
+
+    @Test
+    void shouldShowEachCustomerOnlyTheirOwnNotifications() {
+        // given
+        UUID receiver = createCustomerUseCase.execute(new CreateCustomerCommand(
+                "João Pereira", "joao.pereira@example.com", "12345678909", "11900000000", LocalDate.of(1985, 3, 10)
+        )).getId();
+        target = givenAccount(receiver, "0.00");
+        Transfer first = transfer("10.00");
+        Transfer second = transfer("20.00");
+
+        // when
+        publishOutboxMessagesUseCase.execute();
+        awaitNotifications(first, 2);
+        awaitNotifications(second, 2);
+
+        // then: newest first
+        assertThat(notificationsSeenBy(receiver)).containsExactly(
+                "You received R$ 20.00 from account " + numberOf(source),
+                "You received R$ 10.00 from account " + numberOf(source)
+        );
+        assertThat(notificationsSeenBy(sender)).containsExactly(
+                "You sent R$ 20.00 to account " + numberOf(target),
+                "You sent R$ 10.00 to account " + numberOf(target)
+        );
     }
 
     @Test
@@ -178,6 +216,11 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM notifications WHERE transfer_id = ?", Integer.class, transfer.getId()
         );
+    }
+
+    private List<String> notificationsSeenBy(UUID customerId) {
+        JsonNode page = restTemplate.getForObject("/customers/{id}/notifications", JsonNode.class, customerId);
+        return page.get("content").findValuesAsText("message");
     }
 
     private List<String> messages(String type) {
