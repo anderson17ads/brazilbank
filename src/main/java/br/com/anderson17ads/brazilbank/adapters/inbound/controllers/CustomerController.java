@@ -12,6 +12,9 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.Fin
 import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +25,7 @@ import javax.validation.constraints.Min;
 import java.net.URI;
 import java.util.UUID;
 
+@Tag(name = "Customers", description = "People who own accounts")
 @RequestMapping(ApiPaths.CUSTOMER)
 @RestController
 @Validated
@@ -40,6 +44,9 @@ public class CustomerController {
         this.findByIdCustomerUseCase = findByIdCustomerUseCase;
     }
 
+    @Operation(summary = "Create a customer")
+    @ApiResponse(responseCode = "201", description = "Customer created", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "422", description = "Invalid or already registered e-mail or CPF, or birth date in the future")
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
         Customer created = createCustomerUseCase.execute(
@@ -56,6 +63,8 @@ public class CustomerController {
                 .body(InboundCustomerMapper.toResponse(created));
     }
 
+    @Operation(summary = "List customers, newest first")
+    @ApiResponse(responseCode = "200", description = "Page of customers", useReturnTypeSchema = true)
     @GetMapping
     public ResponseEntity<PageResponse<CustomerResponse>> listAll(
             @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
@@ -69,6 +78,9 @@ public class CustomerController {
         return ResponseEntity.ok(InboundPageMapper.toResponse(customers, InboundCustomerMapper::toResponse));
     }
 
+    @Operation(summary = "Find a customer by id")
+    @ApiResponse(responseCode = "200", description = "Customer found", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "Customer not found")
     @GetMapping("/{id}")
     public ResponseEntity<CustomerResponse> findById(@PathVariable UUID id) {
         CustomerResponse response = InboundCustomerMapper.toResponse(

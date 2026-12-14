@@ -23,6 +23,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Spring Data JPA**
 - **PostgreSQL**
 - **Lombok**
+- **springdoc-openapi** (Swagger UI)
 - **Gradle**
 - **JUnit 5**, **Mockito** and **Testcontainers**
 - **GitHub Actions** (CI)
@@ -60,6 +61,10 @@ docker-compose up -d
 ```
 
 Or using IntelliJ, just run the `BrazilbankApplication` class.
+
+### API documentation
+With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.
+The OpenAPI specification is at `/v3/api-docs`.
 
 ---
 

@@ -14,3 +14,11 @@ spring:
 
   profiles:
     active: ${ACTIVE_PROFILE:dev}
+
+springdoc:
+  # Errors are documented by OpenApiConfig, not guessed from the GlobalExceptionHandler.
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+  swagger-ui:
+    tags-sorter: alpha
+    operations-sorter: alpha

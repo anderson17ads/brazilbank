@@ -100,7 +100,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - Testes unitários para policies e use cases existentes.
    - Exceções de domínio específicas (`CustomerNotFoundException`, `CustomerAlreadyExistsException`...) no lugar de `IllegalStateException`.
    - ~~Migrations com **Flyway** (substituir `ddl-auto: update`).~~ Feito.
-   - Documentação da API com **springdoc-openapi** (versão 1.x, compatível com Boot 2.7).
+   - ~~Documentação da API com **springdoc-openapi** (versão 1.x, compatível com Boot 2.7).~~ Feito.
 2. **Operações bancárias**
    - ~~Depósito (`Transaction` como novo módulo).~~ Feito.
    - ~~Saque (sem saldo negativo).~~ Feito.

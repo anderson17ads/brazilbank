@@ -34,6 +34,9 @@ dependencies {
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
+    // Documentação OpenAPI e Swagger UI (1.8: última versão para Spring Boot 2)
+    implementation 'org.springdoc:springdoc-openapi-ui:1.8.0'
+
     // Lombok para reduzir boilerplate
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'

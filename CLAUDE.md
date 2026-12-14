@@ -25,6 +25,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
 | Testcontainers | 1.21 | PostgreSQL descartável nos testes de integração. Não usar a 2.x: ela exige um Jackson mais novo que o do Boot 2.7 |
+| springdoc-openapi | 1.8 | Swagger UI em `/swagger-ui.html`. A 2.x exige Spring Boot 3 |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` a cada push na `master` e em pull requests |
 
 ## Comandos
@@ -177,5 +178,5 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 1. `./gradlew build` passa (compilação Java 8 + testes).
 2. Nenhum import proibido em `domain`/`application`.
-3. Novo endpoint documentado no `README.md` (seção "Example Endpoints").
+3. Novo endpoint documentado no `README.md` (seção "Example Endpoints") e no Swagger: `@Operation` e um `@ApiResponse` para o sucesso e para cada erro próprio. O 400 e o formato do erro vêm do `OpenApiConfig`; o `ApiDocumentationIntegrationTest` falha se faltar a descrição.
 4. Débitos técnicos encontrados e não resolvidos anotados em `docs/project-context.md`.

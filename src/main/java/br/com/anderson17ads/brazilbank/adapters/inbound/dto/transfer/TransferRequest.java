@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.dto.transfer;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import javax.validation.constraints.NotNull;
@@ -18,5 +19,6 @@ public class TransferRequest {
     private UUID targetAccountId;
 
     @NotNull(message = "Amount cannot be null")
+    @Schema(description = "Greater than zero, at most 2 decimal places", example = "25.00")
     private BigDecimal amount;
 }
