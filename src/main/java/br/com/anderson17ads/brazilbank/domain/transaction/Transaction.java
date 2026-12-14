@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
-import java.math.BigDecimal;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,8 +13,8 @@ public class Transaction {
     private final UUID id;
     private final UUID accountId;
     private final TransactionType type;
-    private final BigDecimal amount;
-    private final BigDecimal balanceAfter;
+    private final Money amount;
+    private final Money balanceAfter;
     private final LocalDateTime createdAt;
     private final UUID transferId;
 
@@ -21,8 +22,8 @@ public class Transaction {
             UUID id,
             UUID accountId,
             TransactionType type,
-            BigDecimal amount,
-            BigDecimal balanceAfter,
+            Money amount,
+            Money balanceAfter,
             LocalDateTime createdAt,
             UUID transferId
     ) {
@@ -47,11 +48,11 @@ public class Transaction {
         return type;
     }
 
-    public BigDecimal getAmount() {
+    public Money getAmount() {
         return amount;
     }
 
-    public BigDecimal getBalanceAfter() {
+    public Money getBalanceAfter() {
         return balanceAfter;
     }
 

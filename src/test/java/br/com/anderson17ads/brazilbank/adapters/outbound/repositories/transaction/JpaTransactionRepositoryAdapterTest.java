@@ -48,6 +48,7 @@ class JpaTransactionRepositoryAdapterTest {
         entity.setAccountId(ACCOUNT_ID);
         entity.setType(TransactionType.DEPOSIT);
         entity.setAmount(new BigDecimal("10.00"));
+        entity.setBalanceAfter(new BigDecimal("10.00"));
         when(jpaTransactionRepository.findByAccountId(eq(ACCOUNT_ID), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(1, 5), 6));
 

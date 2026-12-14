@@ -32,7 +32,7 @@ public class JpaTransferEntity {
         this.id = transfer.getId();
         this.sourceAccountId = transfer.getSourceAccountId();
         this.targetAccountId = transfer.getTargetAccountId();
-        this.amount = transfer.getAmount();
+        this.amount = transfer.getAmount().getAmount();
         this.createdAt = transfer.getCreatedAt();
     }
 }

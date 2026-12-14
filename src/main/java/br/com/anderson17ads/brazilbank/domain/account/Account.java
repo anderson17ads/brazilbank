@@ -4,18 +4,16 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedExc
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountException;
-import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 public class Account {
-    private static final int MONEY_SCALE = 2;
-
     private UUID id;
     private String number;
-    private BigDecimal balance;
+    private Money balance;
     private UUID customerId;
     private AccountType type;
     private LocalDateTime createdAt;
@@ -32,7 +30,7 @@ public class Account {
     public Account(
         UUID id,
         String number,
-        BigDecimal balance,
+        Money balance,
         UUID customerId,
         AccountType type,
         LocalDateTime createdAt,
@@ -56,7 +54,7 @@ public class Account {
      */
     public Account(
         String number,
-        BigDecimal balance,
+        Money balance,
         UUID customerId,
         AccountType type
     ) {
@@ -67,17 +65,17 @@ public class Account {
         this.createdAt = LocalDateTime.now();
     }
 
-    public void deposit(BigDecimal amount) {
+    public void deposit(Money amount) {
         requireOpen();
-        requireValidAmount(amount, "Deposit");
+        requirePositive(amount, "Deposit");
         this.balance = this.balance.add(amount);
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void withdraw(BigDecimal amount) {
+    public void withdraw(Money amount) {
         requireOpen();
-        requireValidAmount(amount, "Withdrawal");
-        if (this.balance.compareTo(amount) < 0) {
+        requirePositive(amount, "Withdrawal");
+        if (this.balance.isLessThan(amount)) {
             throw new InsufficientBalanceException(this.id, this.balance, amount);
         }
         this.balance = this.balance.subtract(amount);
@@ -90,7 +88,7 @@ public class Account {
      */
     public void close() {
         requireOpen();
-        if (this.balance.compareTo(BigDecimal.ZERO) != 0) {
+        if (!this.balance.isZero()) {
             throw new AccountHasBalanceException(this.id, this.balance);
         }
         LocalDateTime now = LocalDateTime.now();
@@ -108,17 +106,12 @@ public class Account {
         }
     }
 
-    private static void requireValidAmount(BigDecimal amount, String operation) {
+    private static void requirePositive(Money amount, String operation) {
         if (amount == null) {
             throw new InvalidAmountException(String.format("%s amount is required", operation));
         }
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (!amount.isPositive()) {
             throw new InvalidAmountException(String.format("%s amount must be greater than zero", operation));
-        }
-        if (amount.scale() > MONEY_SCALE) {
-            throw new InvalidAmountException(
-                    String.format("%s amount must have at most %d decimal places", operation, MONEY_SCALE)
-            );
         }
     }
 
@@ -129,9 +122,9 @@ public class Account {
         return number;
     }
 
-    private static BigDecimal requireValidInitialBalance(BigDecimal balance) {
+    private static Money requireValidInitialBalance(Money balance) {
         requirePresent(balance, "initial balance");
-        if (balance.compareTo(BigDecimal.ZERO) < 0) {
+        if (balance.isNegative()) {
             throw new InvalidAccountException("Account initial balance cannot be negative");
         }
         return balance;
@@ -152,7 +145,7 @@ public class Account {
         return number;
     }
 
-    public BigDecimal getBalance() {
+    public Money getBalance() {
         return balance;
     }
 

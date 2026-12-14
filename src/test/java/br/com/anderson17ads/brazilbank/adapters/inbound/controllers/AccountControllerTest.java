@@ -4,28 +4,29 @@ import br.com.anderson17ads.brazilbank.application.command.account.CreateAccount
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.ListAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
+import br.com.anderson17ads.brazilbank.application.command.transaction.FindByIdTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
-import br.com.anderson17ads.brazilbank.application.command.transaction.FindByIdTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
-import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
-import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
+import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +36,6 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
@@ -206,7 +206,7 @@ class AccountControllerTest {
         return new Account(
                 ACCOUNT_ID,
                 "3332ba32-a",
-                new BigDecimal("500.00"),
+                Money.of("500.00"),
                 CUSTOMER_ID,
                 AccountType.CHECKING,
                 LocalDateTime.of(2025, 9, 30, 1, 7, 5),
@@ -221,8 +221,8 @@ class AccountControllerTest {
         // given
         UUID transactionId = UUID.randomUUID();
         when(depositAccountUseCase.execute(any(DepositAccountCommand.class))).thenReturn(new Transaction(
-                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
-                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
         ));
 
         // when / then
@@ -294,8 +294,8 @@ class AccountControllerTest {
         // given
         UUID transactionId = UUID.randomUUID();
         when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class))).thenReturn(new Transaction(
-                transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, new BigDecimal("30.00"),
-                new BigDecimal("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
+                Money.of("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
         ));
 
         // when / then
@@ -324,7 +324,7 @@ class AccountControllerTest {
     void shouldReturnUnprocessableEntityWhenBalanceIsInsufficient() throws Exception {
         // given
         when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class)))
-                .thenThrow(new InsufficientBalanceException(ACCOUNT_ID, new BigDecimal("100.00"), new BigDecimal("150.00")));
+                .thenThrow(new InsufficientBalanceException(ACCOUNT_ID, Money.of("100.00"), Money.of("150.00")));
 
         // when / then
         mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
@@ -363,12 +363,12 @@ class AccountControllerTest {
     void shouldReturnStatementPageWithDefaultPaginationWhenNoParamsAreGiven() throws Exception {
         // given
         Transaction newest = new Transaction(
-                UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, new BigDecimal("30.00"),
-                new BigDecimal("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
+                Money.of("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null
         );
         Transaction oldest = new Transaction(
-                UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
-                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null
         );
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
                 .thenReturn(new PageResult<>(Arrays.asList(newest, oldest), 0, 20, 2));
@@ -445,8 +445,8 @@ class AccountControllerTest {
         // given
         UUID transactionId = UUID.randomUUID();
         when(findByIdTransactionUseCase.execute(any(FindByIdTransactionCommand.class))).thenReturn(new Transaction(
-                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("50.00"),
-                new BigDecimal("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
         ));
 
         // when / then
@@ -485,7 +485,7 @@ class AccountControllerTest {
     @Test
     void shouldReturnUnprocessableEntityWhenClosingAccountWithBalance() throws Exception {
         // given
-        doThrow(new AccountHasBalanceException(ACCOUNT_ID, new BigDecimal("10.00")))
+        doThrow(new AccountHasBalanceException(ACCOUNT_ID, Money.of("10.00")))
                 .when(closeAccountUseCase).execute(ACCOUNT_ID);
 
         // when / then

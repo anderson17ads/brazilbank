@@ -128,7 +128,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - **ISP**: cada use case tem sua própria interface; controllers injetam só o que usam.
 - Injeção **sempre por construtor**, campos `private final`. Nada de `@Autowired` em campo.
 - Métodos pequenos, nomes que revelam intenção, sem comentários óbvios, sem números mágicos (use constantes).
-- Dinheiro sempre `BigDecimal` (nunca `double`/`float`); comparar com `compareTo`, não `equals`.
+- Dinheiro no `domain` é sempre o Value Object `Money` (`domain/shared`): imutável, no máximo 2 casas, sempre com escala 2 (por isso `equals` funciona). `BigDecimal` só nas bordas (DTO, Command, entidade JPA), nunca `double`/`float`; a conversão `Money.of(...)` acontece no use case, antes de abrir a transação.
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
@@ -138,7 +138,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Use case que trava **mais de uma linha** (ex.: transferência) trava sempre na mesma ordem (menor id primeiro), seja qual for o sentido da operação, para nunca haver deadlock.
 - Listagens são **paginadas**: a porta do domínio recebe `page`/`size` e devolve `PageResult` (o `Pageable` do Spring fica no adapter); a API devolve `PageResponse` e limita `size` a `PageDefaults.MAX_SIZE`. A ordenação sempre tem desempate único (ex.: `created_at DESC, id DESC`), coberto por índice.
 - Entidades têm dois construtores: o de **criação** valida as invariantes e marca `createdAt`; o de **reconstrução** (usado pelo mapper de persistência) só atribui. Datas mudam como efeito de comportamentos (ex.: `deposit` marca `updatedAt`), nunca por métodos públicos soltos.
-- Valores monetários de entrada: maiores que zero e no máximo 2 casas decimais (regra no domínio).
+- Valores monetários de entrada: no máximo 2 casas (garantido pelo `Money`) e maiores que zero (regra de cada entidade, ex.: `deposit`, `Transfer`). O sinal é regra de contexto, por isso fica fora do `Money`.
 
 ## Banco de dados e migrations
 

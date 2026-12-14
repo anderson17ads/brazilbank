@@ -33,8 +33,8 @@ public class InboundTransactionMapper {
         response.setId(transaction.getId());
         response.setAccountId(transaction.getAccountId());
         response.setType(transaction.getType());
-        response.setAmount(transaction.getAmount());
-        response.setBalanceAfter(transaction.getBalanceAfter());
+        response.setAmount(transaction.getAmount().getAmount());
+        response.setBalanceAfter(transaction.getBalanceAfter().getAmount());
         response.setCreatedAt(transaction.getCreatedAt());
         response.setTransferId(transaction.getTransferId());
         return response;

@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,7 +14,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -90,7 +90,7 @@ class CloseAccountUseCaseAdapterTest {
 
     private static Account accountWithBalance(String balance) {
         return new Account(
-                ACCOUNT_ID, "0000000001-8", new BigDecimal(balance), UUID.randomUUID(),
+                ACCOUNT_ID, "0000000001-8", Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
     }

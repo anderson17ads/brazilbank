@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.transaction.findById;
 
 import br.com.anderson17ads.brazilbank.application.command.transaction.FindByIdTransactionCommand;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
@@ -11,7 +12,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -40,8 +40,8 @@ class FindByIdTransactionUseCaseAdapterTest {
     void shouldReturnTransactionWhenItBelongsToTheAccount() {
         // given
         Transaction transaction = new Transaction(
-                TRANSACTION_ID, ACCOUNT_ID, TransactionType.DEPOSIT, new BigDecimal("10.00"),
-                new BigDecimal("110.00"), LocalDateTime.now(), null
+                TRANSACTION_ID, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("10.00"),
+                Money.of("110.00"), LocalDateTime.now(), null
         );
         when(transactionRepository.findByIdAndAccountId(TRANSACTION_ID, ACCOUNT_ID)).thenReturn(Optional.of(transaction));
 

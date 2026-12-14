@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 
 public class CreateAccountUseCaseAdapter implements CreateAccountUseCase {
     private final AccountRepository accountRepository;
@@ -35,10 +36,11 @@ public class CreateAccountUseCaseAdapter implements CreateAccountUseCase {
 
     @Override
     public Account execute(CreateAccountCommand command) {
-        return unitOfWork.execute(() -> open(command));
+        Money initialBalance = Money.of(command.getBalance());
+        return unitOfWork.execute(() -> open(command, initialBalance));
     }
 
-    private Account open(CreateAccountCommand command) {
+    private Account open(CreateAccountCommand command, Money initialBalance) {
         // Serializes account openings for the same customer: without it, simultaneous
         // requests all count the same accounts and all pass MaxAccountsPerCustomerPolicy.
         customerRepository.lockById(command.getCustomerId());
@@ -50,7 +52,7 @@ public class CreateAccountUseCaseAdapter implements CreateAccountUseCase {
 
         Account account = new Account(
                 number,
-                command.getBalance(),
+                initialBalance,
                 command.getCustomerId(),
                 command.getType()
         );

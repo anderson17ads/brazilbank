@@ -1,9 +1,12 @@
 package br.com.anderson17ads.brazilbank.domain.transfer;
 
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,7 +16,7 @@ class TransferTest {
 
     private static final UUID SOURCE_ID = UUID.randomUUID();
     private static final UUID TARGET_ID = UUID.randomUUID();
-    private static final BigDecimal AMOUNT = new BigDecimal("25.00");
+    private static final Money AMOUNT = Money.of("25.00");
 
     @Test
     void shouldMarkCreatedAtWhenTransferIsCreated() {
@@ -24,7 +27,7 @@ class TransferTest {
         assertThat(transfer.getId()).isNull();
         assertThat(transfer.getSourceAccountId()).isEqualTo(SOURCE_ID);
         assertThat(transfer.getTargetAccountId()).isEqualTo(TARGET_ID);
-        assertThat(transfer.getAmount()).isEqualByComparingTo(AMOUNT);
+        assertThat(transfer.getAmount()).isEqualTo(AMOUNT);
         assertThat(transfer.getCreatedAt()).isNotNull();
     }
 
@@ -52,7 +55,15 @@ class TransferTest {
     @Test
     void shouldThrowExceptionWhenAmountIsMissing() {
         assertThatThrownBy(() -> new Transfer(SOURCE_ID, TARGET_ID, null))
-                .isInstanceOf(InvalidTransferException.class)
-                .hasMessage("Amount is required");
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage("Transfer amount is required");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0.00", "-0.01"})
+    void shouldThrowExceptionWhenAmountIsNotPositive(String amount) {
+        assertThatThrownBy(() -> new Transfer(SOURCE_ID, TARGET_ID, Money.of(amount)))
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage("Transfer amount must be greater than zero");
     }
 }

@@ -28,7 +28,7 @@ Procure: `var `, `record `, `"""`, `List.of(`, `Set.of(`, `Map.of(`, `.toList()`
 ### 4. Clean Code e domínio bancário
 - Nomes revelam intenção e seguem a tabela de nomenclatura do CLAUDE.md.
 - Campos `private final`, injeção por construtor, sem `@Autowired` em campo.
-- `BigDecimal` para dinheiro (comparação com `compareTo`), `UUID` para ids, `java.time` para datas.
+- `Money` para dinheiro no domínio (`BigDecimal` só nas bordas), `UUID` para ids, `java.time` para datas.
 - Sem `null` retornado de use case; sem `IllegalStateException` genérica em código novo (usar `DomainException`).
 - Sem números mágicos, código morto, imports não usados, comentários óbvios.
 - Novas policies/use cases têm teste.

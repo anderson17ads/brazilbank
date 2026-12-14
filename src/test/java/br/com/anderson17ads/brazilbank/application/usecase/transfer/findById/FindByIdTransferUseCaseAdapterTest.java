@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.usecase.transfer.findById;
 
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.TransferNotFoundException;
@@ -9,7 +10,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +37,7 @@ class FindByIdTransferUseCaseAdapterTest {
     void shouldReturnTransferWhenIdExists() {
         // given
         Transfer transfer = new Transfer(
-                TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("25.00"), LocalDateTime.now()
+                TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), Money.of("25.00"), LocalDateTime.now()
         );
         when(transferRepository.findById(TRANSFER_ID)).thenReturn(Optional.of(transfer));
 

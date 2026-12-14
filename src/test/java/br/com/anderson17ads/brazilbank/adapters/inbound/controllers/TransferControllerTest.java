@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.Creat
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.TransferNotFoundException;
@@ -16,7 +17,6 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -55,7 +55,7 @@ class TransferControllerTest {
         // given
         UUID transferId = UUID.randomUUID();
         when(createTransferUseCase.execute(any(CreateTransferCommand.class))).thenReturn(new Transfer(
-                transferId, SOURCE_ID, TARGET_ID, new BigDecimal("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
         ));
 
         // when / then
@@ -91,7 +91,7 @@ class TransferControllerTest {
     void shouldReturnUnprocessableEntityWhenSourceBalanceIsInsufficient() throws Exception {
         // given
         when(createTransferUseCase.execute(any(CreateTransferCommand.class)))
-                .thenThrow(new InsufficientBalanceException(SOURCE_ID, new BigDecimal("10.00"), new BigDecimal("25.00")));
+                .thenThrow(new InsufficientBalanceException(SOURCE_ID, Money.of("10.00"), Money.of("25.00")));
 
         // when / then
         mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
@@ -126,7 +126,7 @@ class TransferControllerTest {
         // given
         UUID transferId = UUID.randomUUID();
         when(findByIdTransferUseCase.execute(transferId)).thenReturn(new Transfer(
-                transferId, SOURCE_ID, TARGET_ID, new BigDecimal("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
         ));
 
         // when / then

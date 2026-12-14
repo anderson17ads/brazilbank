@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -92,18 +93,18 @@ class CreateTransferUseCaseAdapterTest {
         // then
         ArgumentCaptor<Account> savedAccounts = ArgumentCaptor.forClass(Account.class);
         verify(accountRepository, times(2)).save(savedAccounts.capture());
-        assertThat(savedAccounts.getAllValues().get(0).getBalance()).isEqualByComparingTo("70.00");
-        assertThat(savedAccounts.getAllValues().get(1).getBalance()).isEqualByComparingTo("80.00");
+        assertThat(savedAccounts.getAllValues().get(0).getBalance()).isEqualTo(Money.of("70.00"));
+        assertThat(savedAccounts.getAllValues().get(1).getBalance()).isEqualTo(Money.of("80.00"));
 
         ArgumentCaptor<Transaction> savedTransactions = ArgumentCaptor.forClass(Transaction.class);
         verify(transactionRepository, times(2)).save(savedTransactions.capture());
         List<Transaction> legs = savedTransactions.getAllValues();
         assertThat(legs.get(0).getType()).isEqualTo(TransactionType.TRANSFER_OUT);
         assertThat(legs.get(0).getAccountId()).isEqualTo(LOWER_ID);
-        assertThat(legs.get(0).getBalanceAfter()).isEqualByComparingTo("70.00");
+        assertThat(legs.get(0).getBalanceAfter()).isEqualTo(Money.of("70.00"));
         assertThat(legs.get(1).getType()).isEqualTo(TransactionType.TRANSFER_IN);
         assertThat(legs.get(1).getAccountId()).isEqualTo(HIGHER_ID);
-        assertThat(legs.get(1).getBalanceAfter()).isEqualByComparingTo("80.00");
+        assertThat(legs.get(1).getBalanceAfter()).isEqualTo(Money.of("80.00"));
         assertThat(legs).extracting(Transaction::getTransferId).containsOnly(TRANSFER_ID);
 
         assertThat(result.getId()).isEqualTo(TRANSFER_ID);
@@ -173,7 +174,7 @@ class CreateTransferUseCaseAdapterTest {
 
     private void givenAccount(UUID id, String balance) {
         when(accountRepository.findByIdWithLock(id)).thenReturn(Optional.of(new Account(
-                id, "0000000001-8", new BigDecimal(balance), UUID.randomUUID(),
+                id, "0000000001-8", Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         )));
     }
@@ -201,7 +202,7 @@ class CreateTransferUseCaseAdapterTest {
         // given
         givenAccount(LOWER_ID, "100.00");
         when(accountRepository.findByIdWithLock(HIGHER_ID)).thenReturn(Optional.of(new Account(
-                HIGHER_ID, "0000000002-6", BigDecimal.ZERO, UUID.randomUUID(),
+                HIGHER_ID, "0000000002-6", Money.ZERO, UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, LocalDateTime.now(), 0L
         )));
 

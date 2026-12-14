@@ -19,7 +19,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Casos de uso: criar, listar, buscar por id.
 
 ### Account (conta)
-- Campos: `id (UUID)`, `number`, `balance (BigDecimal)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista, como rede de segurança).
+- Campos: `id (UUID)`, `number`, `balance (Money)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista, como rede de segurança).
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
@@ -63,7 +63,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 |---|---|
 | Customer | Pessoa titular de uma ou mais contas |
 | Account | Conta bancária com saldo, pertencente a um Customer |
-| Balance | Saldo da conta, sempre `BigDecimal` |
+| Balance | Saldo da conta, sempre `Money` |
+| Money | Value Object de dinheiro (BRL): imutável, no máximo 2 casas, comparado por valor |
 | Policy | Regra de negócio isolada e reutilizável |
 | Use Case | Uma ação que o sistema oferece (ex.: abrir conta) |
 | Command | Dados de entrada de um Use Case |
@@ -90,7 +91,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Depósito (`Transaction` como novo módulo).~~ Feito.
    - ~~Saque (sem saldo negativo).~~ Feito.
    - ~~Transferência entre contas.~~ Feito.
-   - Value Objects: `Money`, `Email`, `Document (CPF)`, `AccountNumber`.
+   - Value Objects: ~~`Money`~~ (feito), `Email`, `Document (CPF)`, `AccountNumber`.
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
    - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
    - Idempotência de transferências (chave de idempotência).
@@ -122,4 +123,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
 - **Entidade nasce completa**: o construtor de criação valida e marca `createdAt`; não há `create()`/`update()`/`delete()` públicos. **Factory só quando a criação tem lógica ou colaboradores** (ex.: `TransactionFactory`, que lê o saldo atual da conta); uma factory que só faria `new` é código sem função (YAGNI).
+- **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

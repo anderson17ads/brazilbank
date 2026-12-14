@@ -33,7 +33,7 @@ Abra o caso de uso equivalente mais próximo e copie o estilo:
 ## 3. Checklist final
 - [ ] Nenhum import de Spring/JPA/Lombok em `domain` ou `application`.
 - [ ] Nada de `var`, `List.of`, `record`, `Optional.isEmpty()`, `jakarta.*`.
-- [ ] Dinheiro em `BigDecimal`, ids em `UUID`.
+- [ ] Dinheiro: `BigDecimal` no DTO/Command, convertido para `Money` no use case (antes do `unitOfWork`); ids em `UUID`.
 - [ ] Erro de negócio como subclasse de `DomainException` (não `IllegalStateException` em código novo).
 - [ ] `./gradlew build` passa.
 

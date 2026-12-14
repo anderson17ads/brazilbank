@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.mapper;
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaAccountEntity;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -33,7 +34,7 @@ class OutboundAccountMapperTest {
         // then
         assertThat(account.getId()).isEqualTo(entity.getId());
         assertThat(account.getNumber()).isEqualTo(entity.getNumber());
-        assertThat(account.getBalance()).isEqualByComparingTo(entity.getBalance());
+        assertThat(account.getBalance()).isEqualTo(Money.of(entity.getBalance()));
         assertThat(account.getCustomerId()).isEqualTo(entity.getCustomerId());
         assertThat(account.getType()).isEqualTo(entity.getType());
         assertThat(account.getCreatedAt()).isEqualTo(entity.getCreatedAt());

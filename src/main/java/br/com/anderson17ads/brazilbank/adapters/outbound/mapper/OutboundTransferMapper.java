@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.mapper;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransferEntity;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 
 public class OutboundTransferMapper {
@@ -9,7 +10,7 @@ public class OutboundTransferMapper {
                 entity.getId(),
                 entity.getSourceAccountId(),
                 entity.getTargetAccountId(),
-                entity.getAmount(),
+                Money.of(entity.getAmount()),
                 entity.getCreatedAt()
         );
     }

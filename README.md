@@ -147,6 +147,8 @@ Content-Type: application/json
   "type": "CHECKING"
 }
 ```
+`balance` is the initial balance: zero or more, with at most 2 decimal places (`422` otherwise).
+
 ### List all accounts
 Paginated, newest first.
 ```http

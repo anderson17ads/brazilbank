@@ -40,7 +40,7 @@ public class JpaAccountEntity {
     public JpaAccountEntity(Account account) {
         this.id = account.getId();
         this.number = account.getNumber();
-        this.balance = account.getBalance();
+        this.balance = account.getBalance().getAmount();
         this.customerId = account.getCustomerId();
         this.type = account.getType();
         this.createdAt = account.getCreatedAt();

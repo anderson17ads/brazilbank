@@ -19,7 +19,7 @@ public class InboundTransferMapper {
         response.setId(transfer.getId());
         response.setSourceAccountId(transfer.getSourceAccountId());
         response.setTargetAccountId(transfer.getTargetAccountId());
-        response.setAmount(transfer.getAmount());
+        response.setAmount(transfer.getAmount().getAmount());
         response.setCreatedAt(transfer.getCreatedAt());
         return response;
     }

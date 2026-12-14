@@ -58,7 +58,7 @@ class CreateCustomerUseCaseAdapterTest {
 - Nome dos métodos: `should<Resultado>When<Condicao>`; blocos `// given // when // then`.
 - Um comportamento por teste. Cubra caminho feliz, falhas de regra e **valores-limite**.
 - Prefira objetos reais de domínio (construtor da entidade) a mocks de entidades; mocke apenas portas (repositórios) e colaboradores externos.
-- Valores monetários: `new BigDecimal("100.00")` e `isEqualByComparingTo`.
+- Valores monetários no domínio: `Money.of("100.00")` e `isEqualTo(Money.of(...))`. Nos Commands/DTOs: `new BigDecimal("100.00")`.
 - Java 8: sem `var`, `List.of` (use `Arrays.asList`/`Collections.singletonList`).
 - Classes e métodos de teste com visibilidade de pacote (JUnit 5).
 - Rode `./gradlew test` e mostre o resultado ao usuário. Se um teste revelar um bug, **relate** em vez de ajustar o teste para passar.

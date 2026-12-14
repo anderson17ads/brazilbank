@@ -2,26 +2,27 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.account;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaAccountEntity;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.when;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
-import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+
+import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class JpaAccountRepositoryAdapterTest {
@@ -42,6 +43,7 @@ class JpaAccountRepositoryAdapterTest {
         UUID id = UUID.randomUUID();
         JpaAccountEntity entity = new JpaAccountEntity();
         entity.setId(id);
+        entity.setBalance(new BigDecimal("10.00"));
         when(jpaAccountRepository.findWithLockById(id)).thenReturn(Optional.of(entity));
 
         // when
@@ -70,6 +72,7 @@ class JpaAccountRepositoryAdapterTest {
         // given
         JpaAccountEntity entity = new JpaAccountEntity();
         entity.setId(UUID.randomUUID());
+        entity.setBalance(new BigDecimal("10.00"));
         when(jpaAccountRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(0, 2), 3));
 

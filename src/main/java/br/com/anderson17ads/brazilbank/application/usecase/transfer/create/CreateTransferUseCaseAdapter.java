@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
@@ -38,7 +39,7 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
         Transfer transfer = new Transfer(
                 command.getSourceAccountId(),
                 command.getTargetAccountId(),
-                command.getAmount()
+                Money.of(command.getAmount())
         );
 
         return unitOfWork.execute(() -> transfer(transfer));

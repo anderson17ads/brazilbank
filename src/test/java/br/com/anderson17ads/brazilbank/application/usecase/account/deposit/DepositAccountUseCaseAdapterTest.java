@@ -6,7 +6,8 @@ import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
-import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAmountException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -76,12 +77,12 @@ class DepositAccountUseCaseAdapterTest {
         // then
         ArgumentCaptor<Account> savedAccount = ArgumentCaptor.forClass(Account.class);
         verify(accountRepository).save(savedAccount.capture());
-        assertThat(savedAccount.getValue().getBalance()).isEqualByComparingTo("150.00");
+        assertThat(savedAccount.getValue().getBalance()).isEqualTo(Money.of("150.00"));
 
         assertThat(result.getAccountId()).isEqualTo(ACCOUNT_ID);
         assertThat(result.getType()).isEqualTo(TransactionType.DEPOSIT);
-        assertThat(result.getAmount()).isEqualByComparingTo("50.00");
-        assertThat(result.getBalanceAfter()).isEqualByComparingTo("150.00");
+        assertThat(result.getAmount()).isEqualTo(Money.of("50.00"));
+        assertThat(result.getBalanceAfter()).isEqualTo(Money.of("150.00"));
 
         assertThat(ranInsideUnitOfWork).isTrue();
     }
@@ -113,9 +114,20 @@ class DepositAccountUseCaseAdapterTest {
         verify(transactionRepository, never()).save(any());
     }
 
+    @Test
+    void shouldNotLockAccountWhenAmountHasMoreThanTwoDecimalPlaces() {
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("10.001"))))
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage("Amount must have at most 2 decimal places");
+
+        verify(accountRepository, never()).findByIdWithLock(any());
+        assertThat(ranInsideUnitOfWork).isFalse();
+    }
+
     private static Account accountWithBalance(String balance) {
         return new Account(
-                ACCOUNT_ID, "3332ba32-a", new BigDecimal(balance), UUID.randomUUID(),
+                ACCOUNT_ID, "3332ba32-a", Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
     }

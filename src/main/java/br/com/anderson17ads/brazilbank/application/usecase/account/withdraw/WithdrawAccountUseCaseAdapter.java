@@ -5,9 +5,12 @@ import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+
+import java.util.UUID;
 
 public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     private final AccountRepository accountRepository;
@@ -29,17 +32,19 @@ public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
 
     @Override
     public Transaction execute(WithdrawAccountCommand command) {
-        return unitOfWork.execute(() -> withdraw(command));
+        // Converted before opening the transaction: an invalid amount fails without locking the account.
+        Money amount = Money.of(command.getAmount());
+        return unitOfWork.execute(() -> withdraw(command.getAccountId(), amount));
     }
 
-    private Transaction withdraw(WithdrawAccountCommand command) {
-        Account account = accountRepository.findByIdWithLock(command.getAccountId())
-                .orElseThrow(() -> new AccountNotFoundException(command.getAccountId()));
+    private Transaction withdraw(UUID accountId, Money amount) {
+        Account account = accountRepository.findByIdWithLock(accountId)
+                .orElseThrow(() -> new AccountNotFoundException(accountId));
 
-        account.withdraw(command.getAmount());
+        account.withdraw(amount);
         accountRepository.save(account);
 
-        Transaction transaction = transactionFactory.createWithdrawal(account, command.getAmount());
+        Transaction transaction = transactionFactory.createWithdrawal(account, amount);
         return transactionRepository.save(transaction);
     }
 }

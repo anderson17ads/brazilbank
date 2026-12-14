@@ -40,8 +40,8 @@ public class JpaTransactionEntity {
         this.id = transaction.getId();
         this.accountId = transaction.getAccountId();
         this.type = transaction.getType();
-        this.amount = transaction.getAmount();
-        this.balanceAfter = transaction.getBalanceAfter();
+        this.amount = transaction.getAmount().getAmount();
+        this.balanceAfter = transaction.getBalanceAfter().getAmount();
         this.createdAt = transaction.getCreatedAt();
         this.transferId = transaction.getTransferId();
     }

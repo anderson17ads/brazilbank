@@ -11,6 +11,8 @@ import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCusto
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -104,11 +106,25 @@ class CreateAccountUseCaseAdapterTest {
         verify(accountRepository).save(saved.capture());
 
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(saved.getValue().getBalance()).isEqualByComparingTo(COMMAND.getBalance());
+        assertThat(saved.getValue().getBalance()).isEqualTo(Money.of(COMMAND.getBalance()));
         assertThat(saved.getValue().getType()).isEqualTo(AccountType.CHECKING);
         assertThat(saved.getValue().getNumber()).isEqualTo("0000000001-8");
         assertThat(saved.getValue().getCreatedAt()).isNotNull();
         assertThat(result).isSameAs(saved.getValue());
+    }
+
+    @Test
+    void shouldNotOpenAccountWhenInitialBalanceHasMoreThanTwoDecimalPlaces() {
+        // given
+        CreateAccountCommand command = new CreateAccountCommand(new BigDecimal("10.555"), CUSTOMER_ID, AccountType.CHECKING);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(InvalidAmountException.class)
+                .hasMessage("Amount must have at most 2 decimal places");
+
+        verify(customerRepository, never()).lockById(any());
+        verify(accountRepository, never()).save(any());
     }
 
     @Test

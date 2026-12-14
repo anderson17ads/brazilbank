@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,7 +12,7 @@ public class TransactionFactory {
      * Records a deposit that was already applied to the account,
      * capturing the resulting balance for the statement.
      */
-    public Transaction createDeposit(Account account, BigDecimal amount) {
+    public Transaction createDeposit(Account account, Money amount) {
         return create(account, TransactionType.DEPOSIT, amount, null);
     }
 
@@ -20,7 +20,7 @@ public class TransactionFactory {
      * Records a withdrawal that was already applied to the account,
      * capturing the resulting balance for the statement.
      */
-    public Transaction createWithdrawal(Account account, BigDecimal amount) {
+    public Transaction createWithdrawal(Account account, Money amount) {
         return create(account, TransactionType.WITHDRAWAL, amount, null);
     }
 
@@ -38,7 +38,7 @@ public class TransactionFactory {
         return create(target, TransactionType.TRANSFER_IN, transfer.getAmount(), transfer.getId());
     }
 
-    private static Transaction create(Account account, TransactionType type, BigDecimal amount, UUID transferId) {
+    private static Transaction create(Account account, TransactionType type, Money amount, UUID transferId) {
         return new Transaction(
                 null,
                 account.getId(),
