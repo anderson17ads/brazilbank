@@ -4,6 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEnt
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundCustomerMapper;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import org.hibernate.exception.ConstraintViolationException;
@@ -63,8 +64,8 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     }
 
     @Override
-    public boolean existsByEmail(String email) {
-        return jpaCustomerRepository.existsByEmail(email);
+    public boolean existsByEmail(Email email) {
+        return jpaCustomerRepository.existsByEmail(email.getValue());
     }
 
     @Override

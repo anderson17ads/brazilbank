@@ -15,7 +15,7 @@ public class InboundCustomerMapper {
         CustomerResponse response = new CustomerResponse();
         response.setId(customer.getId());
         response.setName(customer.getName());
-        response.setEmail(customer.getEmail());
+        response.setEmail(customer.getEmail().getValue());
         response.setDocument(customer.getDocument());
         response.setPhone(customer.getPhone());
         response.setBirthDate(customer.getBirthDate());

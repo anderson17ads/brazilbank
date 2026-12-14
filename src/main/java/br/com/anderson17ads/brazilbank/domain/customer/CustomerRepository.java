@@ -9,7 +9,7 @@ public interface CustomerRepository {
     Customer save(Customer customer);
     Optional<Customer> findById(UUID id);
     boolean existsById(UUID id);
-    boolean existsByEmail(String email);
+    boolean existsByEmail(Email email);
 
     /**
      * One page of all customers, newest first (ties ordered by id, so pages never repeat or skip rows).

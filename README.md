@@ -74,6 +74,14 @@ Content-Type: application/json
   "birth_date": "1985-03-10"
 }
 ```
+`email` is case-insensitive and stored in lower case: `Joao@Example.com` and `joao@example.com` are the same e-mail.
+
+**Errors**
+| Status | When |
+|---|---|
+| `400` | A required field is missing or blank |
+| `422` | `email` is invalid or already registered, or `birth_date` is in the future |
+
 ### List all customers
 Paginated, newest first.
 ```http

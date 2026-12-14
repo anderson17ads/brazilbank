@@ -9,7 +9,7 @@ import java.util.UUID;
 public class Customer {
     private UUID id;
     private String name;
-    private String email;
+    private Email email;
     private String document;
     private String phone;
     private LocalDate birthDate;
@@ -24,7 +24,7 @@ public class Customer {
     public Customer(
             UUID id,
             String name,
-            String email,
+            Email email,
             String document,
             String phone,
             LocalDate birthDate,
@@ -48,13 +48,13 @@ public class Customer {
      */
     public Customer(
             String name,
-            String email,
+            Email email,
             String document,
             String phone,
             LocalDate birthDate
     ) {
         this.name = requireText(name, "name");
-        this.email = requireText(email, "email");
+        this.email = requirePresent(email, "email");
         this.document = requireText(document, "document");
         this.phone = requireText(phone, "phone");
         this.birthDate = requireValidBirthDate(birthDate);
@@ -68,10 +68,15 @@ public class Customer {
         return value;
     }
 
-    private static LocalDate requireValidBirthDate(LocalDate birthDate) {
-        if (birthDate == null) {
-            throw new InvalidCustomerException("Customer birth date is required");
+    private static <T> T requirePresent(T value, String field) {
+        if (value == null) {
+            throw new InvalidCustomerException(String.format("Customer %s is required", field));
         }
+        return value;
+    }
+
+    private static LocalDate requireValidBirthDate(LocalDate birthDate) {
+        requirePresent(birthDate, "birth date");
         if (birthDate.isAfter(LocalDate.now())) {
             throw new InvalidCustomerException("Customer birth date cannot be in the future");
         }
@@ -86,7 +91,7 @@ public class Customer {
         return name;
     }
 
-    public String getEmail() {
+    public Email getEmail() {
         return email;
     }
 

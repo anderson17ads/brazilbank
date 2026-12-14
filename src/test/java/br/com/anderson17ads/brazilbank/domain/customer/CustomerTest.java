@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CustomerTest {
 
     private static final String NAME = "Maria Silva";
-    private static final String EMAIL = "maria.silva@example.com";
+    private static final Email EMAIL = Email.of("maria.silva@example.com");
     private static final String DOCUMENT = "654321";
     private static final String PHONE = "11987654321";
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 15);
@@ -42,11 +42,9 @@ class CustomerTest {
                 .hasMessage("Customer name is required");
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {"   "})
-    void shouldThrowExceptionWhenEmailIsBlank(String email) {
-        assertThatThrownBy(() -> new Customer(NAME, email, DOCUMENT, PHONE, BIRTH_DATE))
+    @Test
+    void shouldThrowExceptionWhenEmailIsMissing() {
+        assertThatThrownBy(() -> new Customer(NAME, null, DOCUMENT, PHONE, BIRTH_DATE))
                 .isInstanceOf(InvalidCustomerException.class)
                 .hasMessage("Customer email is required");
     }

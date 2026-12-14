@@ -3,7 +3,9 @@ package br.com.anderson17ads.brazilbank.application.usecase.customer.create;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
+import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByEmailPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +26,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CreateCustomerUseCaseAdapterTest {
 
+    private static final Email EMAIL = Email.of("maria.silva@example.com");
     private static final CreateCustomerCommand COMMAND = new CreateCustomerCommand(
             "Maria Silva",
             "maria.silva@example.com",
@@ -48,7 +51,7 @@ class CreateCustomerUseCaseAdapterTest {
     @Test
     void shouldSaveCustomerWithCreationDateWhenEmailIsNotRegistered() {
         // given
-        when(customerRepository.existsByEmail(COMMAND.getEmail())).thenReturn(false);
+        when(customerRepository.existsByEmail(EMAIL)).thenReturn(false);
         when(customerRepository.save(any(Customer.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -59,7 +62,7 @@ class CreateCustomerUseCaseAdapterTest {
         verify(customerRepository).save(saved.capture());
 
         assertThat(saved.getValue().getName()).isEqualTo(COMMAND.getName());
-        assertThat(saved.getValue().getEmail()).isEqualTo(COMMAND.getEmail());
+        assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
         assertThat(saved.getValue().getBirthDate()).isEqualTo(COMMAND.getBirthDate());
         assertThat(saved.getValue().getCreatedAt()).isNotNull();
         assertThat(result).isSameAs(saved.getValue());
@@ -68,12 +71,44 @@ class CreateCustomerUseCaseAdapterTest {
     @Test
     void shouldNotSaveCustomerWhenEmailIsAlreadyRegistered() {
         // given
-        when(customerRepository.existsByEmail(COMMAND.getEmail())).thenReturn(true);
+        when(customerRepository.existsByEmail(EMAIL)).thenReturn(true);
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(COMMAND))
                 .isInstanceOf(CustomerAlreadyExistsException.class);
 
         verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldFindRegisteredEmailWhenOnlyCaseDiffers() {
+        // given
+        CreateCustomerCommand command = commandWithEmail("Maria.Silva@Example.com");
+        when(customerRepository.existsByEmail(EMAIL)).thenReturn(true);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(CustomerAlreadyExistsException.class);
+
+        verify(customerRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveCustomerWhenEmailIsInvalid() {
+        // given
+        CreateCustomerCommand command = commandWithEmail("maria.silva");
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(InvalidCustomerException.class)
+                .hasMessage("Customer email is invalid");
+
+        verify(customerRepository, never()).save(any());
+    }
+
+    private static CreateCustomerCommand commandWithEmail(String email) {
+        return new CreateCustomerCommand(
+                COMMAND.getName(), email, COMMAND.getDocument(), COMMAND.getPhone(), COMMAND.getBirthDate()
+        );
     }
 }

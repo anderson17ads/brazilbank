@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCus
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
@@ -66,7 +67,7 @@ class CustomerControllerTest {
         Customer customer = new Customer(
                 id,
                 "Maria Silva",
-                "maria.silva@example.com",
+                Email.of("maria.silva@example.com"),
                 "654321",
                 "11987654321",
                 LocalDate.of(1990, 5, 15),
@@ -115,7 +116,7 @@ class CustomerControllerTest {
         // given
         UUID id = UUID.randomUUID();
         when(createCustomerUseCase.execute(any(CreateCustomerCommand.class))).thenReturn(new Customer(
-                id, "Maria Silva", "maria.silva@example.com", "654321", "11987654321",
+                id, "Maria Silva", Email.of("maria.silva@example.com"), "654321", "11987654321",
                 LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
         ));
 
@@ -162,7 +163,7 @@ class CustomerControllerTest {
     void shouldReturnUnprocessableEntityWhenEmailIsAlreadyRegistered() throws Exception {
         // given
         when(createCustomerUseCase.execute(any(CreateCustomerCommand.class)))
-                .thenThrow(new CustomerAlreadyExistsException("maria.silva@example.com"));
+                .thenThrow(new CustomerAlreadyExistsException(Email.of("maria.silva@example.com")));
 
         // when / then
         mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
@@ -212,7 +213,7 @@ class CustomerControllerTest {
         // given
         when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenReturn(new PageResult<>(
                 Collections.singletonList(new Customer(
-                        UUID.randomUUID(), "Maria Silva", "maria.silva@example.com", "654321", "11987654321",
+                        UUID.randomUUID(), "Maria Silva", Email.of("maria.silva@example.com"), "654321", "11987654321",
                         LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
                 )),
                 0, 20, 1

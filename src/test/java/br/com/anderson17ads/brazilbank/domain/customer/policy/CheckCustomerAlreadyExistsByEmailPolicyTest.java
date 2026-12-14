@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.customer.policy;
 
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CheckCustomerAlreadyExistsByEmailPolicyTest {
 
-    private static final String EMAIL = "maria.silva@example.com";
+    private static final Email EMAIL = Email.of("maria.silva@example.com");
 
     @Mock
     private CustomerRepository customerRepository;

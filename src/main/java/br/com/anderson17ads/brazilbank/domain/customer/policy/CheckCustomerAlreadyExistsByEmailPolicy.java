@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.customer.policy;
 
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 
 public class CheckCustomerAlreadyExistsByEmailPolicy {
@@ -10,7 +11,7 @@ public class CheckCustomerAlreadyExistsByEmailPolicy {
         this.customerRepository = customerRepository;
     }
 
-    public void validate(String email) {
+    public void validate(Email email) {
         if (customerRepository.existsByEmail(email)) {
             throw new CustomerAlreadyExistsException(email);
         }

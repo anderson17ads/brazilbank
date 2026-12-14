@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaCustomerEntity;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class JpaCustomerRepositoryAdapterTest {
 
-    private static final String EMAIL = "maria.silva@example.com";
+    private static final Email EMAIL = Email.of("maria.silva@example.com");
 
     @Mock
     private JpaCustomerRepository jpaCustomerRepository;
@@ -99,6 +100,7 @@ class JpaCustomerRepositoryAdapterTest {
         // given
         JpaCustomerEntity entity = new JpaCustomerEntity();
         entity.setId(UUID.randomUUID());
+        entity.setEmail(EMAIL.getValue());
         when(jpaCustomerRepository.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(0, 2), 3));
 

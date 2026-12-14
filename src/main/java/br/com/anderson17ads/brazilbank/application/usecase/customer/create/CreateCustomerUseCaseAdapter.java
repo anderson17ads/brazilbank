@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.customer.create;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAlreadyExistsByEmailPolicy;
 
 public class CreateCustomerUseCaseAdapter implements CreateCustomerUseCase {
@@ -19,11 +20,12 @@ public class CreateCustomerUseCaseAdapter implements CreateCustomerUseCase {
 
     @Override
     public Customer execute(CreateCustomerCommand command) {
-        checkCustomerAlreadyExistsByEmailPolicy.validate(command.getEmail());
+        Email email = Email.of(command.getEmail());
+        checkCustomerAlreadyExistsByEmailPolicy.validate(email);
 
         Customer customer = new Customer(
                 command.getName(),
-                command.getEmail(),
+                email,
                 command.getDocument(),
                 command.getPhone(),
                 command.getBirthDate()
