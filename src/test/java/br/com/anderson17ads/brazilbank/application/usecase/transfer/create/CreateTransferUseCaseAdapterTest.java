@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.transfer.create;
 
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
@@ -16,6 +17,7 @@ import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
+import br.com.anderson17ads.brazilbank.domain.transfer.TransferCompletedEvent;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,6 +62,9 @@ class CreateTransferUseCaseAdapterTest {
     @Mock
     private TransactionRepository transactionRepository;
 
+    @Mock
+    private TransferEventOutbox transferEventOutbox;
+
     private boolean ranInsideUnitOfWork;
 
     private CreateTransferUseCaseAdapter useCase;
@@ -79,6 +84,7 @@ class CreateTransferUseCaseAdapterTest {
                 transferRepository,
                 transactionRepository,
                 new TransactionFactory(),
+                transferEventOutbox,
                 unitOfWork
         );
     }
@@ -109,6 +115,14 @@ class CreateTransferUseCaseAdapterTest {
         assertThat(legs.get(1).getAccountId()).isEqualTo(HIGHER_ID);
         assertThat(legs.get(1).getBalanceAfter()).isEqualTo(Money.of("80.00"));
         assertThat(legs).extracting(Transaction::getTransferId).containsOnly(TRANSFER_ID);
+
+        ArgumentCaptor<TransferCompletedEvent> event = ArgumentCaptor.forClass(TransferCompletedEvent.class);
+        verify(transferEventOutbox).add(event.capture());
+        assertThat(event.getValue().getTransferId()).isEqualTo(TRANSFER_ID);
+        assertThat(event.getValue().getSourceAccountId()).isEqualTo(LOWER_ID);
+        assertThat(event.getValue().getTargetAccountId()).isEqualTo(HIGHER_ID);
+        assertThat(event.getValue().getAmount()).isEqualTo(Money.of("30.00"));
+        assertThat(event.getValue().getOccurredAt()).isEqualTo(result.getCreatedAt());
 
         assertThat(result.getId()).isEqualTo(TRANSFER_ID);
         assertThat(result.getIdempotencyKey()).isEqualTo(KEY);
@@ -158,7 +172,7 @@ class CreateTransferUseCaseAdapterTest {
         assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, LOWER_ID, new BigDecimal("10.00"), KEY)))
                 .isInstanceOf(InvalidTransferException.class);
 
-        verifyNoInteractions(accountRepository, transferRepository, transactionRepository);
+        verifyNoInteractions(accountRepository, transferRepository, transactionRepository, transferEventOutbox);
     }
 
     @Test
@@ -252,6 +266,7 @@ class CreateTransferUseCaseAdapterTest {
         verify(accountRepository, never()).save(any());
         verify(transferRepository, never()).save(any());
         verify(transactionRepository, never()).save(any());
+        verify(transferEventOutbox, never()).add(any());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.transfer;
 
+import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCaseAdapter;
@@ -20,6 +21,7 @@ public class TransferUseCaseConfig {
             TransferRepository transferRepository,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
+            TransferEventOutbox transferEventOutbox,
             UnitOfWork unitOfWork
     ) {
         return new CreateTransferUseCaseAdapter(
@@ -27,6 +29,7 @@ public class TransferUseCaseConfig {
                 transferRepository,
                 transactionRepository,
                 transactionFactory,
+                transferEventOutbox,
                 unitOfWork
         );
     }

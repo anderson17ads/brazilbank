@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.transfer.create;
 
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
@@ -10,6 +11,7 @@ import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReu
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
+import br.com.anderson17ads.brazilbank.domain.transfer.TransferCompletedEvent;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
 
 import java.util.Optional;
@@ -20,6 +22,7 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
     private final TransferRepository transferRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionFactory transactionFactory;
+    private final TransferEventOutbox transferEventOutbox;
     private final UnitOfWork unitOfWork;
 
     public CreateTransferUseCaseAdapter(
@@ -27,12 +30,14 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
             TransferRepository transferRepository,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
+            TransferEventOutbox transferEventOutbox,
             UnitOfWork unitOfWork
     ) {
         this.accountRepository = accountRepository;
         this.transferRepository = transferRepository;
         this.transactionRepository = transactionRepository;
         this.transactionFactory = transactionFactory;
+        this.transferEventOutbox = transferEventOutbox;
         this.unitOfWork = unitOfWork;
     }
 
@@ -81,6 +86,7 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
         Transfer saved = transferRepository.save(transfer);
         transactionRepository.save(transactionFactory.createTransferOut(accounts.source, saved));
         transactionRepository.save(transactionFactory.createTransferIn(accounts.target, saved));
+        transferEventOutbox.add(TransferCompletedEvent.of(saved));
 
         return saved;
     }

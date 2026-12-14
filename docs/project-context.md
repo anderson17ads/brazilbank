@@ -64,6 +64,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - A mesma chave com outro destino ou valor responde 422 (`IdempotencyKeyReusedException`).
   - A chave vale por conta de origem (`UNIQUE (source_account_id, idempotency_key)`) e é consultada **depois** de travar as contas: requisições simultâneas com a mesma chave esperam a vez e encontram a transferência já gravada.
   - Uma transferência recusada (ex.: saldo insuficiente) não grava a chave: a mesma chave pode ser usada na nova tentativa.
+- Evento `TransferCompletedEvent` (`transfer.completed`): gravado na tabela `outbox_events` na mesma transação de banco da transferência, então existe evento se, e somente se, existe transferência. Repetir a mesma chave não gera outro evento. O envio para a fila ainda não existe (próxima etapa), e os eventos se acumulam na tabela até lá.
 - Invariante: transferências não criam nem destroem dinheiro (a soma dos saldos não muda).
 - Casos de uso: criar, buscar por id.
 
@@ -90,6 +91,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
 | Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
+| Evento de domínio | Algo que já aconteceu e pode interessar a outros (ex.: `TransferCompletedEvent`); nome sempre no passado |
+| Outbox | Tabela onde o evento é gravado junto com a mudança, para ser enviado depois sem risco de se perder |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
 ## Roadmap (sugestão de evolução)
@@ -112,7 +115,9 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Idempotência de depósitos e saques, com a mesma solução.~~ Feito.
 3. **Alto volume de processamento**
    - ~~Extrato paginado (`GET /accounts/{id}/transactions`).~~ Feito.
-   - Processamento assíncrono com mensageria (RabbitMQ ou Kafka) — ex.: transferências e notificações.
+   - Processamento assíncrono com mensageria (RabbitMQ), a partir da notificação de transferência concluída:
+     - ~~Outbox: evento gravado junto com a transferência.~~ Feito.
+     - Envio dos eventos ao RabbitMQ e consumidor da notificação.
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
    - Observabilidade: Actuator, métricas, logs estruturados.

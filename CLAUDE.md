@@ -52,7 +52,7 @@ domain/                    Núcleo. Java puro, sem framework.
   exception/               Exceções de domínio
   shared/                  Tipos genéricos do domínio, sem framework (ex.: PageResult)
 application/               Orquestração dos casos de uso. Java puro.
-  port/                    Portas da aplicação que não são repositórios (ex.: UnitOfWork = transação de banco)
+  port/                    Portas da aplicação que não são repositórios (ex.: UnitOfWork = transação de banco, TransferEventOutbox = eventos a anunciar)
   command/<modulo>/        Objetos de entrada imutáveis dos casos de uso
   usecase/<modulo>/<acao>/ XxxUseCase (porta de entrada) + XxxUseCaseAdapter (implementação)
 adapters/
@@ -64,7 +64,8 @@ adapters/
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
-    mapper/                JpaEntity <-> Domain
+    messages/              Mensagens lidas por outros sistemas (JSON em snake_case), separadas dos eventos do domínio
+    mapper/                JpaEntity <-> Domain, Event -> Message
 infrastructure/
   config/<modulo>/         @Configuration que instancia os beans (Policy, Repository, UseCase, Factory)
   exception/               GlobalExceptionHandler (@RestControllerAdvice)
@@ -140,6 +141,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
 - Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.
+- Avisar outros sistemas sobre algo que aconteceu = **outbox**: o evento (`<Fato>Event`, no `domain`, com nome no passado) é gravado em `outbox_events` dentro do mesmo `unitOfWork` da mudança. Nunca enviar mensagem direto do use case: uma queda entre gravar e enviar perderia o aviso, ou anunciaria algo que foi desfeito.
 - Regra do tipo "conta e depois grava" (ex.: limite de contas por cliente) é vulnerável a corrida: dentro do `unitOfWork`, travar antes a linha "dona" do limite (ex.: `customerRepository.lockById(...)`, lock pessimista) e só então validar.
 - Use case que trava **mais de uma linha** (ex.: transferência) trava sempre na mesma ordem (menor id primeiro), seja qual for o sentido da operação, para nunca haver deadlock.
 - Operação que não pode ser repetida por engano (transferência, depósito, saque) exige o cabeçalho `Idempotency-Key`: a chave é gravada com o registro, `UNIQUE` no banco, e consultada depois do lock. Repetição devolve o registro original.

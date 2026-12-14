@@ -111,6 +111,7 @@ class BalanceConcurrencyIntegrationTest extends IntegrationTest {
         assertThat(results.stream().distinct()).hasSize(1);
         assertThat(balanceOf(source)).isEqualTo(Money.of("90.00"));
         assertThat(balanceOf(target)).isEqualTo(Money.of("10.00"));
+        assertThat(count("outbox_events")).isEqualTo(1);
     }
 
     @Test

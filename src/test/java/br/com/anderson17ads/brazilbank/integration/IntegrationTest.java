@@ -50,7 +50,7 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE transactions, transfers, accounts, customers");
+        jdbcTemplate.execute("TRUNCATE outbox_events, transactions, transfers, accounts, customers");
     }
 
     protected UUID givenCustomer() {
