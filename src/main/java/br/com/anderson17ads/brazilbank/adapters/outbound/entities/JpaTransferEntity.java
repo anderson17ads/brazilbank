@@ -26,6 +26,7 @@ public class JpaTransferEntity {
     private UUID sourceAccountId;
     private UUID targetAccountId;
     private BigDecimal amount;
+    private UUID idempotencyKey;
     private LocalDateTime createdAt;
 
     public JpaTransferEntity(Transfer transfer) {
@@ -33,6 +34,7 @@ public class JpaTransferEntity {
         this.sourceAccountId = transfer.getSourceAccountId();
         this.targetAccountId = transfer.getTargetAccountId();
         this.amount = transfer.getAmount().getAmount();
+        this.idempotencyKey = transfer.getIdempotencyKey();
         this.createdAt = transfer.getCreatedAt();
     }
 }

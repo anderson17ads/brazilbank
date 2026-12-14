@@ -7,4 +7,5 @@ public interface TransferRepository {
     Transfer save(Transfer transfer);
 
     Optional<Transfer> findById(UUID id);
+    Optional<Transfer> findBySourceAccountIdAndIdempotencyKey(UUID sourceAccountId, UUID idempotencyKey);
 }

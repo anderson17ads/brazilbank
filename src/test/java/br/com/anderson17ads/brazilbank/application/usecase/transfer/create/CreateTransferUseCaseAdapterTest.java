@@ -16,6 +16,7 @@ import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,7 @@ class CreateTransferUseCaseAdapterTest {
     private static final UUID LOWER_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID HIGHER_ID = UUID.fromString("00000000-0000-0000-0000-000000000002");
     private static final UUID TRANSFER_ID = UUID.randomUUID();
+    private static final UUID KEY = UUID.randomUUID();
 
     @Mock
     private AccountRepository accountRepository;
@@ -89,7 +91,7 @@ class CreateTransferUseCaseAdapterTest {
         givenRepositoriesSave();
 
         // when
-        Transfer result = useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("30.00")));
+        Transfer result = useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("30.00"), KEY));
 
         // then
         ArgumentCaptor<Account> savedAccounts = ArgumentCaptor.forClass(Account.class);
@@ -109,17 +111,18 @@ class CreateTransferUseCaseAdapterTest {
         assertThat(legs).extracting(Transaction::getTransferId).containsOnly(TRANSFER_ID);
 
         assertThat(result.getId()).isEqualTo(TRANSFER_ID);
+        assertThat(result.getIdempotencyKey()).isEqualTo(KEY);
         assertThat(ranInsideUnitOfWork).isTrue();
     }
 
     @Test
     void shouldLockLowerIdFirstWhenSourceHasTheLowerId() {
-        assertLowerIdIsLockedFirst(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00")));
+        assertLowerIdIsLockedFirst(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"), KEY));
     }
 
     @Test
     void shouldLockLowerIdFirstWhenTargetHasTheLowerId() {
-        assertLowerIdIsLockedFirst(new CreateTransferCommand(HIGHER_ID, LOWER_ID, new BigDecimal("10.00")));
+        assertLowerIdIsLockedFirst(new CreateTransferCommand(HIGHER_ID, LOWER_ID, new BigDecimal("10.00"), KEY));
     }
 
     @Test
@@ -129,7 +132,7 @@ class CreateTransferUseCaseAdapterTest {
         givenAccount(HIGHER_ID, "50.00");
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("20.01"))))
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("20.01"), KEY)))
                 .isInstanceOf(InsufficientBalanceException.class);
 
         assertNothingSaved();
@@ -142,7 +145,7 @@ class CreateTransferUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(HIGHER_ID)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"))))
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"), KEY)))
                 .isInstanceOf(AccountNotFoundException.class)
                 .hasMessage(String.format("Account %s not found", HIGHER_ID));
 
@@ -152,10 +155,63 @@ class CreateTransferUseCaseAdapterTest {
     @Test
     void shouldNotLockAnyAccountWhenSourceAndTargetAreTheSame() {
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, LOWER_ID, new BigDecimal("10.00"))))
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, LOWER_ID, new BigDecimal("10.00"), KEY)))
                 .isInstanceOf(InvalidTransferException.class);
 
         verifyNoInteractions(accountRepository, transferRepository, transactionRepository);
+    }
+
+    @Test
+    void shouldReturnOriginalTransferWithoutMovingMoneyWhenKeyIsRepeated() {
+        // given
+        givenAccount(LOWER_ID, "0.00");
+        givenAccount(HIGHER_ID, "50.00");
+        Transfer original = givenTransferAlreadyRecorded("30.00");
+
+        // when
+        Transfer result = useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("30.00"), KEY));
+
+        // then
+        assertThat(result).isSameAs(original);
+        assertNothingSaved();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenKeyWasUsedForADifferentTransfer() {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        givenAccount(HIGHER_ID, "50.00");
+        givenTransferAlreadyRecorded("30.00");
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("40.00"), KEY)))
+                .isInstanceOf(IdempotencyKeyReusedException.class)
+                .hasMessage(String.format("Idempotency key %s was already used for a different transfer", KEY));
+
+        assertNothingSaved();
+    }
+
+    @Test
+    void shouldLookUpTheKeyOnlyAfterLockingBothAccounts() {
+        // given
+        givenAccount(LOWER_ID, "100.00");
+        givenAccount(HIGHER_ID, "100.00");
+        givenRepositoriesSave();
+
+        // when
+        useCase.execute(new CreateTransferCommand(HIGHER_ID, LOWER_ID, new BigDecimal("10.00"), KEY));
+
+        // then
+        InOrder order = inOrder(accountRepository, transferRepository);
+        order.verify(accountRepository).findByIdWithLock(HIGHER_ID);
+        order.verify(transferRepository).findBySourceAccountIdAndIdempotencyKey(HIGHER_ID, KEY);
+        order.verify(transferRepository).save(any());
+    }
+
+    private Transfer givenTransferAlreadyRecorded(String amount) {
+        Transfer original = new Transfer(TRANSFER_ID, LOWER_ID, HIGHER_ID, Money.of(amount), KEY, LocalDateTime.now());
+        when(transferRepository.findBySourceAccountIdAndIdempotencyKey(LOWER_ID, KEY)).thenReturn(Optional.of(original));
+        return original;
     }
 
     private void assertLowerIdIsLockedFirst(CreateTransferCommand command) {
@@ -186,7 +242,7 @@ class CreateTransferUseCaseAdapterTest {
             Transfer transfer = invocation.getArgument(0);
             return new Transfer(
                     TRANSFER_ID, transfer.getSourceAccountId(), transfer.getTargetAccountId(),
-                    transfer.getAmount(), transfer.getCreatedAt()
+                    transfer.getAmount(), transfer.getIdempotencyKey(), transfer.getCreatedAt()
             );
         });
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -208,7 +264,7 @@ class CreateTransferUseCaseAdapterTest {
         )));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"))))
+        assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("10.00"), KEY)))
                 .isInstanceOf(AccountClosedException.class);
 
         assertNothingSaved();

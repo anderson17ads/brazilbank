@@ -25,4 +25,10 @@ public class JpaTransferRepositoryAdapter implements TransferRepository {
     public Optional<Transfer> findById(UUID id) {
         return jpaTransferRepository.findById(id).map(OutboundTransferMapper::toDomain);
     }
+
+    @Override
+    public Optional<Transfer> findBySourceAccountIdAndIdempotencyKey(UUID sourceAccountId, UUID idempotencyKey) {
+        return jpaTransferRepository.findBySourceAccountIdAndIdempotencyKey(sourceAccountId, idempotencyKey)
+                .map(OutboundTransferMapper::toDomain);
+    }
 }

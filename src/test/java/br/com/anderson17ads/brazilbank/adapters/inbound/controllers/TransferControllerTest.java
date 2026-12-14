@@ -22,6 +22,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -37,6 +38,7 @@ class TransferControllerTest {
 
     private static final UUID SOURCE_ID = UUID.randomUUID();
     private static final UUID TARGET_ID = UUID.randomUUID();
+    private static final UUID KEY = UUID.randomUUID();
     private static final String VALID_BODY = String.format(
             "{\"source_account_id\": \"%s\", \"target_account_id\": \"%s\", \"amount\": 25.00}", SOURCE_ID, TARGET_ID
     );
@@ -55,11 +57,11 @@ class TransferControllerTest {
         // given
         UUID transferId = UUID.randomUUID();
         when(createTransferUseCase.execute(any(CreateTransferCommand.class))).thenReturn(new Transfer(
-                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), KEY, LocalDateTime.of(2025, 9, 30, 1, 7, 5)
         ));
 
         // when / then
-        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/transfers/" + transferId))
                 .andExpect(jsonPath("$.id").value(transferId.toString()))
@@ -73,16 +75,38 @@ class TransferControllerTest {
         assertThat(command.getValue().getSourceAccountId()).isEqualTo(SOURCE_ID);
         assertThat(command.getValue().getTargetAccountId()).isEqualTo(TARGET_ID);
         assertThat(command.getValue().getAmount()).isEqualByComparingTo("25.00");
+        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
     void shouldReturnBadRequestWithFieldErrorsWhenRequiredFieldsAreMissing() throws Exception {
         // when / then
-        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field").value(
                         containsInAnyOrder("sourceAccountId", "targetAccountId", "amount")
                 ));
+
+        verify(createTransferUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenIdempotencyKeyIsMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Header 'Idempotency-Key' is required."));
+
+        verify(createTransferUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenIdempotencyKeyIsNotAUuid() throws Exception {
+        // when / then
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", "abc")
+                        .contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(startsWith("Invalid value for parameter 'Idempotency-Key'")));
 
         verify(createTransferUseCase, never()).execute(any());
     }
@@ -94,7 +118,7 @@ class TransferControllerTest {
                 .thenThrow(new InsufficientBalanceException(SOURCE_ID, Money.of("10.00"), Money.of("25.00")));
 
         // when / then
-        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isUnprocessableEntity());
     }
 
@@ -105,7 +129,7 @@ class TransferControllerTest {
                 .thenThrow(new InvalidTransferException("Source and target accounts must be different"));
 
         // when / then
-        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value("Source and target accounts must be different"));
     }
@@ -117,7 +141,7 @@ class TransferControllerTest {
                 .thenThrow(new AccountNotFoundException(TARGET_ID));
 
         // when / then
-        mockMvc.perform(post("/transfers").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+        mockMvc.perform(post("/transfers").header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .andExpect(status().isNotFound());
     }
 
@@ -126,7 +150,7 @@ class TransferControllerTest {
         // given
         UUID transferId = UUID.randomUUID();
         when(findByIdTransferUseCase.execute(transferId)).thenReturn(new Transfer(
-                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+                transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), KEY, LocalDateTime.of(2025, 9, 30, 1, 7, 5)
         ));
 
         // when / then

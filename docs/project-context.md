@@ -52,12 +52,17 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 
 ### Transfer (transferência)
 - Movimentação de dinheiro entre duas contas. Imutável: nunca é alterada nem desfeita (estorno seria uma nova transferência no sentido contrário).
-- Campos: `id`, `sourceAccountId`, `targetAccountId`, `amount`, `createdAt` (marcado pela própria entidade ao nascer).
+- Campos: `id`, `sourceAccountId`, `targetAccountId`, `amount`, `idempotencyKey`, `createdAt` (marcado pela própria entidade ao nascer).
 - Regras:
   - Origem e destino precisam existir e ser contas diferentes.
   - Valor segue as regras de saque/depósito (maior que zero, no máximo 2 casas) e não pode passar do saldo da origem.
   - Gravada como um registro em `transfers` e duas transações ligadas por `transfer_id`: `TRANSFER_OUT` na origem e `TRANSFER_IN` no destino, tudo no mesmo `UnitOfWork`.
   - As duas contas são travadas (`SELECT ... FOR UPDATE`) **sempre em ordem crescente de id**, seja qual for o sentido: assim duas transferências opostas (A → B e B → A) não entram em deadlock.
+- Idempotência: o cliente envia o cabeçalho obrigatório `Idempotency-Key` (UUID), que identifica a transferência que ele quer fazer.
+  - Repetir a requisição com a mesma chave devolve a transferência original (mesmo 201 e mesmo corpo), sem mover dinheiro de novo.
+  - A mesma chave com outro destino ou valor responde 422 (`IdempotencyKeyReusedException`).
+  - A chave vale por conta de origem (`UNIQUE (source_account_id, idempotency_key)`) e é consultada **depois** de travar as contas: requisições simultâneas com a mesma chave esperam a vez e encontram a transferência já gravada.
+  - Uma transferência recusada (ex.: saldo insuficiente) não grava a chave: a mesma chave pode ser usada na nova tentativa.
 - Invariante: transferências não criam nem destroem dinheiro (a soma dos saldos não muda).
 - Casos de uso: criar, buscar por id.
 
@@ -80,6 +85,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Withdrawal | Saída de dinheiro de uma conta, limitada ao saldo disponível |
 | Transfer | Movimentação de uma conta de origem para uma de destino; gera uma transação em cada conta |
 | Encerramento (close) | Fim da conta: sem saldo, sem novas movimentações, histórico preservado (*soft delete*) |
+| Idempotência | Repetir a mesma requisição tem o mesmo efeito de fazê-la uma vez só |
 | Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
 | Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
@@ -101,7 +107,8 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Value Objects: `Money`, `AccountNumber`, `Email` e `Document` (CPF).~~ Feito.
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
    - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
-   - Idempotência de transferências (chave de idempotência).
+   - ~~Idempotência de transferências (chave de idempotência).~~ Feito.
+   - Idempotência de depósitos e saques, com a mesma solução.
 3. **Alto volume de processamento**
    - ~~Extrato paginado (`GET /accounts/{id}/transactions`).~~ Feito.
    - Processamento assíncrono com mensageria (RabbitMQ ou Kafka) — ex.: transferências e notificações.

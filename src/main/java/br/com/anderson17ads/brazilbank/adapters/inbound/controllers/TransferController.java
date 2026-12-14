@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -23,6 +24,8 @@ import java.util.UUID;
 @RequestMapping(ApiPaths.TRANSFER)
 @RestController
 public class TransferController {
+    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
     private final CreateTransferUseCase createTransferUseCase;
     private final FindByIdTransferUseCase findByIdTransferUseCase;
 
@@ -35,8 +38,11 @@ public class TransferController {
     }
 
     @PostMapping
-    public ResponseEntity<TransferResponse> create(@Valid @RequestBody TransferRequest request) {
-        Transfer transfer = createTransferUseCase.execute(InboundTransferMapper.toCommand(request));
+    public ResponseEntity<TransferResponse> create(
+            @RequestHeader(IDEMPOTENCY_KEY_HEADER) UUID idempotencyKey,
+            @Valid @RequestBody TransferRequest request
+    ) {
+        Transfer transfer = createTransferUseCase.execute(InboundTransferMapper.toCommand(request, idempotencyKey));
 
         URI location = UriComponentsBuilder
                 .fromPath(ApiPaths.TRANSFER + ApiPaths.TRANSFER_BY_ID)

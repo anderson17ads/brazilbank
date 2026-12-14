@@ -5,12 +5,15 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transfer.TransferRes
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 
+import java.util.UUID;
+
 public class InboundTransferMapper {
-    public static CreateTransferCommand toCommand(TransferRequest request) {
+    public static CreateTransferCommand toCommand(TransferRequest request, UUID idempotencyKey) {
         return new CreateTransferCommand(
                 request.getSourceAccountId(),
                 request.getTargetAccountId(),
-                request.getAmount()
+                request.getAmount(),
+                idempotencyKey
         );
     }
 

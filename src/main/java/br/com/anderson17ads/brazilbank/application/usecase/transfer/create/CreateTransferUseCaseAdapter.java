@@ -10,7 +10,9 @@ import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.exception.IdempotencyKeyReusedException;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
@@ -39,15 +41,38 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
         Transfer transfer = new Transfer(
                 command.getSourceAccountId(),
                 command.getTargetAccountId(),
-                Money.of(command.getAmount())
+                Money.of(command.getAmount()),
+                command.getIdempotencyKey()
         );
 
-        return unitOfWork.execute(() -> transfer(transfer));
+        return unitOfWork.execute(() -> transferOnce(transfer));
     }
 
-    private Transfer transfer(Transfer transfer) {
+    /**
+     * The key is looked up only after the accounts are locked: a simultaneous request with the same key
+     * has the same source account, so it waits here and then finds the transfer the first one recorded.
+     */
+    private Transfer transferOnce(Transfer transfer) {
         LockedAccounts accounts = lockInConsistentOrder(transfer.getSourceAccountId(), transfer.getTargetAccountId());
 
+        Optional<Transfer> existing = transferRepository.findBySourceAccountIdAndIdempotencyKey(
+                transfer.getSourceAccountId(),
+                transfer.getIdempotencyKey()
+        );
+        if (existing.isPresent()) {
+            return requireSameMovement(existing.get(), transfer);
+        }
+        return moveMoney(transfer, accounts);
+    }
+
+    private static Transfer requireSameMovement(Transfer existing, Transfer requested) {
+        if (!existing.isSameMovementAs(requested)) {
+            throw new IdempotencyKeyReusedException(requested.getIdempotencyKey());
+        }
+        return existing;
+    }
+
+    private Transfer moveMoney(Transfer transfer, LockedAccounts accounts) {
         accounts.source.withdraw(transfer.getAmount());
         accounts.target.deposit(transfer.getAmount());
         accountRepository.save(accounts.source);

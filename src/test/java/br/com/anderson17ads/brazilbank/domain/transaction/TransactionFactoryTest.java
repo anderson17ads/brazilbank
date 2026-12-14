@@ -69,7 +69,7 @@ class TransactionFactoryTest {
                 targetId, AccountNumber.restore("0000000002-6"), Money.of("125.00"), UUID.randomUUID(),
                 AccountType.SAVINGS, LocalDateTime.now(), null, null, 0L
         );
-        Transfer transfer = new Transfer(transferId, sourceId, targetId, Money.of("25.00"), LocalDateTime.now());
+        Transfer transfer = new Transfer(transferId, sourceId, targetId, Money.of("25.00"), UUID.randomUUID(), LocalDateTime.now());
         TransactionFactory factory = new TransactionFactory();
 
         // when

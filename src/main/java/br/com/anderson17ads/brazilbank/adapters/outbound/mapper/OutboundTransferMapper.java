@@ -11,6 +11,7 @@ public class OutboundTransferMapper {
                 entity.getSourceAccountId(),
                 entity.getTargetAccountId(),
                 Money.of(entity.getAmount()),
+                entity.getIdempotencyKey(),
                 entity.getCreatedAt()
         );
     }

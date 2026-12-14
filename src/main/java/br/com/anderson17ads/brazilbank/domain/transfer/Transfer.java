@@ -17,17 +17,21 @@ public class Transfer {
     private final UUID sourceAccountId;
     private final UUID targetAccountId;
     private final Money amount;
+    private final UUID idempotencyKey;
     private final LocalDateTime createdAt;
 
     /**
      * Creates a new transfer, validating it and marking when it happened.
+     *
+     * @param idempotencyKey chosen by the client to identify this transfer, so that a repeated request is recognized
      */
-    public Transfer(UUID sourceAccountId, UUID targetAccountId, Money amount) {
+    public Transfer(UUID sourceAccountId, UUID targetAccountId, Money amount, UUID idempotencyKey) {
         this(
                 null,
                 requirePresent(sourceAccountId, "Source account"),
                 requirePresent(targetAccountId, "Target account"),
                 requirePositive(amount),
+                requirePresent(idempotencyKey, "Idempotency key"),
                 LocalDateTime.now()
         );
 
@@ -39,12 +43,29 @@ public class Transfer {
     /**
      * Rebuilds a transfer that was already recorded (no validation, so stored data is always readable).
      */
-    public Transfer(UUID id, UUID sourceAccountId, UUID targetAccountId, Money amount, LocalDateTime createdAt) {
+    public Transfer(
+            UUID id,
+            UUID sourceAccountId,
+            UUID targetAccountId,
+            Money amount,
+            UUID idempotencyKey,
+            LocalDateTime createdAt
+    ) {
         this.id = id;
         this.sourceAccountId = sourceAccountId;
         this.targetAccountId = targetAccountId;
         this.amount = amount;
+        this.idempotencyKey = idempotencyKey;
         this.createdAt = createdAt;
+    }
+
+    /**
+     * Whether both describe the same movement: same accounts and same amount.
+     */
+    public boolean isSameMovementAs(Transfer other) {
+        return sourceAccountId.equals(other.sourceAccountId)
+                && targetAccountId.equals(other.targetAccountId)
+                && amount.equals(other.amount);
     }
 
     private static Money requirePositive(Money amount) {
@@ -78,6 +99,10 @@ public class Transfer {
 
     public Money getAmount() {
         return amount;
+    }
+
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public LocalDateTime getCreatedAt() {

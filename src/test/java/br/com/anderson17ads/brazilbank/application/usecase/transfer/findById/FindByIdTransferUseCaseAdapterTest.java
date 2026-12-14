@@ -37,7 +37,7 @@ class FindByIdTransferUseCaseAdapterTest {
     void shouldReturnTransferWhenIdExists() {
         // given
         Transfer transfer = new Transfer(
-                TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), Money.of("25.00"), LocalDateTime.now()
+                TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), Money.of("25.00"), UUID.randomUUID(), LocalDateTime.now()
         );
         when(transferRepository.findById(TRANSFER_ID)).thenReturn(Optional.of(transfer));
 
