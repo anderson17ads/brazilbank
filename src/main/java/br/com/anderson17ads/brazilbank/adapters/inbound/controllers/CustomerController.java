@@ -53,7 +53,7 @@ public class CustomerController {
 
     @Operation(summary = "Create a customer")
     @ApiResponse(responseCode = "201", description = "Customer created", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "422", description = "Invalid or already registered e-mail or CPF, or birth date in the future")
+    @ApiResponse(responseCode = "422", description = "Invalid or already registered e-mail or CPF, birth date in the future, or weak password")
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
         Customer created = createCustomerUseCase.execute(

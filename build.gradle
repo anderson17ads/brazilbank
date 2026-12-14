@@ -34,6 +34,10 @@ dependencies {
     // RabbitMQ (mensageria)
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
 
+    // Hash de senha e tokens JWT
+    implementation 'org.springframework.security:spring-security-crypto'
+    implementation 'org.springframework.security:spring-security-oauth2-jose'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
@@ -51,6 +55,9 @@ dependencies {
     testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:rabbitmq'
+
+    // Cliente HTTP dos testes: o padrão do Java lança exceção ao receber 401 em um POST
+    testImplementation 'org.apache.httpcomponents:httpclient'
 
     // Espera por resultados assíncronos nos testes
     testImplementation 'org.awaitility:awaitility'

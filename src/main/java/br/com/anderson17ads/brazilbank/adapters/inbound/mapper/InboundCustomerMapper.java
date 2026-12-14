@@ -36,7 +36,8 @@ public class InboundCustomerMapper {
                 request.getEmail(),
                 request.getDocument(),
                 request.getPhone(),
-                request.getBirthDate()
+                request.getBirthDate(),
+                request.getPassword()
         );
     }
 }

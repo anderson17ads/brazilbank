@@ -50,7 +50,7 @@ class JpaCustomerRepositoryAdapterTest {
     void shouldReturnSavedCustomerWithGeneratedIdWhenSaving() {
         // given
         UUID generatedId = UUID.randomUUID();
-        when(jpaCustomerRepository.save(any(JpaCustomerEntity.class))).thenAnswer(invocation -> {
+        when(jpaCustomerRepository.saveAndFlush(any(JpaCustomerEntity.class))).thenAnswer(invocation -> {
             JpaCustomerEntity entity = invocation.getArgument(0);
             entity.setId(generatedId);
             return entity;
@@ -67,7 +67,7 @@ class JpaCustomerRepositoryAdapterTest {
     @Test
     void shouldThrowCustomerAlreadyExistsWhenDatabaseRejectsDuplicateEmail() {
         // given
-        when(jpaCustomerRepository.save(any(JpaCustomerEntity.class)))
+        when(jpaCustomerRepository.saveAndFlush(any(JpaCustomerEntity.class)))
                 .thenThrow(violationOf(JpaCustomerRepositoryAdapter.EMAIL_UNIQUE_CONSTRAINT));
 
         // when / then
@@ -79,7 +79,7 @@ class JpaCustomerRepositoryAdapterTest {
     @Test
     void shouldThrowCustomerAlreadyExistsWhenDatabaseRejectsDuplicateDocument() {
         // given
-        when(jpaCustomerRepository.save(any(JpaCustomerEntity.class)))
+        when(jpaCustomerRepository.saveAndFlush(any(JpaCustomerEntity.class)))
                 .thenThrow(violationOf(JpaCustomerRepositoryAdapter.DOCUMENT_UNIQUE_CONSTRAINT));
 
         // when / then
@@ -92,7 +92,7 @@ class JpaCustomerRepositoryAdapterTest {
     void shouldRethrowOriginalExceptionWhenAnotherConstraintIsViolated() {
         // given
         DataIntegrityViolationException otherViolation = violationOf("some_other_constraint");
-        when(jpaCustomerRepository.save(any(JpaCustomerEntity.class))).thenThrow(otherViolation);
+        when(jpaCustomerRepository.saveAndFlush(any(JpaCustomerEntity.class))).thenThrow(otherViolation);
 
         // when / then
         assertThatThrownBy(() -> adapter.save(newCustomer())).isSameAs(otherViolation);

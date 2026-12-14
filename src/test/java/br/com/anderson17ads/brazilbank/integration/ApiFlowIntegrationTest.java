@@ -29,7 +29,8 @@ class ApiFlowIntegrationTest extends IntegrationTest {
     void shouldCompleteTheWholeJourneyFromRegistrationToClosing() {
         // registration and account opening
         String customerId = created(post("/customers", "{\"name\": \"Maria Silva\", \"email\": \"Maria@Example.com\", "
-                + "\"document\": \"529.982.247-25\", \"phone\": \"11987654321\", \"birth_date\": \"1990-05-15\"}"));
+                + "\"document\": \"529.982.247-25\", \"phone\": \"11987654321\", \"birth_date\": \"1990-05-15\", "
+                + "\"password\": \"my-password-123\"}"));
         String source = created(post("/accounts", accountBody(customerId, "100.00")));
         String target = created(post("/accounts", accountBody(customerId, "0.00")));
 

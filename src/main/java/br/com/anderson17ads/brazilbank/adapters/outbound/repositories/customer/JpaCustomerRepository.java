@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface JpaCustomerRepository extends JpaRepository<JpaCustomerEntity, UUID> {
+    Optional<JpaCustomerEntity> findByEmail(String email);
     boolean existsByEmail(String email);
     boolean existsByDocument(String document);
 

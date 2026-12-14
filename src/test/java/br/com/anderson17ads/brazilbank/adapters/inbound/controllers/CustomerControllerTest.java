@@ -50,7 +50,8 @@ class CustomerControllerTest {
             + "\"email\": \"maria.silva@example.com\", "
             + "\"document\": \"52998224725\", "
             + "\"phone\": \"11987654321\", "
-            + "\"birth_date\": \"1990-05-15\""
+            + "\"birth_date\": \"1990-05-15\", "
+            + "\"password\": \"my-password-123\""
             + "}";
 
     @Autowired
@@ -133,7 +134,8 @@ class CustomerControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/customers/" + id))
                 .andExpect(jsonPath("$.birth_date").value("1990-05-15"))
-                .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+                .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"))
+                .andExpect(jsonPath("$.password").doesNotExist());
     }
 
     @Test
@@ -142,7 +144,7 @@ class CustomerControllerTest {
         mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.errors", hasSize(5)));
+                .andExpect(jsonPath("$.errors", hasSize(6)));
 
         verify(createCustomerUseCase, never()).execute(any());
     }

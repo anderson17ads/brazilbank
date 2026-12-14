@@ -42,7 +42,7 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
                     if (path.getKey().contains("{")) {
                         assertThat(responses.has("404")).as("404 of " + name).isTrue();
                     }
-                    if (operation.getKey().equals("post")) {
+                    if (operation.getKey().equals("post") && !path.getKey().startsWith("/auth")) {
                         assertThat(responses.has("201")).as("201 of " + name).isTrue();
                         assertThat(responses.has("200")).as("200 of " + name).isFalse();
                     }
@@ -60,7 +60,10 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldServeSwaggerUi() {
-        ResponseEntity<String> page = restTemplate.getForEntity("/swagger-ui.html", String.class);
+        ResponseEntity<String> shortcut = restTemplate.getForEntity("/swagger-ui.html", String.class);
+        assertThat(shortcut.getStatusCode()).isEqualTo(HttpStatus.FOUND);
+
+        ResponseEntity<String> page = restTemplate.getForEntity(shortcut.getHeaders().getLocation(), String.class);
 
         assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(page.getBody()).contains("swagger-ui");

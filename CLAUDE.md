@@ -22,6 +22,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
+| Spring Security | 5.7 (via Boot) | Só `crypto` (hash de senha) e `oauth2-jose` (JWT) por enquanto. `JWT_SECRET` é obrigatório no `.env` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
@@ -68,6 +69,7 @@ adapters/
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
+    security/              Hash de senha e emissão de token (implementam PasswordHasher e AccessTokenIssuer)
     messaging/             Envio ao RabbitMQ (implementa MessagePublisher)
     messages/              Mensagens lidas por outros sistemas (JSON em snake_case), separadas dos eventos do domínio
     mapper/                JpaEntity <-> Domain, Event -> Message
@@ -141,10 +143,12 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Dinheiro no `domain` é sempre o Value Object `Money` (`domain/shared`): imutável, no máximo 2 casas, sempre com escala 2 (por isso `equals` funciona). `BigDecimal` só nas bordas (DTO, Command, entidade JPA), nunca `double`/`float`; a conversão `Money.of(...)` acontece no use case, antes de abrir a transação.
 - Value Objects têm construtor privado e métodos de criação com nome (ex.: `AccountNumber.fromSequence(...)` para um número novo, `AccountNumber.restore(...)` para um já gravado). Na borda (Response, entidade JPA) viram tipo simples com `getValue()`/`getAmount()`.
 - Dados pessoais (ex.: CPF) não vão completos para logs nem mensagens de erro: o Value Object mascara no `toString()`; o valor real só sai por `getValue()`.
+- Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, DTOs usam `@ToString.Exclude` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
+- Adapter que traduz violação de `UNIQUE` usa `saveAndFlush`: dentro de um `unitOfWork`, o `save` só enviaria o `INSERT` no fim da transação, fora do alcance do `catch`.
 - Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.
 - Avisar outros sistemas sobre algo que aconteceu = **outbox**: o evento (`<Fato>Event`, no `domain`, com nome no passado) é gravado em `outbox_events` dentro do mesmo `unitOfWork` da mudança. Nunca enviar mensagem direto do use case: uma queda entre gravar e enviar perderia o aviso, ou anunciaria algo que foi desfeito.
 - A entrega de mensagens é **pelo menos uma vez**: todo consumidor é idempotente, com consulta prévia e `UNIQUE` no banco (ex.: `notifications (transfer_id, type)`). Cada consumidor tem a própria fila, com a sua *dead letter queue* (`<fila>.dlq`).

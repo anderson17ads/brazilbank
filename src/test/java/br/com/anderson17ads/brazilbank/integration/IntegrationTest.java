@@ -29,10 +29,13 @@ import java.util.UUID;
         properties = {
                 "spring.jpa.show-sql=false",
                 // Tests publish the outbox themselves, at the right moment
-                "outbox.scheduler.enabled=false"
+                "outbox.scheduler.enabled=false",
+                "auth.token.secret=only-for-tests-0123456789-0123456789"
         }
 )
 abstract class IntegrationTest {
+
+    protected static final String PASSWORD = "my-password-123";
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
@@ -59,12 +62,13 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, customers");
+        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers");
     }
 
     protected UUID givenCustomer() {
         return createCustomerUseCase.execute(new CreateCustomerCommand(
-                "Maria Silva", "maria.silva@example.com", "52998224725", "11987654321", LocalDate.of(1990, 5, 15)
+                "Maria Silva", "maria.silva@example.com", "52998224725", "11987654321", LocalDate.of(1990, 5, 15),
+                PASSWORD
         )).getId();
     }
 

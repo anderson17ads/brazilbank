@@ -11,6 +11,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Account domain with business rules separated in services
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
+- Login with hashed passwords and signed tokens (JWT)
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
@@ -44,6 +45,11 @@ cd brazilbank
 Copy the example file and adjust the values (the `.env` file is not versioned):
 ```bash
 cp .env.example .env
+```
+`JWT_SECRET` is required: it is the key that signs the login tokens, and the application does not start without it.
+Generate your own and paste it in the `.env` file:
+```bash
+openssl rand -base64 32
 ```
 
 ### 3. Run PostgreSQL and RabbitMQ with Docker
@@ -120,18 +126,48 @@ Content-Type: application/json
   "email": "joao.pereira@example.com",
   "document": "12345678909",
   "phone": "11900000000",
-  "birth_date": "1985-03-10"
+  "birth_date": "1985-03-10",
+  "password": "my-password-123"
 }
 ```
 `email` is case-insensitive and stored in lower case: `Joao@Example.com` and `joao@example.com` are the same e-mail.
 
 `document` is a CPF, with or without punctuation, and is stored as digits only.
 
+`password` must have at least 8 characters and at most 72 bytes. Only its hash (BCrypt) is stored, and no response ever includes it.
+
 **Errors**
 | Status | When |
 |---|---|
 | `400` | A required field is missing or blank |
-| `422` | `email` is invalid or already registered, `document` is not a valid CPF or is already registered, or `birth_date` is in the future |
+| `422` | `email` is invalid or already registered, `document` is not a valid CPF or is already registered, `birth_date` is in the future, or `password` is too short or too long |
+
+### Log in
+```http
+POST /auth/login
+Content-Type: application/json
+
+{
+  "email": "joao.pereira@example.com",
+  "password": "my-password-123"
+}
+```
+**Response Example** (`200 OK`)
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiJ9...",
+  "token_type": "Bearer",
+  "expires_in": 3600
+}
+```
+The token identifies the customer and expires in 1 hour. The other endpoints do not require it yet.
+
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `email` or `password` missing |
+| `401` | Wrong e-mail or password (the answer does not tell which) |
+| `422` | `email` has an invalid format |
 
 ### List all customers
 Paginated, newest first.

@@ -33,6 +33,12 @@ spring:
   profiles:
     active: ${ACTIVE_PROFILE:dev}
 
+auth:
+  token:
+    # Signs the login tokens. No default on purpose: see TokenConfig.
+    secret: ${JWT_SECRET:}
+    expiration: 1h
+
 outbox:
   scheduler:
     enabled: true

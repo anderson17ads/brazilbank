@@ -32,10 +32,14 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
         this.jpaCustomerRepository = jpaCustomerRepository;
     }
 
+    /**
+     * Flushes so that the database refuses a duplicate here, where it can be translated. Inside a unit of work,
+     * a plain save would only send the INSERT at the end, out of reach of this catch.
+     */
     @Override
     public Customer save(Customer customer) {
         try {
-            JpaCustomerEntity saved = jpaCustomerRepository.save(new JpaCustomerEntity(customer));
+            JpaCustomerEntity saved = jpaCustomerRepository.saveAndFlush(new JpaCustomerEntity(customer));
             return OutboundCustomerMapper.toDomain(saved);
         } catch (DataIntegrityViolationException e) {
             if (violates(e, EMAIL_UNIQUE_CONSTRAINT)) {
@@ -61,6 +65,11 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     public Optional<Customer> findById(UUID id) {
         Optional<JpaCustomerEntity> jpaCustomerEntity = jpaCustomerRepository.findById(id);
         return jpaCustomerEntity.map(OutboundCustomerMapper::toDomain);
+    }
+
+    @Override
+    public Optional<Customer> findByEmail(Email email) {
+        return jpaCustomerRepository.findByEmail(email.getValue()).map(OutboundCustomerMapper::toDomain);
     }
 
     @Override

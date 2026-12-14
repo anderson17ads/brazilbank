@@ -37,13 +37,14 @@ class RegistrationConcurrencyIntegrationTest extends IntegrationTest {
     void shouldRegisterOnlyOnceWhenTheSameCpfIsSentSimultaneously() throws Exception {
         // when: same CPF, with and without punctuation, each request with its own e-mail
         List<Object> results = Simultaneously.run(20, i -> () -> createCustomerUseCase.execute(new CreateCustomerCommand(
-                "Maria Silva", "maria" + i + "@example.com", i % 2 == 0 ? CPF : "987.654.321-00", "11987654321", BIRTH_DATE
+                "Maria Silva", "maria" + i + "@example.com", i % 2 == 0 ? CPF : "987.654.321-00", "11987654321", BIRTH_DATE, PASSWORD
         )));
 
         // then
         assertThat(results).filteredOn(Customer.class::isInstance).hasSize(1);
         assertThat(results).filteredOn(CustomerAlreadyExistsException.class::isInstance).hasSize(19);
         assertThat(count("customers")).isEqualTo(1);
+        assertThat(count("credentials")).isEqualTo(1);
     }
 
     /**

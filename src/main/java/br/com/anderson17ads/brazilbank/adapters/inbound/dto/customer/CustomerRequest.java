@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+import lombok.ToString;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
@@ -30,4 +31,9 @@ public class CustomerRequest {
     @JsonProperty("birth_date")
     @Schema(example = "1985-03-10")
     private LocalDate birthDate;
+
+    @NotBlank(message = "Password cannot be null")
+    @Schema(description = "8 characters or more, up to 72 bytes", example = "my-password-123")
+    @ToString.Exclude
+    private String password;
 }

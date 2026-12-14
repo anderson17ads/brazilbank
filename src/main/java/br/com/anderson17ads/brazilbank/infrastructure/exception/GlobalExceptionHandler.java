@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
+import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
@@ -37,6 +38,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFoundException(NotFoundException e) {
         return buildDomainErrorResponse(e, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(InvalidCredentialsException e) {
+        return buildDomainErrorResponse(e, HttpStatus.UNAUTHORIZED);
     }
 
     @ExceptionHandler(DomainException.class)

@@ -94,16 +94,14 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
     void shouldShowEachCustomerOnlyTheirOwnNotifications() {
         // given
         UUID receiver = createCustomerUseCase.execute(new CreateCustomerCommand(
-                "João Pereira", "joao.pereira@example.com", "12345678909", "11900000000", LocalDate.of(1985, 3, 10)
+                "João Pereira", "joao.pereira@example.com", "12345678909", "11900000000", LocalDate.of(1985, 3, 10),
+                PASSWORD
         )).getId();
         target = givenAccount(receiver, "0.00");
-        Transfer first = transfer("10.00");
-        Transfer second = transfer("20.00");
 
-        // when
-        publishOutboxMessagesUseCase.execute();
-        awaitNotifications(first, 2);
-        awaitNotifications(second, 2);
+        // when: one at a time, because notifications of the same millisecond have no defined order
+        transferAndAwaitNotifications("10.00");
+        transferAndAwaitNotifications("20.00");
 
         // then: newest first
         assertThat(notificationsSeenBy(receiver)).containsExactly(
@@ -206,6 +204,12 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
         Message message = rabbitTemplate.receive(RabbitConfig.TRANSFER_NOTIFICATION_DLQ, TIMEOUT.toMillis());
         assertThat(message).as("message in the dead letter queue").isNotNull();
         return new String(message.getBody(), StandardCharsets.UTF_8);
+    }
+
+    private void transferAndAwaitNotifications(String amount) {
+        Transfer transfer = transfer(amount);
+        publishOutboxMessagesUseCase.execute();
+        awaitNotifications(transfer, 2);
     }
 
     private void awaitNotifications(Transfer transfer, int expected) {

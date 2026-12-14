@@ -81,6 +81,15 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. Cliente inexistente responde 404.
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
+### Credential (credencial)
+- O que prova a identidade de um cliente: `customerId`, `passwordHash`, `createdAt`. Fica separada do `Customer` para que ler um cliente nunca carregue o hash da senha.
+- Criada junto com o cliente, no mesmo `UnitOfWork`: não existe cliente novo sem senha. Clientes cadastrados antes dessa regra não têm credencial e não conseguem entrar.
+- Senha (`Password`): mínimo de 8 caracteres e máximo de 72 bytes (o BCrypt ignora o que passar disso). Só o hash é gravado.
+- Login (`POST /auth/login`): e-mail e senha devolvem um token JWT assinado, válido por 1 hora, que carrega só o id do cliente.
+  - Senha errada e e-mail desconhecido respondem o mesmo 401, em tempo parecido: assim ninguém descobre quem é cliente.
+- O token ainda não é exigido nos outros endpoints (próxima etapa).
+- Casos de uso: entrar (login).
+
 ### Linguagem ubíqua
 
 | Termo | Significado |
@@ -108,6 +117,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Outbox | Tabela onde o evento é gravado junto com a mudança, para ser enviado depois sem risco de se perder |
 | Exchange / fila | No RabbitMQ, quem publica envia à *exchange*, que entrega uma cópia a cada fila interessada |
 | Dead letter queue (DLQ) | Fila das mensagens que falharam em todas as tentativas, guardadas para investigação |
+| Credential | O que prova a identidade do cliente; guarda só o hash da senha |
+| Access token | Prova assinada de que o cliente fez login, enviada nas requisições seguintes |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
 ## Roadmap (sugestão de evolução)
@@ -141,7 +152,10 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
    - Dockerfile da aplicação.
-   - Segurança com Spring Security + JWT.
+   - Segurança com Spring Security + JWT:
+     - ~~Cadastro com senha e login.~~ Feito.
+     - Exigir o token nos endpoints e no Swagger.
+     - Cada cliente só acessa o que é seu.
 
 ## Débitos técnicos conhecidos
 
@@ -153,6 +167,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 | 36 | Tabela `outbox_events` | Eventos já enviados nunca são apagados | A tabela cresce uma linha por transferência. O índice parcial mantém a busca dos pendentes rápida, mas o espaço só aumenta: apagar periodicamente os enviados há mais de N dias |
 | 37 | `notification.transfer-completed.dlq` | Ninguém é avisado quando uma mensagem cai na DLQ | Uma notificação que falhou fica parada até alguém olhar. Resolver junto com a observabilidade (métrica e alerta) |
+| 38 | `POST /auth/login` | Sem limite de tentativas | Alguém pode testar milhares de senhas. O BCrypt deixa cada tentativa lenta, mas falta bloquear ou atrasar após várias falhas |
+| 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
 
 ## Decisões de arquitetura (ADR resumido)
 

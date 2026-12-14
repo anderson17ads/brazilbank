@@ -1,0 +1,79 @@
+package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
+
+import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
+import br.com.anderson17ads.brazilbank.application.port.AccessToken;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(AuthController.class)
+class AuthControllerTest {
+
+    private static final String BODY = "{\"email\": \"maria.silva@example.com\", \"password\": \"my-password-123\"}";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private LoginUseCase loginUseCase;
+
+    @Test
+    void shouldReturnTokenWhenLoginSucceeds() throws Exception {
+        // given
+        when(loginUseCase.execute(any(LoginCommand.class))).thenReturn(new AccessToken("a.b.c", Duration.ofHours(1)));
+
+        // when / then
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.access_token").value("a.b.c"))
+                .andExpect(jsonPath("$.token_type").value("Bearer"))
+                .andExpect(jsonPath("$.expires_in").value(3600));
+
+        ArgumentCaptor<LoginCommand> command = ArgumentCaptor.forClass(LoginCommand.class);
+        verify(loginUseCase).execute(command.capture());
+        assertThat(command.getValue().getEmail()).isEqualTo("maria.silva@example.com");
+        assertThat(command.getValue().getPassword()).isEqualTo("my-password-123");
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenCredentialsAreWrong() throws Exception {
+        // given
+        when(loginUseCase.execute(any(LoginCommand.class))).thenThrow(new InvalidCredentialsException());
+
+        // when / then
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenFieldsAreMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+
+        verify(loginUseCase, never()).execute(any());
+    }
+}
