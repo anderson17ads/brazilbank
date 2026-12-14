@@ -13,7 +13,8 @@ public class OutboundTransactionMapper {
                 Money.of(entity.getAmount()),
                 Money.of(entity.getBalanceAfter()),
                 entity.getCreatedAt(),
-                entity.getTransferId()
+                entity.getTransferId(),
+                entity.getIdempotencyKey()
         );
     }
 }

@@ -14,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TransactionFactoryTest {
 
+    private static final UUID KEY = UUID.randomUUID();
+
     @Test
     void shouldRecordDepositWithResultingBalanceWhenCreatingDeposit() {
         // given
@@ -24,7 +26,7 @@ class TransactionFactoryTest {
         );
 
         // when
-        Transaction transaction = new TransactionFactory().createDeposit(account, Money.of("50.00"));
+        Transaction transaction = new TransactionFactory().createDeposit(account, Money.of("50.00"), KEY);
 
         // then
         assertThat(transaction.getId()).isNull();
@@ -45,7 +47,7 @@ class TransactionFactoryTest {
         );
 
         // when
-        Transaction transaction = new TransactionFactory().createWithdrawal(account, Money.of("30.00"));
+        Transaction transaction = new TransactionFactory().createWithdrawal(account, Money.of("30.00"), KEY);
 
         // then
         assertThat(transaction.getAccountId()).isEqualTo(accountId);
@@ -96,8 +98,9 @@ class TransactionFactoryTest {
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
 
-        Transaction deposit = new TransactionFactory().createDeposit(account, Money.of("10.00"));
+        Transaction deposit = new TransactionFactory().createDeposit(account, Money.of("10.00"), KEY);
 
         assertThat(deposit.getTransferId()).isNull();
+        assertThat(deposit.getIdempotencyKey()).isEqualTo(KEY);
     }
 }

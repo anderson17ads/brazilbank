@@ -218,9 +218,13 @@ DELETE /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256
 ### Deposit into an account
 Adds money to the account balance and records a `DEPOSIT` transaction (both in a single database transaction).
 The account is locked while the operation runs, so simultaneous operations on the same account wait for their turn instead of failing.
+
+The `Idempotency-Key` header is required and works as in [transfers](#transfer-between-accounts): repeating a request
+with the same key returns the original transaction, without depositing again.
 ```http
 POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/deposits
 Content-Type: application/json
+Idempotency-Key: 5f0c2a52-8a52-4f0e-a3b4-6f2b7c9d1e10
 
 {
   "amount": 50.00
@@ -241,17 +245,21 @@ Content-Type: application/json
 **Errors**
 | Status | When |
 |---|---|
-| `400` | `amount` missing or not a number |
+| `400` | `Idempotency-Key` or `amount` missing or malformed |
 | `404` | Account not found |
-| `422` | `amount` is zero, negative or has more than 2 decimal places, or the account is closed |
+| `422` | `amount` is zero, negative or has more than 2 decimal places; the account is closed; or the `Idempotency-Key` was already used for a different operation on this account |
 
 ### Withdraw from an account
 Takes money from the account balance and records a `WITHDRAWAL` transaction (both in a single database transaction).
 The account is locked while the operation runs, so simultaneous operations on the same account wait for their turn instead of failing.
 The balance can never become negative.
+
+The `Idempotency-Key` header is required and works as in [transfers](#transfer-between-accounts): repeating a request
+with the same key returns the original transaction, without withdrawing again.
 ```http
 POST /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/withdrawals
 Content-Type: application/json
+Idempotency-Key: c7e4b1d9-2f36-4b8a-9a0d-1e5f3c7a8b42
 
 {
   "amount": 30.00
@@ -272,9 +280,9 @@ Content-Type: application/json
 **Errors**
 | Status | When |
 |---|---|
-| `400` | `amount` missing or not a number |
+| `400` | `Idempotency-Key` or `amount` missing or malformed |
 | `404` | Account not found |
-| `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance, or the account is closed |
+| `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance; the account is closed; or the `Idempotency-Key` was already used for a different operation on this account |
 
 ### Account statement
 Lists the account transactions (deposits, withdrawals and transfer legs), newest first, one page at a time.

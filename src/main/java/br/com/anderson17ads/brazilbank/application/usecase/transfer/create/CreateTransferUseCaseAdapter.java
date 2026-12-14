@@ -6,11 +6,11 @@ import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
-import br.com.anderson17ads.brazilbank.domain.transfer.exception.IdempotencyKeyReusedException;
 
 import java.util.Optional;
 import java.util.UUID;

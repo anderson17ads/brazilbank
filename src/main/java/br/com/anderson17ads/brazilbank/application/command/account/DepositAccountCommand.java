@@ -6,10 +6,12 @@ import java.util.UUID;
 public class DepositAccountCommand {
     private final UUID accountId;
     private final BigDecimal amount;
+    private final UUID idempotencyKey;
 
-    public DepositAccountCommand(UUID accountId, BigDecimal amount) {
+    public DepositAccountCommand(UUID accountId, BigDecimal amount, UUID idempotencyKey) {
         this.accountId = accountId;
         this.amount = amount;
+        this.idempotencyKey = idempotencyKey;
     }
 
     public UUID getAccountId() {
@@ -18,5 +20,9 @@ public class DepositAccountCommand {
 
     public BigDecimal getAmount() {
         return amount;
+    }
+
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
     }
 }

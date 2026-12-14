@@ -9,7 +9,9 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class DepositAccountUseCaseAdapter implements DepositAccountUseCase {
@@ -34,17 +36,31 @@ public class DepositAccountUseCaseAdapter implements DepositAccountUseCase {
     public Transaction execute(DepositAccountCommand command) {
         // Converted before opening the transaction: an invalid amount fails without locking the account.
         Money amount = Money.of(command.getAmount());
-        return unitOfWork.execute(() -> deposit(command.getAccountId(), amount));
+        return unitOfWork.execute(() -> depositOnce(command.getAccountId(), amount, command.getIdempotencyKey()));
     }
 
-    private Transaction deposit(UUID accountId, Money amount) {
+    /**
+     * The key is looked up only after the account is locked: a simultaneous request with the same key
+     * waits here and then finds the transaction the first one recorded.
+     */
+    private Transaction depositOnce(UUID accountId, Money amount, UUID idempotencyKey) {
         Account account = accountRepository.findByIdWithLock(accountId)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
 
+        Optional<Transaction> existing =
+                transactionRepository.findByAccountIdAndIdempotencyKey(accountId, idempotencyKey);
+        if (existing.isPresent()) {
+            existing.get().requireSameMovement(TransactionType.DEPOSIT, amount);
+            return existing.get();
+        }
+        return deposit(account, amount, idempotencyKey);
+    }
+
+    private Transaction deposit(Account account, Money amount, UUID idempotencyKey) {
         account.deposit(amount);
         accountRepository.save(account);
 
-        Transaction transaction = transactionFactory.createDeposit(account, amount);
+        Transaction transaction = transactionFactory.createDeposit(account, amount, idempotencyKey);
         return transactionRepository.save(transaction);
     }
 }

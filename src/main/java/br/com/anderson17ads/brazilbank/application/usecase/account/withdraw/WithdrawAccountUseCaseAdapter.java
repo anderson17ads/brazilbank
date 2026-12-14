@@ -9,7 +9,9 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
@@ -34,17 +36,31 @@ public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     public Transaction execute(WithdrawAccountCommand command) {
         // Converted before opening the transaction: an invalid amount fails without locking the account.
         Money amount = Money.of(command.getAmount());
-        return unitOfWork.execute(() -> withdraw(command.getAccountId(), amount));
+        return unitOfWork.execute(() -> withdrawOnce(command.getAccountId(), amount, command.getIdempotencyKey()));
     }
 
-    private Transaction withdraw(UUID accountId, Money amount) {
+    /**
+     * The key is looked up only after the account is locked: a simultaneous request with the same key
+     * waits here and then finds the transaction the first one recorded.
+     */
+    private Transaction withdrawOnce(UUID accountId, Money amount, UUID idempotencyKey) {
         Account account = accountRepository.findByIdWithLock(accountId)
                 .orElseThrow(() -> new AccountNotFoundException(accountId));
 
+        Optional<Transaction> existing =
+                transactionRepository.findByAccountIdAndIdempotencyKey(accountId, idempotencyKey);
+        if (existing.isPresent()) {
+            existing.get().requireSameMovement(TransactionType.WITHDRAWAL, amount);
+            return existing.get();
+        }
+        return withdraw(account, amount, idempotencyKey);
+    }
+
+    private Transaction withdraw(Account account, Money amount, UUID idempotencyKey) {
         account.withdraw(amount);
         accountRepository.save(account);
 
-        Transaction transaction = transactionFactory.createWithdrawal(account, amount);
+        Transaction transaction = transactionFactory.createWithdrawal(account, amount, idempotencyKey);
         return transactionRepository.save(transaction);
     }
 }

@@ -9,6 +9,7 @@ public interface TransactionRepository {
     Transaction save(Transaction transaction);
 
     Optional<Transaction> findByIdAndAccountId(UUID id, UUID accountId);
+    Optional<Transaction> findByAccountIdAndIdempotencyKey(UUID accountId, UUID idempotencyKey);
 
     /**
      * One page of the account's history (the statement), newest first.

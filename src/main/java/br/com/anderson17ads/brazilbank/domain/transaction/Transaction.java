@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -17,6 +18,7 @@ public class Transaction {
     private final Money balanceAfter;
     private final LocalDateTime createdAt;
     private final UUID transferId;
+    private final UUID idempotencyKey;
 
     public Transaction(
             UUID id,
@@ -25,7 +27,8 @@ public class Transaction {
             Money amount,
             Money balanceAfter,
             LocalDateTime createdAt,
-            UUID transferId
+            UUID transferId,
+            UUID idempotencyKey
     ) {
         this.id = id;
         this.accountId = accountId;
@@ -34,6 +37,17 @@ public class Transaction {
         this.balanceAfter = balanceAfter;
         this.createdAt = createdAt;
         this.transferId = transferId;
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    /**
+     * Used when a request arrives with the key of this transaction: it must be the same request
+     * repeated, not a different one reusing the key by mistake.
+     */
+    public void requireSameMovement(TransactionType requestedType, Money requestedAmount) {
+        if (type != requestedType || !amount.equals(requestedAmount)) {
+            throw new IdempotencyKeyReusedException(idempotencyKey);
+        }
     }
 
     public UUID getId() {
@@ -65,5 +79,13 @@ public class Transaction {
      */
     public UUID getTransferId() {
         return transferId;
+    }
+
+    /**
+     * The key chosen by the client to identify a deposit or withdrawal, or null for the two sides
+     * of a transfer (the key belongs to the transfer).
+     */
+    public UUID getIdempotencyKey() {
+        return idempotencyKey;
     }
 }

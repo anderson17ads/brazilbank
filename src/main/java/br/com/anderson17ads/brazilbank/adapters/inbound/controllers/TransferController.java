@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transfer.TransferRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transfer.TransferResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransferMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiHeaders;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
@@ -24,8 +25,6 @@ import java.util.UUID;
 @RequestMapping(ApiPaths.TRANSFER)
 @RestController
 public class TransferController {
-    private static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
-
     private final CreateTransferUseCase createTransferUseCase;
     private final FindByIdTransferUseCase findByIdTransferUseCase;
 
@@ -39,7 +38,7 @@ public class TransferController {
 
     @PostMapping
     public ResponseEntity<TransferResponse> create(
-            @RequestHeader(IDEMPOTENCY_KEY_HEADER) UUID idempotencyKey,
+            @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Valid @RequestBody TransferRequest request
     ) {
         Transfer transfer = createTransferUseCase.execute(InboundTransferMapper.toCommand(request, idempotencyKey));

@@ -12,12 +12,12 @@ import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import java.util.UUID;
 
 public class InboundTransactionMapper {
-    public static DepositAccountCommand toDepositCommand(UUID accountId, DepositRequest request) {
-        return new DepositAccountCommand(accountId, request.getAmount());
+    public static DepositAccountCommand toDepositCommand(UUID accountId, DepositRequest request, UUID idempotencyKey) {
+        return new DepositAccountCommand(accountId, request.getAmount(), idempotencyKey);
     }
 
-    public static WithdrawAccountCommand toWithdrawCommand(UUID accountId, WithdrawalRequest request) {
-        return new WithdrawAccountCommand(accountId, request.getAmount());
+    public static WithdrawAccountCommand toWithdrawCommand(UUID accountId, WithdrawalRequest request, UUID idempotencyKey) {
+        return new WithdrawAccountCommand(accountId, request.getAmount(), idempotencyKey);
     }
 
     public static FindByIdTransactionCommand toFindByIdCommand(UUID accountId, UUID transactionId) {

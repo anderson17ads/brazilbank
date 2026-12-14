@@ -10,13 +10,13 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.AccountClosedExc
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
-import br.com.anderson17ads.brazilbank.domain.transfer.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -186,7 +186,7 @@ class CreateTransferUseCaseAdapterTest {
         // when / then
         assertThatThrownBy(() -> useCase.execute(new CreateTransferCommand(LOWER_ID, HIGHER_ID, new BigDecimal("40.00"), KEY)))
                 .isInstanceOf(IdempotencyKeyReusedException.class)
-                .hasMessage(String.format("Idempotency key %s was already used for a different transfer", KEY));
+                .hasMessage(String.format("Idempotency key %s was already used for a different operation", KEY));
 
         assertNothingSaved();
     }

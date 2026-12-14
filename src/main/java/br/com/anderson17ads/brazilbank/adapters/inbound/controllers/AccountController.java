@@ -10,6 +10,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.Transact
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAccountMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundPageMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
+import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiHeaders;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
@@ -91,10 +92,11 @@ public class AccountController {
     @PostMapping(ApiPaths.ACCOUNT_DEPOSITS)
     public ResponseEntity<TransactionResponse> deposit(
             @PathVariable UUID id,
+            @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Valid @RequestBody DepositRequest request
     ) {
         Transaction transaction = depositAccountUseCase.execute(
-                InboundTransactionMapper.toDepositCommand(id, request)
+                InboundTransactionMapper.toDepositCommand(id, request, idempotencyKey)
         );
 
         return ResponseEntity
@@ -105,10 +107,11 @@ public class AccountController {
     @PostMapping(ApiPaths.ACCOUNT_WITHDRAWALS)
     public ResponseEntity<TransactionResponse> withdraw(
             @PathVariable UUID id,
+            @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Valid @RequestBody WithdrawalRequest request
     ) {
         Transaction transaction = withdrawAccountUseCase.execute(
-                InboundTransactionMapper.toWithdrawCommand(id, request)
+                InboundTransactionMapper.toWithdrawCommand(id, request, idempotencyKey)
         );
 
         return ResponseEntity

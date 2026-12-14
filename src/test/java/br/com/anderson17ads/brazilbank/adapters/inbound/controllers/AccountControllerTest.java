@@ -29,6 +29,8 @@ import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -48,6 +50,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -60,6 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountControllerTest {
 
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
+    private static final UUID KEY = UUID.randomUUID();
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
 
     @Autowired
@@ -223,11 +227,11 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(depositAccountUseCase.execute(any(DepositAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
         ));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/accounts/" + ACCOUNT_ID + "/transactions/" + transactionId))
@@ -242,7 +246,7 @@ class AccountControllerTest {
     @Test
     void shouldReturnBadRequestWhenDepositAmountIsMissing() throws Exception {
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("amount"));
@@ -257,7 +261,7 @@ class AccountControllerTest {
                 .thenThrow(new AccountNotFoundException(ACCOUNT_ID));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(String.format("Account %s not found", ACCOUNT_ID)));
@@ -270,7 +274,7 @@ class AccountControllerTest {
                 .thenThrow(new InvalidAmountException("Deposit amount must be greater than zero"));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": -1}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value("Deposit amount must be greater than zero"));
@@ -283,7 +287,7 @@ class AccountControllerTest {
                 .thenThrow(new ObjectOptimisticLockingFailureException("JpaAccountEntity", ACCOUNT_ID));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 50.00}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
@@ -296,11 +300,11 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
-                Money.of("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                Money.of("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
         ));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/accounts/" + ACCOUNT_ID + "/transactions/" + transactionId))
@@ -313,7 +317,7 @@ class AccountControllerTest {
     @Test
     void shouldReturnBadRequestWhenWithdrawalAmountIsMissing() throws Exception {
         // when / then
-        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("amount"));
@@ -328,7 +332,7 @@ class AccountControllerTest {
                 .thenThrow(new InsufficientBalanceException(ACCOUNT_ID, Money.of("100.00"), Money.of("150.00")));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 150.00}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value(String.format(
@@ -343,7 +347,7 @@ class AccountControllerTest {
                 .thenThrow(new AccountNotFoundException(ACCOUNT_ID));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
                 .andExpect(status().isNotFound());
     }
@@ -355,7 +359,7 @@ class AccountControllerTest {
                 .thenThrow(new ObjectOptimisticLockingFailureException("JpaAccountEntity", ACCOUNT_ID));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 30.00}"))
                 .andExpect(status().isConflict());
     }
@@ -365,11 +369,11 @@ class AccountControllerTest {
         // given
         Transaction newest = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
-                Money.of("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null
+                Money.of("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null, KEY
         );
         Transaction oldest = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null, KEY
         );
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
                 .thenReturn(new PageResult<>(Arrays.asList(newest, oldest), 0, 20, 2));
@@ -447,7 +451,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(findByIdTransactionUseCase.execute(any(FindByIdTransactionCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
         ));
 
         // when / then
@@ -504,7 +508,7 @@ class AccountControllerTest {
                 .thenThrow(new AccountClosedException(ACCOUNT_ID));
 
         // when / then
-        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID)
+        mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 10.00}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value(String.format("Account %s is closed", ACCOUNT_ID)));
@@ -518,5 +522,17 @@ class AccountControllerTest {
         // when / then
         mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
                 .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"deposits", "withdrawals"})
+    void shouldReturnBadRequestWhenIdempotencyKeyIsMissing(String operation) throws Exception {
+        // when / then
+        mockMvc.perform(post("/accounts/{id}/" + operation, ACCOUNT_ID)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 10.00}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Header 'Idempotency-Key' is required."));
+
+        verifyNoInteractions(depositAccountUseCase, withdrawAccountUseCase);
     }
 }

@@ -12,4 +12,5 @@ public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEn
     Page<JpaTransactionEntity> findByAccountId(UUID accountId, Pageable pageable);
 
     Optional<JpaTransactionEntity> findByIdAndAccountId(UUID id, UUID accountId);
+    Optional<JpaTransactionEntity> findByAccountIdAndIdempotencyKey(UUID accountId, UUID idempotencyKey);
 }

@@ -43,10 +43,11 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
-- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência).
+- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência), `idempotencyKey` (só em depósitos e saques).
 - `TransactionType`: `DEPOSIT`, `WITHDRAWAL`, `TRANSFER_OUT`, `TRANSFER_IN`.
 - Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
 - O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
+- Idempotência: depósito e saque exigem o cabeçalho `Idempotency-Key`, com as mesmas regras da transferência (ver abaixo). A chave vale por conta e para qualquer tipo de operação: usar num saque a chave de um depósito responde 422. As pernas de transferência não têm chave, porque ela pertence à `Transfer` (`CHECK` no banco).
 - Extrato: `GET /accounts/{id}/transactions?page=&size=`, do mais recente para o mais antigo (`created_at DESC, id DESC`, coberto pelo índice `transactions(account_id, created_at DESC, id DESC)`). `size` padrão 20, máximo 100. Conta inexistente responde 404, não página vazia.
 - Casos de uso: listar (extrato), buscar uma transação da conta (`GET /accounts/{id}/transactions/{transactionId}`; transação de outra conta responde 404).
 
@@ -108,7 +109,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - Saldo alterado apenas por métodos do domínio (~~`account.deposit(amount)`~~ e ~~`account.withdraw(amount)`~~ feitos).
    - ~~Controle de concorrência com lock pessimista nas operações de saldo (e `@Version` como rede de segurança) e transação via `UnitOfWork`.~~ Feito.
    - ~~Idempotência de transferências (chave de idempotência).~~ Feito.
-   - Idempotência de depósitos e saques, com a mesma solução.
+   - ~~Idempotência de depósitos e saques, com a mesma solução.~~ Feito.
 3. **Alto volume de processamento**
    - ~~Extrato paginado (`GET /accounts/{id}/transactions`).~~ Feito.
    - Processamento assíncrono com mensageria (RabbitMQ ou Kafka) — ex.: transferências e notificações.

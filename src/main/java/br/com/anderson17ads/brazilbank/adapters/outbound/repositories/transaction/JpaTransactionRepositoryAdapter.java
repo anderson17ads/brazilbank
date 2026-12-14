@@ -48,4 +48,10 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     public Optional<Transaction> findByIdAndAccountId(UUID id, UUID accountId) {
         return jpaTransactionRepository.findByIdAndAccountId(id, accountId).map(OutboundTransactionMapper::toDomain);
     }
+
+    @Override
+    public Optional<Transaction> findByAccountIdAndIdempotencyKey(UUID accountId, UUID idempotencyKey) {
+        return jpaTransactionRepository.findByAccountIdAndIdempotencyKey(accountId, idempotencyKey)
+                .map(OutboundTransactionMapper::toDomain);
+    }
 }

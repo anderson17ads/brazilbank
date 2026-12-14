@@ -9,6 +9,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -29,6 +31,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -37,6 +40,7 @@ import static org.mockito.Mockito.when;
 class WithdrawAccountUseCaseAdapterTest {
 
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
+    private static final UUID KEY = UUID.randomUUID();
 
     @Mock
     private AccountRepository accountRepository;
@@ -73,7 +77,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
-        Transaction result = useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00")));
+        Transaction result = useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"), KEY));
 
         // then
         ArgumentCaptor<Account> savedAccount = ArgumentCaptor.forClass(Account.class);
@@ -82,6 +86,7 @@ class WithdrawAccountUseCaseAdapterTest {
 
         assertThat(result.getAccountId()).isEqualTo(ACCOUNT_ID);
         assertThat(result.getType()).isEqualTo(TransactionType.WITHDRAWAL);
+        assertThat(result.getIdempotencyKey()).isEqualTo(KEY);
         assertThat(result.getAmount()).isEqualTo(Money.of("30.00"));
         assertThat(result.getBalanceAfter()).isEqualTo(Money.of("70.00"));
 
@@ -94,7 +99,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("150.00"))))
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("150.00"), KEY)))
                 .isInstanceOf(InsufficientBalanceException.class)
                 .hasMessage(String.format(
                         "Insufficient balance in account %s: requested 150.00, available 100.00", ACCOUNT_ID
@@ -110,8 +115,49 @@ class WithdrawAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"))))
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"), KEY)))
                 .isInstanceOf(AccountNotFoundException.class);
+
+        verify(accountRepository, never()).save(any());
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldReturnOriginalTransactionWithoutChangingBalanceWhenKeyIsRepeated() {
+        // given
+        Transaction original = new Transaction(
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("50.00"),
+                Money.of("50.00"), LocalDateTime.now(), null, KEY
+        );
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("0.00")));
+        when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(original));
+
+        // when
+        Transaction result = useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY));
+
+        // then
+        assertThat(result).isSameAs(original);
+
+        InOrder order = inOrder(accountRepository, transactionRepository);
+        order.verify(accountRepository).findByIdWithLock(ACCOUNT_ID);
+        order.verify(transactionRepository).findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY);
+        verify(accountRepository, never()).save(any());
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveAnythingWhenKeyWasUsedForADifferentOperation() {
+        // given
+        Transaction other = new Transaction(
+                UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("49.99"),
+                Money.of("100.00"), LocalDateTime.now(), null, KEY
+        );
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
+        when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(other));
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
+                .isInstanceOf(IdempotencyKeyReusedException.class);
 
         verify(accountRepository, never()).save(any());
         verify(transactionRepository, never()).save(any());
