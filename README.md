@@ -29,6 +29,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
 - **JUnit 5**, **Mockito** and **Testcontainers**
+- **Spring Boot Actuator** and **Micrometer** (health and metrics)
 - **Docker** (image of the API)
 - **GitHub Actions** (CI)
 
@@ -86,6 +87,20 @@ About the image:
 - **Layers:** libraries and our code are copied separately, so a code change rebuilds only the small last layer.
 - **No root:** the application runs as an unprivileged user.
 - **No secrets inside:** `JWT_SECRET` and the passwords come from environment variables when the container starts.
+- **Health check:** Docker asks the API whether it is ready; `docker ps` shows `healthy` or `unhealthy`.
+
+### Health and metrics
+Spring Boot Actuator answers on a separate port (`8081`, `MANAGEMENT_PORT` in `.env`), meant for monitoring tools in
+the internal network. It must never be published to the internet; the public port (`8080`) does not have these routes.
+
+| Endpoint | What it says |
+|---|---|
+| `GET /actuator/health` | Status of each part (`db`, `rabbit`, disk), without details |
+| `GET /actuator/health/liveness` | The process is alive. Depends on nothing external, so a database outage does not restart the API |
+| `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) |
+| `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
+
+Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
 
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.

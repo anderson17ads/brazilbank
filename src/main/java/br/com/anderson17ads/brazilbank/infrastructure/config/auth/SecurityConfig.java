@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.infrastructure.exception.UnauthorizedEntryPoint;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,6 +33,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(requests -> requests
                         .antMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN).permitAll()
                         .antMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
+                        // Health and metrics, for monitoring tools. They answer only on the management port, which
+                        // is never published to the internet (see management.server.port).
+                        .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> { })

@@ -152,7 +152,10 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Consulta das notificações pela API (`GET /customers/{id}/notifications`).~~ Feito.
    - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
    - Cache (Redis) para consultas frequentes.
-   - Observabilidade: Actuator, métricas, logs estruturados.
+   - Observabilidade:
+     - ~~Actuator: saúde (liveness e readiness) e métricas no formato do Prometheus, numa porta interna.~~ Feito.
+     - Prometheus + Grafana no `docker-compose`, com painel e métricas de negócio (transferências, outbox pendente, DLQ).
+     - Logs estruturados (JSON) e *tracing* (OpenTelemetry).
 4. **Qualidade e entrega**
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
@@ -185,4 +188,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Entidade nasce completa**: o construtor de criação valida e marca `createdAt`; não há `create()`/`update()`/`delete()` públicos. **Factory só quando a criação tem lógica ou colaboradores** (ex.: `TransactionFactory`, que lê o saldo atual da conta); uma factory que só faria `new` é código sem função (YAGNI).
 - **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`, `Document`).
 - **Testes de integração em tarefa própria do Gradle** (`integrationTest`, separada por `@Tag`): `./gradlew test` continua rápido e sem Docker; `./gradlew build` e o CI rodam tudo.
+- **Observabilidade com Micrometer, não com o agente de um fornecedor**: o código mede uma vez e o destino é trocado por dependência (`micrometer-registry-prometheus` hoje; Datadog ou New Relic seriam outro *registry*). Prometheus + Grafana rodam de graça no `docker-compose`, para quem clonar o projeto.
+- **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

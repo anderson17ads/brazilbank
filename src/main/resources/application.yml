@@ -45,6 +45,35 @@ outbox:
     # Milliseconds between the end of one run and the start of the next.
     delay: 5000
 
+management:
+  server:
+    # Health and metrics answer on their own port, which stays inside the internal network (Docker, Kubernetes).
+    # The public port (8080) does not even have the /actuator routes.
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        # Only what monitoring needs. Others, like env and heapdump, would show secrets and memory contents.
+        include: health,prometheus
+  endpoint:
+    health:
+      # /actuator/health/liveness and /actuator/health/readiness
+      probes:
+        enabled: true
+      # Shows the status of each part (db, rabbit...) but not its details (versions, disk paths).
+      show-components: always
+      show-details: never
+      group:
+        # Ready = can serve requests, so it depends on the database. Not on RabbitMQ: without it, transfers keep
+        # working and the events wait in the outbox. Liveness depends on nothing external: a database outage must
+        # not make the orchestrator restart every instance of the API.
+        readiness:
+          include: readinessState,db
+  metrics:
+    tags:
+      # Identifies the source when several applications send metrics to the same Prometheus.
+      application: ${spring.application.name}
+
 springdoc:
   # Errors are documented by OpenApiConfig, not guessed from the GlobalExceptionHandler.
   override-with-generic-response: false
