@@ -126,6 +126,16 @@ class AccessTokenIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shouldAnswerMethodNotAllowedWhenRouteDoesNotAcceptTheMethod() {
+        // when
+        ResponseEntity<String> response = loggedInAs(customerId).getForEntity("/customers", String.class);
+
+        // then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getHeaders().getAllow()).containsExactly(HttpMethod.POST);
+    }
+
+    @Test
     void shouldRefuseExpiredToken() {
         Instant issuedAt = Instant.now().minusSeconds(7200);
 

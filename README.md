@@ -137,6 +137,10 @@ Without a valid token, the answer is `401`:
 Each customer only reaches their own data. The account, transfer or customer of someone else answers `404`, exactly as if
 it did not exist, so nobody can find out which ones do.
 
+A method the route does not accept (e.g. `PUT /accounts`) answers `405`, with the accepted ones in the `Allow` header,
+and a body that is not JSON answers `415`. An unexpected error answers `500` with a generic message: the details go to
+the application log, never to the response.
+
 To keep the examples below short, they leave out the `Authorization` header and the `401` error.
 
 ### Create a customer

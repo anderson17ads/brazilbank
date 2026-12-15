@@ -175,7 +175,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 38 | `POST /auth/login` | Sem limite de tentativas | Alguém pode testar milhares de senhas. O BCrypt deixa cada tentativa lenta, mas falta bloquear ou atrasar após várias falhas |
 | 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
-| 41 | `GlobalExceptionHandler` | Método HTTP não aceito pela rota (ex.: `PUT /accounts`) e `Content-Type` errado respondem 500 | O erro é de quem chamou: deveria ser 405 e 415. O handler genérico de `Exception` captura esses casos antes do Spring |
 
 ## Decisões de arquitetura (ADR resumido)
 

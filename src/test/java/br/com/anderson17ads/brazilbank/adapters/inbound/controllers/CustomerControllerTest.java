@@ -213,14 +213,16 @@ class CustomerControllerTest {
     }
 
     @Test
-    void shouldReturnUnexpectedErrorWhenAnUnhandledExceptionOccurs() throws Exception {
+    void shouldReturnUnexpectedErrorWithoutInternalDetailsWhenAnUnhandledExceptionOccurs() throws Exception {
         // given
-        when(findByIdCustomerUseCase.execute(any(FindByIdCustomerCommand.class))).thenThrow(new RuntimeException("boom"));
+        when(findByIdCustomerUseCase.execute(any(FindByIdCustomerCommand.class)))
+                .thenThrow(new RuntimeException("relation \"customers\" does not exist"));
 
         // when / then
         mockMvc.perform(get("/customers/{id}", UUID.randomUUID()))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.status").value(500));
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("Unexpected error. Please try again later."));
     }
 
     @Test

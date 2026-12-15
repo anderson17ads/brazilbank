@@ -48,6 +48,7 @@ import java.util.Collections;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -58,6 +59,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -151,6 +153,28 @@ class AccountControllerTest {
                         .value("Invalid value for field 'type'. Expected one of [CHECKING, SAVINGS, PAYROLL]."));
 
         verify(createAccountUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldReturnMethodNotAllowedWithAllowedMethodsWhenMethodIsNotSupported() throws Exception {
+        // when / then
+        mockMvc.perform(put("/accounts").contentType(MediaType.APPLICATION_JSON).content(validRequestBody()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("POST")))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.message").value("Method PUT is not supported by this endpoint."));
+    }
+
+    @Test
+    void shouldReturnUnsupportedMediaTypeWhenBodyIsNotJson() throws Exception {
+        // when / then
+        mockMvc.perform(post("/accounts").contentType(MediaType.TEXT_PLAIN).content(validRequestBody()))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.message")
+                        .value("Content-Type 'text/plain' is not supported. Use 'application/json'."));
+
+        verifyNoInteractions(createAccountUseCase);
     }
 
     @Test
