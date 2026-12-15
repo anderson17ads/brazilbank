@@ -1,27 +1,27 @@
 package br.com.anderson17ads.brazilbank.application.usecase.notification.list;
 
 import br.com.anderson17ads.brazilbank.application.command.notification.ListNotificationCommand;
-import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
 import br.com.anderson17ads.brazilbank.domain.notification.Notification;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationRepository;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 
 public class ListNotificationUseCaseAdapter implements ListNotificationUseCase {
-    private final CheckCustomerExistsByUuidPolicy checkCustomerExistsByUuidPolicy;
+    private final CheckCustomerAccessPolicy checkCustomerAccessPolicy;
     private final NotificationRepository notificationRepository;
 
     public ListNotificationUseCaseAdapter(
-            CheckCustomerExistsByUuidPolicy checkCustomerExistsByUuidPolicy,
+            CheckCustomerAccessPolicy checkCustomerAccessPolicy,
             NotificationRepository notificationRepository
     ) {
-        this.checkCustomerExistsByUuidPolicy = checkCustomerExistsByUuidPolicy;
+        this.checkCustomerAccessPolicy = checkCustomerAccessPolicy;
         this.notificationRepository = notificationRepository;
     }
 
     @Override
     public PageResult<Notification> execute(ListNotificationCommand command) {
-        // Without this check, an unknown customer would look like a customer with no notifications.
-        checkCustomerExistsByUuidPolicy.validate(command.getCustomerId());
+        // Without this check, any other customer would look like a customer with no notifications.
+        checkCustomerAccessPolicy.validate(command.getCustomerId(), command.getRequesterId());
 
         return notificationRepository.findByCustomerId(command.getCustomerId(), command.getPage(), command.getSize());
     }

@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class WithdrawAccountUseCaseAdapterTest {
 
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
     private static final UUID KEY = UUID.randomUUID();
 
@@ -54,6 +57,7 @@ class WithdrawAccountUseCaseAdapterTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(true);
         UnitOfWork unitOfWork = new UnitOfWork() {
             @Override
             public <T> T execute(Supplier<T> operation) {
@@ -64,6 +68,7 @@ class WithdrawAccountUseCaseAdapterTest {
 
         useCase = new WithdrawAccountUseCaseAdapter(
                 accountRepository,
+                new CheckAccountOwnerPolicy(accountRepository),
                 transactionRepository,
                 new TransactionFactory(),
                 unitOfWork
@@ -77,7 +82,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
-        Transaction result = useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"), KEY));
+        Transaction result = useCase.execute(new WithdrawAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("30.00"), KEY));
 
         // then
         ArgumentCaptor<Account> savedAccount = ArgumentCaptor.forClass(Account.class);
@@ -99,7 +104,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("150.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("150.00"), KEY)))
                 .isInstanceOf(InsufficientBalanceException.class)
                 .hasMessage(String.format(
                         "Insufficient balance in account %s: requested 150.00, available 100.00", ACCOUNT_ID
@@ -115,7 +120,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("30.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("30.00"), KEY)))
                 .isInstanceOf(AccountNotFoundException.class);
 
         verify(accountRepository, never()).save(any());
@@ -133,7 +138,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(original));
 
         // when
-        Transaction result = useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY));
+        Transaction result = useCase.execute(new WithdrawAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY));
 
         // then
         assertThat(result).isSameAs(original);
@@ -156,7 +161,7 @@ class WithdrawAccountUseCaseAdapterTest {
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(other));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new WithdrawAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
                 .isInstanceOf(IdempotencyKeyReusedException.class);
 
         verify(accountRepository, never()).save(any());
@@ -168,5 +173,20 @@ class WithdrawAccountUseCaseAdapterTest {
                 ACCOUNT_ID, AccountNumber.restore("3332ba32-a"), Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
+    }
+
+    @Test
+    void shouldNotEvenLockTheAccountWhenItBelongsToSomeoneElse() {
+        // given
+        WithdrawAccountCommand command =
+                new WithdrawAccountCommand(UUID.randomUUID(), ACCOUNT_ID, new BigDecimal("50.00"), KEY);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(AccountNotFoundException.class)
+                .hasMessage(String.format("Account %s not found", ACCOUNT_ID));
+
+        verify(accountRepository, never()).findByIdWithLock(any());
+        assertThat(ranInsideUnitOfWork).isFalse();
     }
 }

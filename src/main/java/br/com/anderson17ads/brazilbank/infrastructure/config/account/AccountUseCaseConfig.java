@@ -13,6 +13,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.With
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
@@ -52,12 +53,14 @@ public class AccountUseCaseConfig {
     @Bean
     public DepositAccountUseCase depositAccountUseCase(
             AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
             UnitOfWork unitOfWork
     ) {
         return new DepositAccountUseCaseAdapter(
                 accountRepository,
+                checkAccountOwnerPolicy,
                 transactionRepository,
                 transactionFactory,
                 unitOfWork
@@ -67,12 +70,14 @@ public class AccountUseCaseConfig {
     @Bean
     public WithdrawAccountUseCase withdrawAccountUseCase(
             AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
             UnitOfWork unitOfWork
     ) {
         return new WithdrawAccountUseCaseAdapter(
                 accountRepository,
+                checkAccountOwnerPolicy,
                 transactionRepository,
                 transactionFactory,
                 unitOfWork
@@ -80,7 +85,11 @@ public class AccountUseCaseConfig {
     }
 
     @Bean
-    public CloseAccountUseCase closeAccountUseCase(AccountRepository accountRepository, UnitOfWork unitOfWork) {
-        return new CloseAccountUseCaseAdapter(accountRepository, unitOfWork);
+    public CloseAccountUseCase closeAccountUseCase(
+            AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
+            UnitOfWork unitOfWork
+    ) {
+        return new CloseAccountUseCaseAdapter(accountRepository, checkAccountOwnerPolicy, unitOfWork);
     }
 }

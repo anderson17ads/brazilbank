@@ -37,12 +37,13 @@ class TransferOutboxIntegrationTest extends IntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private UUID customerId;
     private UUID source;
     private UUID target;
 
     @BeforeEach
     void setUp() {
-        UUID customerId = givenCustomer();
+        customerId = givenCustomer();
         source = givenAccount(customerId, "100.00");
         target = givenAccount(customerId, "0.00");
     }
@@ -101,7 +102,7 @@ class TransferOutboxIntegrationTest extends IntegrationTest {
 
     private Transfer transfer(String amount) {
         return createTransferUseCase.execute(
-                new CreateTransferCommand(source, target, new BigDecimal(amount), UUID.randomUUID())
+                new CreateTransferCommand(customerId, source, target, new BigDecimal(amount), UUID.randomUUID())
         );
     }
 }

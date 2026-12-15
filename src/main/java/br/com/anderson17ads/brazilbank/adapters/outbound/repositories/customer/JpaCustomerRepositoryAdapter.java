@@ -7,22 +7,13 @@ import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class JpaCustomerRepositoryAdapter implements CustomerRepository {
-    static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-
     static final String EMAIL_UNIQUE_CONSTRAINT = "customers_email_unique";
     static final String DOCUMENT_UNIQUE_CONSTRAINT = "customers_document_unique";
 
@@ -85,18 +76,6 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
     @Override
     public boolean existsByDocument(Document document) {
         return jpaCustomerRepository.existsByDocument(document.getValue());
-    }
-
-    @Override
-    public PageResult<Customer> findAll(int page, int size) {
-        Page<JpaCustomerEntity> result = jpaCustomerRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST));
-
-        List<Customer> content = result.getContent()
-                .stream()
-                .map(OutboundCustomerMapper::toDomain)
-                .collect(Collectors.toList());
-
-        return new PageResult<>(content, page, size, result.getTotalElements());
     }
 
     @Override

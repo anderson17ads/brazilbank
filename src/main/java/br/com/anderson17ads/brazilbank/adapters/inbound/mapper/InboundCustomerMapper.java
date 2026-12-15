@@ -3,8 +3,10 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer.CustomerResponse;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
-import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+
+import java.util.UUID;
 
 public class InboundCustomerMapper {
     public static CustomerResponse toResponse(Customer customer) {
@@ -26,8 +28,8 @@ public class InboundCustomerMapper {
         return response;
     }
 
-    public static ListCustomerCommand toListCommand(int page, int size) {
-        return new ListCustomerCommand(page, size);
+    public static FindByIdCustomerCommand toFindByIdCommand(UUID requesterId, UUID customerId) {
+        return new FindByIdCustomerCommand(requesterId, customerId);
     }
 
     public static CreateCustomerCommand toCommand(CustomerRequest request) {

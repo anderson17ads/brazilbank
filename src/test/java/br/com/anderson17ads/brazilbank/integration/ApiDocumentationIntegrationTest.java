@@ -64,6 +64,14 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shouldNotAskForTheCustomerIdThatComesFromTheToken() {
+        assertThat(documentation.get("paths").findValuesAsText("name"))
+                .contains("id", "Idempotency-Key")
+                .doesNotContain("customerId", "requesterId");
+        assertThat(documentation.at("/components/schemas/AccountRequest/properties").has("customer_id")).isFalse();
+    }
+
+    @Test
     void shouldDocumentFieldsAsTheyAppearInTheJson() {
         JsonNode account = documentation.at("/components/schemas/AccountResponse/properties");
 

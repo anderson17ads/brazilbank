@@ -1,0 +1,184 @@
+package br.com.anderson17ads.brazilbank.integration;
+
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Being logged in is not enough: each customer only reaches what is theirs.
+ */
+class OwnershipIntegrationTest extends IntegrationTest {
+
+    private static final String API_PACKAGE = "br.com.anderson17ads.brazilbank";
+
+    @Autowired
+    private CreateCustomerUseCase createCustomerUseCase;
+
+    @Autowired
+    private CreateTransferUseCase createTransferUseCase;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping endpoints;
+
+    private UUID maria;
+    private UUID intruder;
+    private UUID account;
+    private UUID savings;
+    private UUID intruderAccount;
+    private UUID transfer;
+    private UUID transaction;
+
+    @BeforeEach
+    void setUp() {
+        maria = givenCustomer();
+        account = givenAccount(maria, "100.00");
+        savings = givenAccount(maria, "0.00");
+        intruder = createCustomerUseCase.execute(new CreateCustomerCommand(
+                "João Pereira", "joao.pereira@example.com", "12345678909", "11900000000", LocalDate.of(1985, 3, 10),
+                PASSWORD
+        )).getId();
+        intruderAccount = givenAccount(intruder, "5.00");
+        transfer = createTransferUseCase.execute(new CreateTransferCommand(
+                maria, account, savings, new BigDecimal("10.00"), UUID.randomUUID()
+        )).getId();
+        transaction = jdbcTemplate.queryForObject(
+                "SELECT id FROM transactions WHERE account_id = ?", UUID.class, account
+        );
+    }
+
+    @Test
+    void shouldAnswerNotFoundInEveryEndpointWhenTheResourceBelongsToSomeoneElse() {
+        // when: the list comes from the application itself, so a new endpoint is checked too
+        List<String> refused = new ArrayList<>();
+        List<String> leaked = new ArrayList<>();
+        endpoints.getHandlerMethods().forEach((mapping, handler) -> {
+            if (!handler.getBeanType().getName().startsWith(API_PACKAGE)) {
+                return;
+            }
+            for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
+                for (String path : mapping.getPatternValues()) {
+                    if (path.contains("{")) {
+                        HttpStatus status = call(intruder, method.name(), withIdsOfMaria(path), "{\"amount\": 1.00}")
+                                .getStatusCode();
+                        (status == HttpStatus.NOT_FOUND ? refused : leaked).add(method + " " + path + " " + status);
+                    }
+                }
+            }
+        });
+
+        // then
+        assertThat(leaked).isEmpty();
+        assertThat(refused).hasSizeGreaterThanOrEqualTo(8);
+        assertThat(balanceOf(account)).isEqualTo(Money.of("90.00"));
+        assertThat(balanceOf(savings)).isEqualTo(Money.of("10.00"));
+        assertThat(count("transactions")).isEqualTo(2);
+    }
+
+    @Test
+    void shouldAnswerExactlyAsIfTheResourceDidNotExist() {
+        // given
+        UUID unknown = UUID.randomUUID();
+
+        // when
+        ResponseEntity<JsonNode> ofMaria = call(intruder, "GET", "/accounts/" + account + "/transactions", null);
+        ResponseEntity<JsonNode> missing = call(intruder, "GET", "/accounts/" + unknown + "/transactions", null);
+
+        // then
+        assertThat(ofMaria.getStatusCode()).isEqualTo(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(ofMaria.getBody().get("message").asText().replace(account.toString(), "?"))
+                .isEqualTo(missing.getBody().get("message").asText().replace(unknown.toString(), "?"));
+    }
+
+    @Test
+    void shouldNotTakeMoneyFromTheAccountOfSomeoneElse() {
+        // when
+        HttpStatus stealing = transfer(intruder, account, intruderAccount).getStatusCode();
+
+        // then
+        assertThat(stealing).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(balanceOf(account)).isEqualTo(Money.of("90.00"));
+        assertThat(balanceOf(intruderAccount)).isEqualTo(Money.of("5.00"));
+    }
+
+    @Test
+    void shouldSendMoneyToSomeoneElseAndLetBothSidesSeeTheTransfer() {
+        // when
+        ResponseEntity<JsonNode> response = transfer(intruder, intruderAccount, account);
+
+        // then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        String location = response.getHeaders().getLocation().toString();
+        assertThat(call(intruder, "GET", location, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(call(maria, "GET", location, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void shouldOpenAndListOnlyTheAccountsOfWhoIsLoggedIn() {
+        // when: the owner comes from the token, whatever the body says
+        ResponseEntity<JsonNode> opened = call(intruder, "POST", "/accounts", String.format(
+                "{\"balance\": 0, \"type\": \"SAVINGS\", \"customer_id\": \"%s\"}", maria
+        ));
+
+        // then
+        assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(opened.getBody().get("customer_id").asText()).isEqualTo(intruder.toString());
+
+        JsonNode accounts = call(intruder, "GET", "/accounts", null).getBody();
+        assertThat(accounts.get("total_elements").asInt()).isEqualTo(2);
+        assertThat(accounts.get("content").findValuesAsText("id"))
+                .containsExactly(opened.getBody().get("id").asText(), intruderAccount.toString());
+    }
+
+    private String withIdsOfMaria(String path) {
+        UUID id;
+        if (path.startsWith("/accounts/")) {
+            id = account;
+        } else if (path.startsWith("/customers/")) {
+            id = maria;
+        } else if (path.startsWith("/transfers/")) {
+            id = transfer;
+        } else {
+            throw new IllegalStateException("Tell this test which resource of Maria to use in " + path);
+        }
+        return path.replace("{id}", id.toString()).replace("{transactionId}", transaction.toString());
+    }
+
+    private ResponseEntity<JsonNode> transfer(UUID customerId, UUID source, UUID target) {
+        return call(customerId, "POST", "/transfers", String.format(
+                "{\"source_account_id\": \"%s\", \"target_account_id\": \"%s\", \"amount\": 1.00}", source, target
+        ));
+    }
+
+    private ResponseEntity<JsonNode> call(UUID customerId, String method, String path, String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Idempotency-Key", UUID.randomUUID().toString());
+        return loggedInAs(customerId).exchange(
+                path, HttpMethod.valueOf(method), new HttpEntity<>(body, headers), JsonNode.class
+        );
+    }
+}

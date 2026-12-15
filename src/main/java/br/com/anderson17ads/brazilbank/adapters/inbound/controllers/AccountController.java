@@ -12,6 +12,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundPageMapper
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundTransactionMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiHeaders;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
+import br.com.anderson17ads.brazilbank.adapters.inbound.security.LoggedInCustomerId;
 import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
@@ -36,7 +37,7 @@ import javax.validation.constraints.Min;
 import java.net.URI;
 import java.util.UUID;
 
-@Tag(name = "Accounts", description = "Opening, balance operations, statement and closing")
+@Tag(name = "Accounts", description = "Opening, balance operations, statement and closing. Only your own accounts: any other answers 404")
 @RequestMapping(ApiPaths.ACCOUNT)
 @RestController
 @Validated
@@ -67,14 +68,16 @@ public class AccountController {
         this.closeAccountUseCase = closeAccountUseCase;
     }
 
-    @Operation(summary = "Open an account")
+    @Operation(summary = "Open an account", description = "The account belongs to the logged-in customer.")
     @ApiResponse(responseCode = "201", description = "Account opened", useReturnTypeSchema = true)
-    @ApiResponse(responseCode = "404", description = "Customer not found")
     @ApiResponse(responseCode = "422", description = "Invalid initial balance, or the customer already has the maximum of open accounts")
     @PostMapping
-    public ResponseEntity<AccountResponse> create(@Valid @RequestBody AccountRequest request) {
+    public ResponseEntity<AccountResponse> create(
+            @LoggedInCustomerId UUID customerId,
+            @Valid @RequestBody AccountRequest request
+    ) {
         Account created = createAccountUseCase.execute(
-                InboundAccountMapper.toCommand(request)
+                InboundAccountMapper.toCommand(customerId, request)
         );
 
         URI location = URI.create(String.format("%s/%s", ApiPaths.ACCOUNT, created.getId()));
@@ -84,17 +87,18 @@ public class AccountController {
                 .body(InboundAccountMapper.toResponse(created));
     }
 
-    @Operation(summary = "List accounts, newest first")
+    @Operation(summary = "List your accounts, newest first")
     @ApiResponse(responseCode = "200", description = "Page of accounts", useReturnTypeSchema = true)
     @GetMapping
     public ResponseEntity<PageResponse<AccountResponse>> listAll(
+            @LoggedInCustomerId UUID customerId,
             @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
             @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
             @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
             @Min(value = PageDefaults.MIN_SIZE, message = PageDefaults.MIN_SIZE_MESSAGE)
             @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
     ) {
-        PageResult<Account> accounts = listAccountUseCase.execute(InboundAccountMapper.toListCommand(page, size));
+        PageResult<Account> accounts = listAccountUseCase.execute(InboundAccountMapper.toListCommand(customerId, page, size));
 
         return ResponseEntity.ok(InboundPageMapper.toResponse(accounts, InboundAccountMapper::toResponse));
     }
@@ -106,12 +110,13 @@ public class AccountController {
     @ApiResponse(responseCode = "422", description = "Invalid amount, closed account, or key already used for a different operation")
     @PostMapping(ApiPaths.ACCOUNT_DEPOSITS)
     public ResponseEntity<TransactionResponse> deposit(
+            @LoggedInCustomerId UUID customerId,
             @PathVariable UUID id,
             @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Valid @RequestBody DepositRequest request
     ) {
         Transaction transaction = depositAccountUseCase.execute(
-                InboundTransactionMapper.toDepositCommand(id, request, idempotencyKey)
+                InboundTransactionMapper.toDepositCommand(customerId, id, request, idempotencyKey)
         );
 
         return ResponseEntity
@@ -126,12 +131,13 @@ public class AccountController {
     @ApiResponse(responseCode = "422", description = "Invalid amount, insufficient balance, closed account, or key already used for a different operation")
     @PostMapping(ApiPaths.ACCOUNT_WITHDRAWALS)
     public ResponseEntity<TransactionResponse> withdraw(
+            @LoggedInCustomerId UUID customerId,
             @PathVariable UUID id,
             @RequestHeader(ApiHeaders.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Valid @RequestBody WithdrawalRequest request
     ) {
         Transaction transaction = withdrawAccountUseCase.execute(
-                InboundTransactionMapper.toWithdrawCommand(id, request, idempotencyKey)
+                InboundTransactionMapper.toWithdrawCommand(customerId, id, request, idempotencyKey)
         );
 
         return ResponseEntity
@@ -144,6 +150,7 @@ public class AccountController {
     @ApiResponse(responseCode = "404", description = "Account not found")
     @GetMapping(ApiPaths.ACCOUNT_TRANSACTIONS)
     public ResponseEntity<PageResponse<TransactionResponse>> listTransactions(
+            @LoggedInCustomerId UUID customerId,
             @PathVariable UUID id,
             @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
             @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
@@ -152,7 +159,7 @@ public class AccountController {
             @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
     ) {
         PageResult<Transaction> transactions = listTransactionUseCase.execute(
-                InboundTransactionMapper.toListCommand(id, page, size)
+                InboundTransactionMapper.toListCommand(customerId, id, page, size)
         );
 
         return ResponseEntity.ok(InboundPageMapper.toResponse(transactions, InboundTransactionMapper::toResponse));
@@ -163,11 +170,12 @@ public class AccountController {
     @ApiResponse(responseCode = "404", description = "Transaction not found in this account")
     @GetMapping(ApiPaths.ACCOUNT_TRANSACTION)
     public ResponseEntity<TransactionResponse> findTransaction(
+            @LoggedInCustomerId UUID customerId,
             @PathVariable UUID id,
             @PathVariable UUID transactionId
     ) {
         Transaction transaction = findByIdTransactionUseCase.execute(
-                InboundTransactionMapper.toFindByIdCommand(id, transactionId)
+                InboundTransactionMapper.toFindByIdCommand(customerId, id, transactionId)
         );
 
         return ResponseEntity.ok(InboundTransactionMapper.toResponse(transaction));
@@ -179,8 +187,8 @@ public class AccountController {
     @ApiResponse(responseCode = "404", description = "Account not found")
     @ApiResponse(responseCode = "422", description = "The account still has balance, or is already closed")
     @DeleteMapping(ApiPaths.ACCOUNT_BY_ID)
-    public ResponseEntity<Void> close(@PathVariable UUID id) {
-        closeAccountUseCase.execute(id);
+    public ResponseEntity<Void> close(@LoggedInCustomerId UUID customerId, @PathVariable UUID id) {
+        closeAccountUseCase.execute(InboundAccountMapper.toCloseCommand(customerId, id));
         return ResponseEntity.noContent().build();
     }
 

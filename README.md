@@ -11,7 +11,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Account domain with business rules separated in services
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
-- Login with hashed passwords and signed tokens (JWT)
+- Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
@@ -134,6 +134,9 @@ Without a valid token, the answer is `401`:
   "errors": []
 }
 ```
+Each customer only reaches their own data. The account, transfer or customer of someone else answers `404`, exactly as if
+it did not exist, so nobody can find out which ones do.
+
 To keep the examples below short, they leave out the `Authorization` header and the `401` error.
 
 ### Create a customer
@@ -182,8 +185,6 @@ Content-Type: application/json
 ```
 The token identifies the customer and expires in 1 hour: log in again to get a new one, without sending the old token.
 
-For now, any logged-in customer can access the data of the others. Restricting each one to their own data is the next step.
-
 **Errors**
 | Status | When |
 |---|---|
@@ -191,53 +192,10 @@ For now, any logged-in customer can access the data of the others. Restricting e
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
 
-### List all customers
-Paginated, newest first.
-```http
-GET /customers?page=0&size=20
-```
-| Parameter | Default | Rule |
-|---|---|---|
-| `page` | `0` | Zero or greater |
-| `size` | `20` | Between 1 and 100 (`400` otherwise) |
-
-**Response Example** (`200 OK`)
-```json
-{
-  "content": [
-    {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "name": "João Pereira",
-      "email": "joao.pereira@example.com",
-      "document": "12345678909",
-      "phone": "11900000000",
-      "birth_date": "1985-03-10",
-      "created_at": "2025-09-30 01:07:05",
-      "updated_at": null,
-      "deleted_at": null
-    },
-    {
-      "id": "660e8400-e29b-41d4-a716-446655440111",
-      "name": "Maria Silva",
-      "email": "maria.silva@example.com",
-      "document": "98765432100",
-      "phone": "11987654321",
-      "birth_date": "1990-05-15",
-      "created_at": "2025-09-30 01:07:05",
-      "updated_at": null,
-      "deleted_at": null
-    }
-  ],
-  "page": 0,
-  "size": 20,
-  "total_elements": 2,
-  "total_pages": 1
-}
-```
 ### Find customer by Id
+Only your own data: the `id` must be the one of the logged-in customer (`404` otherwise).
 ```http
 GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa
-Content-Type: application/json
 ```
 **Response Example**
 ```json
@@ -283,7 +241,7 @@ GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa/notifications?page=0&size=20
 | Status | When |
 |---|---|
 | `400` | `page` or `size` out of range or not a number |
-| `404` | Customer not found |
+| `404` | The `id` is not the one of the logged-in customer |
 
 ### Create an account
 ```http
@@ -292,14 +250,15 @@ Content-Type: application/json
 
 {
   "balance": 500.00,
-  "customer_id": "550e8400-e29b-41d4-a716-446655440000",
   "type": "CHECKING"
 }
 ```
+The account belongs to the logged-in customer.
+
 `balance` is the initial balance: zero or more, with at most 2 decimal places (`422` otherwise).
 
-### List all accounts
-Paginated, newest first.
+### List your accounts
+Paginated, newest first. Includes the closed ones (`deleted_at` filled in).
 ```http
 GET /accounts?page=0&size=20
 ```
@@ -476,7 +435,7 @@ Returns the transaction in the same format as the statement items (`200 OK`).
 A transaction that exists but belongs to another account is reported as `404`.
 
 ### Transfer between accounts
-Moves money from one account to another in a single database transaction: debits the source, credits the target
+Moves money from one of your accounts to any other in a single database transaction: debits the source, credits the target
 and records a `TRANSFER_OUT` transaction on the source and a `TRANSFER_IN` on the target, both linked by `transfer_id`.
 Both accounts are locked while the transfer runs, so simultaneous transfers on the same account wait for their turn instead of failing.
 
@@ -508,7 +467,7 @@ Idempotency-Key: 0b9f6c1e-5d0a-4c39-9d5e-3f1f5a8b7c21
 | Status | When |
 |---|---|
 | `400` | `Idempotency-Key`, `source_account_id`, `target_account_id` or `amount` missing or malformed |
-| `404` | Source or target account not found |
+| `404` | The source is not one of your accounts, or the target does not exist |
 | `422` | Same source and target account; `amount` zero, negative or with more than 2 decimal places; not enough balance in the source; one of the accounts is closed; or the `Idempotency-Key` was already used for a different transfer |
 
 ---
@@ -517,7 +476,8 @@ Idempotency-Key: 0b9f6c1e-5d0a-4c39-9d5e-3f1f5a8b7c21
 ```http
 GET /transfers/699a4d04-dfee-431e-9f0a-f070fa04e2fe
 ```
-Returns the transfer in the same format as the creation response (`200 OK`), or `404` if it does not exist.
+Returns the transfer in the same format as the creation response (`200 OK`). Both who sent and who received the money can
+see it; to anyone else, the answer is `404`.
 
 ---
 

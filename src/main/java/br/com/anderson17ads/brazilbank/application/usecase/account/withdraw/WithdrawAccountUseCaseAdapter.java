@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
@@ -16,17 +17,20 @@ import java.util.UUID;
 
 public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     private final AccountRepository accountRepository;
+    private final CheckAccountOwnerPolicy checkAccountOwnerPolicy;
     private final TransactionRepository transactionRepository;
     private final TransactionFactory transactionFactory;
     private final UnitOfWork unitOfWork;
 
     public WithdrawAccountUseCaseAdapter(
             AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
             UnitOfWork unitOfWork
     ) {
         this.accountRepository = accountRepository;
+        this.checkAccountOwnerPolicy = checkAccountOwnerPolicy;
         this.transactionRepository = transactionRepository;
         this.transactionFactory = transactionFactory;
         this.unitOfWork = unitOfWork;
@@ -36,6 +40,8 @@ public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     public Transaction execute(WithdrawAccountCommand command) {
         // Converted before opening the transaction: an invalid amount fails without locking the account.
         Money amount = Money.of(command.getAmount());
+        checkAccountOwnerPolicy.validate(command.getAccountId(), command.getCustomerId());
+
         return unitOfWork.execute(() -> withdrawOnce(command.getAccountId(), amount, command.getIdempotencyKey()));
     }
 

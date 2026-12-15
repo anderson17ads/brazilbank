@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.transaction.list;
 import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ListTransactionUseCaseAdapterTest {
 
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
 
     @Mock
@@ -38,30 +40,32 @@ class ListTransactionUseCaseAdapterTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new ListTransactionUseCaseAdapter(accountRepository, transactionRepository);
+        useCase = new ListTransactionUseCaseAdapter(
+                new CheckAccountOwnerPolicy(accountRepository), transactionRepository
+        );
     }
 
     @Test
-    void shouldReturnRequestedPageWhenAccountExists() {
+    void shouldReturnRequestedPageWhenAccountBelongsToTheCustomer() {
         // given
         PageResult<Transaction> page = new PageResult<>(Collections.<Transaction>emptyList(), 2, 10, 25);
-        when(accountRepository.existsById(ACCOUNT_ID)).thenReturn(true);
+        when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(true);
         when(transactionRepository.findByAccountId(ACCOUNT_ID, 2, 10)).thenReturn(page);
 
         // when
-        PageResult<Transaction> result = useCase.execute(new ListTransactionCommand(ACCOUNT_ID, 2, 10));
+        PageResult<Transaction> result = useCase.execute(new ListTransactionCommand(CUSTOMER_ID, ACCOUNT_ID, 2, 10));
 
         // then
         assertThat(result).isSameAs(page);
     }
 
     @Test
-    void shouldThrowNotFoundInsteadOfEmptyPageWhenAccountDoesNotExist() {
+    void shouldThrowNotFoundInsteadOfEmptyPageWhenAccountDoesNotBelongToTheCustomer() {
         // given
-        when(accountRepository.existsById(ACCOUNT_ID)).thenReturn(false);
+        when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(false);
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new ListTransactionCommand(ACCOUNT_ID, 0, 20)))
+        assertThatThrownBy(() -> useCase.execute(new ListTransactionCommand(CUSTOMER_ID, ACCOUNT_ID, 0, 20)))
                 .isInstanceOf(AccountNotFoundException.class);
 
         verify(transactionRepository, never()).findByAccountId(any(), anyInt(), anyInt());

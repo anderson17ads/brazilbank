@@ -65,6 +65,7 @@ adapters/
     paths/ApiPaths         Constantes de rotas
     listeners/             @RabbitListener — o "controller" da fila: só traduz mensagem -> use case
     messages/              Mensagens recebidas, só com os campos que o consumidor usa
+    security/              @LoggedInCustomerId — entrega ao controller o id de quem enviou o token
     schedulers/            @Scheduled — só chama um use case de tempos em tempos
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
@@ -145,6 +146,8 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Dados pessoais (ex.: CPF) não vão completos para logs nem mensagens de erro: o Value Object mascara no `toString()`; o valor real só sai por `getValue()`.
 - Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, DTOs usam `@ToString.Exclude` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
+- Cada cliente só acessa o que é seu. O id de quem está logado vem do token (`@LoggedInCustomerId` no controller), **nunca** do corpo ou da URL, e é o primeiro campo do `Command`. Use case que recebe o id de uma conta chama `CheckAccountOwnerPolicy` **antes** de travar ou ler qualquer coisa.
+- Recurso de outra pessoa responde **404**, igual ao que não existe (nunca 403, que confirmaria a existência). O `OwnershipIntegrationTest` tenta, como outro cliente, todas as rotas com `{id}`; rota com um tipo novo de recurso precisa ser ensinada a ele.
 - IDs são `UUID`. Datas com `java.time` (`LocalDate`, `LocalDateTime`).
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
@@ -173,7 +176,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 - Pasta `src/test/java` espelhando o pacote de produção.
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
-- Controllers: `@WebMvcTest` + `@AutoConfigureMockMvc(addFilters = false)` + `MockMvc`. Os filtros de segurança ficam fora: quem testa o token é o `AccessTokenIntegrationTest`.
+- Controllers: `@WebMvcTest` + `@AutoConfigureMockMvc(addFilters = false)` + `MockMvc`. Os filtros de segurança ficam fora: quem testa o token é o `AccessTokenIntegrationTest`. Com `@ExtendWith(LoggedInCustomer.class)`, o teste roda como se o cliente `LoggedInCustomer.ID` estivesse logado.
 - Chamada HTTP em teste de integração: `loggedInAs(customerId)` devolve um cliente que já envia o token.
 - Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL e RabbitMQ do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.

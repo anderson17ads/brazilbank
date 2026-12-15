@@ -1,8 +1,8 @@
 package br.com.anderson17ads.brazilbank.application.usecase.customer.findById;
 
+import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
-import java.util.UUID;
 
 public interface FindByIdCustomerUseCase {
-    Customer execute(UUID id);
+    Customer execute(FindByIdCustomerCommand command);
 }

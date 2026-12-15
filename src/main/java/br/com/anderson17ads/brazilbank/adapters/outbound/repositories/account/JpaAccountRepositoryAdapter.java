@@ -41,8 +41,10 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public PageResult<Account> findAll(int page, int size) {
-        Page<JpaAccountEntity> result = jpaAccountRepository.findAll(PageRequest.of(page, size, NEWEST_FIRST));
+    public PageResult<Account> findByCustomerId(UUID customerId, int page, int size) {
+        Page<JpaAccountEntity> result = jpaAccountRepository.findByCustomerId(
+                customerId, PageRequest.of(page, size, NEWEST_FIRST)
+        );
 
         List<Account> content = result.getContent()
                 .stream()
@@ -63,7 +65,7 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     }
 
     @Override
-    public boolean existsById(UUID id) {
-        return jpaAccountRepository.existsById(id);
+    public boolean existsByIdAndCustomerId(UUID id, UUID customerId) {
+        return jpaAccountRepository.existsByIdAndCustomerId(id, customerId);
     }
 }

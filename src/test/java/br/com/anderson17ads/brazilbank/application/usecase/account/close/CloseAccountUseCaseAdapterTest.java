@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.usecase.account.close;
 
+import br.com.anderson17ads.brazilbank.application.command.account.CloseAccountCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
@@ -7,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountHasBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,7 +33,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CloseAccountUseCaseAdapterTest {
 
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
+    private static final CloseAccountCommand COMMAND = new CloseAccountCommand(CUSTOMER_ID, ACCOUNT_ID);
 
     @Mock
     private AccountRepository accountRepository;
@@ -41,6 +46,7 @@ class CloseAccountUseCaseAdapterTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(true);
         UnitOfWork unitOfWork = new UnitOfWork() {
             @Override
             public <T> T execute(Supplier<T> operation) {
@@ -48,7 +54,9 @@ class CloseAccountUseCaseAdapterTest {
                 return operation.get();
             }
         };
-        useCase = new CloseAccountUseCaseAdapter(accountRepository, unitOfWork);
+        useCase = new CloseAccountUseCaseAdapter(
+                accountRepository, new CheckAccountOwnerPolicy(accountRepository), unitOfWork
+        );
     }
 
     @Test
@@ -58,7 +66,7 @@ class CloseAccountUseCaseAdapterTest {
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
-        useCase.execute(ACCOUNT_ID);
+        useCase.execute(COMMAND);
 
         // then
         ArgumentCaptor<Account> saved = ArgumentCaptor.forClass(Account.class);
@@ -73,7 +81,7 @@ class CloseAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("0.01")));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(ACCOUNT_ID)).isInstanceOf(AccountHasBalanceException.class);
+        assertThatThrownBy(() -> useCase.execute(COMMAND)).isInstanceOf(AccountHasBalanceException.class);
 
         verify(accountRepository, never()).save(any());
     }
@@ -84,7 +92,7 @@ class CloseAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(ACCOUNT_ID)).isInstanceOf(AccountNotFoundException.class);
+        assertThatThrownBy(() -> useCase.execute(COMMAND)).isInstanceOf(AccountNotFoundException.class);
 
         verify(accountRepository, never()).save(any());
     }
@@ -94,5 +102,14 @@ class CloseAccountUseCaseAdapterTest {
                 ACCOUNT_ID, AccountNumber.restore("0000000001-8"), Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
+    }
+
+    @Test
+    void shouldNotEvenLockTheAccountWhenItBelongsToSomeoneElse() {
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new CloseAccountCommand(UUID.randomUUID(), ACCOUNT_ID)))
+                .isInstanceOf(AccountNotFoundException.class);
+
+        verify(accountRepository, never()).findByIdWithLock(any());
     }
 }

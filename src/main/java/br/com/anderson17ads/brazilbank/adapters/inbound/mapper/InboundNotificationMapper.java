@@ -18,8 +18,8 @@ public class InboundNotificationMapper {
         );
     }
 
-    public static ListNotificationCommand toListCommand(UUID customerId, int page, int size) {
-        return new ListNotificationCommand(customerId, page, size);
+    public static ListNotificationCommand toListCommand(UUID requesterId, UUID customerId, int page, int size) {
+        return new ListNotificationCommand(requesterId, customerId, page, size);
     }
 
     public static NotificationResponse toResponse(Notification notification) {

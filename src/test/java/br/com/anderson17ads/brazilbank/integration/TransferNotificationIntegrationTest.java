@@ -184,7 +184,7 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
 
     private Transfer transfer(String amount) {
         return createTransferUseCase.execute(
-                new CreateTransferCommand(source, target, new BigDecimal(amount), UUID.randomUUID())
+                new CreateTransferCommand(sender, source, target, new BigDecimal(amount), UUID.randomUUID())
         );
     }
 

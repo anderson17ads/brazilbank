@@ -28,13 +28,13 @@ class ApiFlowIntegrationTest extends IntegrationTest {
     @Test
     void shouldCompleteTheWholeJourneyFromRegistrationToClosing() {
         // registration, login and account opening
-        String customerId = created(post("/customers", "{\"name\": \"Maria Silva\", \"email\": \"Maria@Example.com\", "
+        created(post("/customers", "{\"name\": \"Maria Silva\", \"email\": \"Maria@Example.com\", "
                 + "\"document\": \"529.982.247-25\", \"phone\": \"11987654321\", \"birth_date\": \"1990-05-15\", "
                 + "\"password\": \"my-password-123\"}"));
         JsonNode login = post("/auth/login", "{\"email\": \"maria@example.com\", \"password\": \"my-password-123\"}").getBody();
         restTemplate = clientWithToken(login.get("access_token").asText());
-        String source = created(post("/accounts", accountBody(customerId, "100.00")));
-        String target = created(post("/accounts", accountBody(customerId, "0.00")));
+        String source = created(post("/accounts", accountBody("100.00")));
+        String target = created(post("/accounts", accountBody("0.00")));
 
         // deposit and transfer: the Location header leads to the new resource
         ResponseEntity<JsonNode> deposit = post("/accounts/" + source + "/deposits", "{\"amount\": 50.00}");
@@ -99,7 +99,7 @@ class ApiFlowIntegrationTest extends IntegrationTest {
         return response.getBody().get("id").asText();
     }
 
-    private static String accountBody(String customerId, String balance) {
-        return String.format("{\"customer_id\": \"%s\", \"balance\": %s, \"type\": \"CHECKING\"}", customerId, balance);
+    private static String accountBody(String balance) {
+        return String.format("{\"balance\": %s, \"type\": \"CHECKING\"}", balance);
     }
 }

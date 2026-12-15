@@ -20,12 +20,14 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Documento (`Document`) é um CPF com dígitos verificadores válidos, aceito com ou sem pontuação e gravado só com os 11 dígitos. Clientes cadastrados antes dessa regra mantêm o documento que tinham (por isso não há `CHECK` de formato no banco).
   - Documento é único (`CheckCustomerAlreadyExistsByDocumentPolicy`), garantido também por `UNIQUE` no banco, como o e-mail.
   - CPF é dado pessoal: `Document.toString()` sai mascarado (`***.982.247-**`) e o driver do banco não registra os valores em caso de erro (`logServerErrorDetail: false`).
-- Casos de uso: criar, listar, buscar por id.
+  - Um cliente só consulta os próprios dados (`CheckCustomerAccessPolicy`); qualquer outro id responde 404. Não existe listagem de clientes: ela exporia os dados de todos, e só faria sentido com um perfil de administrador.
+- Casos de uso: criar, buscar por id.
 
 ### Account (conta)
 - Campos: `id (UUID)`, `number (AccountNumber)`, `balance (Money)`, `customerId`, `type (AccountType)`, `createdAt`, `updatedAt`, `deletedAt`, `version` (lock otimista, como rede de segurança).
 - `AccountType`: `CHECKING` (corrente), `SAVINGS` (poupança), `PAYROLL` (salário).
 - Regras:
+  - O dono é o cliente logado (o id vem do token). Só ele lista, movimenta, encerra e vê o extrato da conta (`CheckAccountOwnerPolicy`); para os outros, ela responde 404 como se não existisse. A conta nunca muda de dono.
   - O cliente precisa existir (`CheckCustomerExistsByUuidPolicy`), garantido também por chave estrangeira `accounts.customer_id → customers.id` (indexada).
   - Máximo de 3 contas **abertas** por cliente (`MaxAccountsPerCustomerPolicy`); contas encerradas não contam. A abertura trava a linha do cliente (`SELECT ... FOR UPDATE`) dentro do `UnitOfWork`, então aberturas simultâneas para o mesmo cliente são feitas uma de cada vez e o limite vale mesmo sob concorrência.
   - Número da conta (`AccountNumber`): 10 dígitos e dígito verificador Luhn (ex.: `0000000001-8`), único por `UNIQUE`. O `AccountNumberPolicy` decide de onde ele vem (sequência do banco, `account_number_seq`); o formato e o dígito são do Value Object. Contas antigas mantêm o número no formato anterior (banco nunca renumera conta). A sequência pode ter buracos (aberturas que falham após gerar o número), o que é normal.
@@ -39,7 +41,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Só com saldo **zero** (`AccountHasBalanceException`, 422); o banco também garante (`CHECK (deleted_at IS NULL OR balance = 0)`).
   - Conta encerrada não aceita depósito, saque, transferência (origem ou destino) nem novo encerramento (`AccountClosedException`, 422). O extrato continua disponível.
   - Trava a conta como as demais operações de saldo: encerramento e depósito simultâneos nunca deixam conta encerrada com saldo.
-- Casos de uso: criar, listar, depositar, sacar, encerrar.
+- Casos de uso: criar, listar as do cliente, depositar, sacar, encerrar.
 
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
@@ -55,7 +57,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Movimentação de dinheiro entre duas contas. Imutável: nunca é alterada nem desfeita (estorno seria uma nova transferência no sentido contrário).
 - Campos: `id`, `sourceAccountId`, `targetAccountId`, `amount`, `idempotencyKey`, `createdAt` (marcado pela própria entidade ao nascer).
 - Regras:
-  - Origem e destino precisam existir e ser contas diferentes.
+  - Origem e destino precisam existir e ser contas diferentes. A origem precisa ser do cliente logado; o destino pode ser de qualquer pessoa.
+  - Só quem enviou e quem recebeu consultam a transferência (`CheckTransferParticipantPolicy`); para os outros, 404.
   - Valor segue as regras de saque/depósito (maior que zero, no máximo 2 casas) e não pode passar do saldo da origem.
   - Gravada como um registro em `transfers` e duas transações ligadas por `transfer_id`: `TRANSFER_OUT` na origem e `TRANSFER_IN` no destino, tudo no mesmo `UnitOfWork`.
   - As duas contas são travadas (`SELECT ... FOR UPDATE`) **sempre em ordem crescente de id**, seja qual for o sentido: assim duas transferências opostas (A → B e B → A) não entram em deadlock.
@@ -78,7 +81,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Se o RabbitMQ estiver fora do ar, as transferências continuam funcionando e os eventos esperam na tabela.
 - Uma mensagem pode chegar mais de uma vez (ex.: queda entre enviar e marcar). A repetição não gera outra notificação: o use case consulta antes, e o `UNIQUE (transfer_id, type)` garante sob concorrência.
 - Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais.
-- Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. Cliente inexistente responde 404.
+- Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. O id de outro cliente responde 404.
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
 ### Credential (credencial)
@@ -89,7 +92,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Senha errada e e-mail desconhecido respondem o mesmo 401, em tempo parecido: assim ninguém descobre quem é cliente.
 - Todos os endpoints exigem o token (`Authorization: Bearer <token>`), menos o cadastro, o login e a documentação. Sem token válido, a resposta é 401.
   - O token é aceito se foi assinado com a nossa chave, emitido por esta aplicação e não venceu (com 1 minuto de tolerância para relógios diferentes). O servidor não guarda sessão.
-- O token ainda não limita o acesso: um cliente logado enxerga os dados dos outros (próxima etapa).
+- O id do cliente logado sai do token e chega aos casos de uso pelo `Command`. Ele nunca é lido do corpo ou da URL, que qualquer um pode escrever.
 - Casos de uso: entrar (login).
 
 ### Linguagem ubíqua
@@ -154,10 +157,10 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
    - Dockerfile da aplicação.
-   - Segurança com Spring Security + JWT:
+   - ~~Segurança com Spring Security + JWT:~~ Feito.
      - ~~Cadastro com senha e login.~~ Feito.
      - ~~Exigir o token nos endpoints e no Swagger.~~ Feito.
-     - Cada cliente só acessa o que é seu.
+     - ~~Cada cliente só acessa o que é seu.~~ Feito.
 
 ## Débitos técnicos conhecidos
 

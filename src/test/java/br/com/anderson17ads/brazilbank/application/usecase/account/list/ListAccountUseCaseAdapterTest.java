@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -17,17 +18,20 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ListAccountUseCaseAdapterTest {
 
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
+
     @Mock
     private AccountRepository accountRepository;
 
     @Test
-    void shouldReturnRequestedPageWhenCalled() {
+    void shouldReturnRequestedPageOfTheAccountsOfTheCustomer() {
         // given
         PageResult<Account> page = new PageResult<>(Collections.<Account>emptyList(), 2, 10, 25);
-        when(accountRepository.findAll(2, 10)).thenReturn(page);
+        when(accountRepository.findByCustomerId(CUSTOMER_ID, 2, 10)).thenReturn(page);
 
         // when
-        PageResult<Account> result = new ListAccountUseCaseAdapter(accountRepository).execute(new ListAccountCommand(2, 10));
+        PageResult<Account> result = new ListAccountUseCaseAdapter(accountRepository)
+                .execute(new ListAccountCommand(CUSTOMER_ID, 2, 10));
 
         // then
         assertThat(result).isSameAs(page);

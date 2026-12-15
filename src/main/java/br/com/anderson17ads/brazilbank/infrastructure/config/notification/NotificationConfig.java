@@ -8,7 +8,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.notification.list.Lis
 import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
-import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationFactory;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationRepository;
 import org.springframework.context.annotation.Bean;
@@ -40,9 +40,9 @@ public class NotificationConfig {
 
     @Bean
     public ListNotificationUseCase listNotificationUseCase(
-            CheckCustomerExistsByUuidPolicy checkCustomerExistsByUuidPolicy,
+            CheckCustomerAccessPolicy checkCustomerAccessPolicy,
             NotificationRepository notificationRepository
     ) {
-        return new ListNotificationUseCaseAdapter(checkCustomerExistsByUuidPolicy, notificationRepository);
+        return new ListNotificationUseCaseAdapter(checkCustomerAccessPolicy, notificationRepository);
     }
 }

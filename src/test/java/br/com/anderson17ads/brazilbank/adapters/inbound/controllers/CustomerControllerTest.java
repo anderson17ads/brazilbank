@@ -3,11 +3,10 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 import br.com.anderson17ads.brazilbank.application.command.notification.ListNotificationCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.customer.list.ListCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
-import br.com.anderson17ads.brazilbank.application.command.customer.ListCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.notification.Notification;
@@ -17,6 +16,7 @@ import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlready
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -43,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(LoggedInCustomer.class)
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(CustomerController.class)
 class CustomerControllerTest {
@@ -61,9 +62,6 @@ class CustomerControllerTest {
 
     @MockBean
     private CreateCustomerUseCase createCustomerUseCase;
-
-    @MockBean
-    private ListCustomerUseCase listCustomerUseCase;
 
     @MockBean
     private FindByIdCustomerUseCase findByIdCustomerUseCase;
@@ -86,20 +84,25 @@ class CustomerControllerTest {
                 null,
                 null
         );
-        when(findByIdCustomerUseCase.execute(id)).thenReturn(customer);
+        when(findByIdCustomerUseCase.execute(any(FindByIdCustomerCommand.class))).thenReturn(customer);
 
         // when / then
         mockMvc.perform(get("/customers/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.toString()))
                 .andExpect(jsonPath("$.name").value("Maria Silva"));
+
+        ArgumentCaptor<FindByIdCustomerCommand> command = ArgumentCaptor.forClass(FindByIdCustomerCommand.class);
+        verify(findByIdCustomerUseCase).execute(command.capture());
+        assertThat(command.getValue().getRequesterId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().getCustomerId()).isEqualTo(id);
     }
 
     @Test
     void shouldReturnNotFoundWhenCustomerDoesNotExist() throws Exception {
         // given
         UUID id = UUID.randomUUID();
-        when(findByIdCustomerUseCase.execute(id)).thenThrow(new CustomerNotFoundException(id));
+        when(findByIdCustomerUseCase.execute(any(FindByIdCustomerCommand.class))).thenThrow(new CustomerNotFoundException(id));
 
         // when / then
         mockMvc.perform(get("/customers/{id}", id))
@@ -212,36 +215,12 @@ class CustomerControllerTest {
     @Test
     void shouldReturnUnexpectedErrorWhenAnUnhandledExceptionOccurs() throws Exception {
         // given
-        when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenThrow(new RuntimeException("boom"));
+        when(findByIdCustomerUseCase.execute(any(FindByIdCustomerCommand.class))).thenThrow(new RuntimeException("boom"));
 
         // when / then
-        mockMvc.perform(get("/customers"))
+        mockMvc.perform(get("/customers/{id}", UUID.randomUUID()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500));
-    }
-
-    @Test
-    void shouldReturnPageOfCustomersWithDefaultPaginationWhenListing() throws Exception {
-        // given
-        when(listCustomerUseCase.execute(any(ListCustomerCommand.class))).thenReturn(new PageResult<>(
-                Collections.singletonList(new Customer(
-                        UUID.randomUUID(), "Maria Silva", Email.of("maria.silva@example.com"), Document.of("52998224725"), "11987654321",
-                        LocalDate.of(1990, 5, 15), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
-                )),
-                0, 20, 1
-        ));
-
-        // when / then
-        mockMvc.perform(get("/customers"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content", hasSize(1)))
-                .andExpect(jsonPath("$.content[0].email").value("maria.silva@example.com"))
-                .andExpect(jsonPath("$.total_pages").value(1));
-
-        ArgumentCaptor<ListCustomerCommand> command = ArgumentCaptor.forClass(ListCustomerCommand.class);
-        verify(listCustomerUseCase).execute(command.capture());
-        assertThat(command.getValue().getPage()).isZero();
-        assertThat(command.getValue().getSize()).isEqualTo(20);
     }
 
     @Test
@@ -270,6 +249,7 @@ class CustomerControllerTest {
 
         ArgumentCaptor<ListNotificationCommand> command = ArgumentCaptor.forClass(ListNotificationCommand.class);
         verify(listNotificationUseCase).execute(command.capture());
+        assertThat(command.getValue().getRequesterId()).isEqualTo(LoggedInCustomer.ID);
         assertThat(command.getValue().getCustomerId()).isEqualTo(customerId);
         assertThat(command.getValue().getPage()).isEqualTo(1);
         assertThat(command.getValue().getSize()).isEqualTo(5);
@@ -297,13 +277,13 @@ class CustomerControllerTest {
     }
 
     @Test
-    void shouldReturnBadRequestWhenCustomerPageIsNegative() throws Exception {
+    void shouldReturnBadRequestWhenNotificationPageIsNegative() throws Exception {
         // when / then
-        mockMvc.perform(get("/customers").param("page", "-1"))
+        mockMvc.perform(get("/customers/{id}/notifications", UUID.randomUUID()).param("page", "-1"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("page"))
                 .andExpect(jsonPath("$.errors[0].message").value("Page must be zero or greater"));
 
-        verify(listCustomerUseCase, never()).execute(any());
+        verify(listNotificationUseCase, never()).execute(any());
     }
 }

@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.account.close;
 
-import java.util.UUID;
+import br.com.anderson17ads.brazilbank.application.command.account.CloseAccountCommand;
 
 public interface CloseAccountUseCase {
-    void execute(UUID accountId);
+    void execute(CloseAccountCommand command);
 }

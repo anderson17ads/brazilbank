@@ -7,9 +7,11 @@ import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.Creat
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferRepository;
+import br.com.anderson17ads.brazilbank.domain.transfer.policy.CheckTransferParticipantPolicy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,6 +20,7 @@ public class TransferUseCaseConfig {
     @Bean
     public CreateTransferUseCase createTransferUseCase(
             AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransferRepository transferRepository,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
@@ -26,6 +29,7 @@ public class TransferUseCaseConfig {
     ) {
         return new CreateTransferUseCaseAdapter(
                 accountRepository,
+                checkAccountOwnerPolicy,
                 transferRepository,
                 transactionRepository,
                 transactionFactory,
@@ -35,7 +39,10 @@ public class TransferUseCaseConfig {
     }
 
     @Bean
-    public FindByIdTransferUseCase findByIdTransferUseCase(TransferRepository transferRepository) {
-        return new FindByIdTransferUseCaseAdapter(transferRepository);
+    public FindByIdTransferUseCase findByIdTransferUseCase(
+            TransferRepository transferRepository,
+            CheckTransferParticipantPolicy checkTransferParticipantPolicy
+    ) {
+        return new FindByIdTransferUseCaseAdapter(transferRepository, checkTransferParticipantPolicy);
     }
 }

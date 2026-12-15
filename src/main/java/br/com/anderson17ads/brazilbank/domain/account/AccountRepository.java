@@ -20,10 +20,10 @@ public interface AccountRepository {
     Optional<Account> findByIdWithLock(UUID id);
 
     /**
-     * One page of all accounts, newest first (ties ordered by id, so pages never repeat or skip rows).
+     * One page of the accounts of the customer, newest first (ties ordered by id, so pages never repeat or skip rows).
      */
-    PageResult<Account> findAll(int page, int size);
-    boolean existsById(UUID id);
+    PageResult<Account> findByCustomerId(UUID customerId, int page, int size);
+    boolean existsByIdAndCustomerId(UUID id, UUID customerId);
     /**
      * Number of open (not closed) accounts of the customer.
      */

@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
@@ -19,6 +20,7 @@ import java.util.UUID;
 
 public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
     private final AccountRepository accountRepository;
+    private final CheckAccountOwnerPolicy checkAccountOwnerPolicy;
     private final TransferRepository transferRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionFactory transactionFactory;
@@ -27,6 +29,7 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
 
     public CreateTransferUseCaseAdapter(
             AccountRepository accountRepository,
+            CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransferRepository transferRepository,
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
@@ -34,6 +37,7 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
             UnitOfWork unitOfWork
     ) {
         this.accountRepository = accountRepository;
+        this.checkAccountOwnerPolicy = checkAccountOwnerPolicy;
         this.transferRepository = transferRepository;
         this.transactionRepository = transactionRepository;
         this.transactionFactory = transactionFactory;
@@ -49,6 +53,9 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
                 Money.of(command.getAmount()),
                 command.getIdempotencyKey()
         );
+
+        // Only the source must belong to the customer: money can be sent to anyone.
+        checkAccountOwnerPolicy.validate(transfer.getSourceAccountId(), command.getCustomerId());
 
         return unitOfWork.execute(() -> transferOnce(transfer));
     }

@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.application.command.account.CloseAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.ListAccountCommand;
@@ -29,6 +30,7 @@ import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -60,13 +62,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(LoggedInCustomer.class)
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(AccountController.class)
 class AccountControllerTest {
 
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
     private static final UUID KEY = UUID.randomUUID();
-    private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final UUID CUSTOMER_ID = LoggedInCustomer.ID;
 
     @Autowired
     private MockMvc mockMvc;
@@ -105,6 +108,10 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.customer_id").value(CUSTOMER_ID.toString()))
                 .andExpect(jsonPath("$.type").value("CHECKING"))
                 .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+
+        ArgumentCaptor<CreateAccountCommand> command = ArgumentCaptor.forClass(CreateAccountCommand.class);
+        verify(createAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
     }
 
     @Test
@@ -113,7 +120,7 @@ class AccountControllerTest {
         mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Validation failed"))
-                .andExpect(jsonPath("$.errors", hasSize(3)));
+                .andExpect(jsonPath("$.errors", hasSize(2)));
 
         verify(createAccountUseCase, never()).execute(any());
     }
@@ -135,9 +142,7 @@ class AccountControllerTest {
     @Test
     void shouldReturnBadRequestWhenTypeIsNotAValidAccountType() throws Exception {
         // given
-        String body = String.format(
-                "{\"balance\": 500.00, \"customer_id\": \"%s\", \"type\": \"FOO\"}", CUSTOMER_ID
-        );
+        String body = "{\"balance\": 500.00, \"type\": \"FOO\"}";
 
         // when / then
         mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -189,6 +194,7 @@ class AccountControllerTest {
 
         ArgumentCaptor<ListAccountCommand> command = ArgumentCaptor.forClass(ListAccountCommand.class);
         verify(listAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(command.getValue().getPage()).isEqualTo(1);
         assertThat(command.getValue().getSize()).isEqualTo(5);
     }
@@ -204,9 +210,7 @@ class AccountControllerTest {
     }
 
     private static String validRequestBody() {
-        return String.format(
-                "{\"balance\": 500.00, \"customer_id\": \"%s\", \"type\": \"CHECKING\"}", CUSTOMER_ID
-        );
+        return "{\"balance\": 500.00, \"type\": \"CHECKING\"}";
     }
 
     private static Account persistedAccount() {
@@ -243,6 +247,12 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.amount").value(50.00))
                 .andExpect(jsonPath("$.balance_after").value(550.00))
                 .andExpect(jsonPath("$.created_at").value("2025-09-30 01:07:05"));
+
+        ArgumentCaptor<DepositAccountCommand> command = ArgumentCaptor.forClass(DepositAccountCommand.class);
+        verify(depositAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
@@ -314,6 +324,12 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.type").value("WITHDRAWAL"))
                 .andExpect(jsonPath("$.amount").value(30.00))
                 .andExpect(jsonPath("$.balance_after").value(470.00));
+
+        ArgumentCaptor<WithdrawAccountCommand> command = ArgumentCaptor.forClass(WithdrawAccountCommand.class);
+        verify(withdrawAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
@@ -393,6 +409,7 @@ class AccountControllerTest {
 
         ArgumentCaptor<ListTransactionCommand> command = ArgumentCaptor.forClass(ListTransactionCommand.class);
         verify(listTransactionUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
         assertThat(command.getValue().getPage()).isZero();
         assertThat(command.getValue().getSize()).isEqualTo(20);
@@ -464,6 +481,7 @@ class AccountControllerTest {
 
         ArgumentCaptor<FindByIdTransactionCommand> command = ArgumentCaptor.forClass(FindByIdTransactionCommand.class);
         verify(findByIdTransactionUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
         assertThat(command.getValue().getTransactionId()).isEqualTo(transactionId);
     }
@@ -486,14 +504,17 @@ class AccountControllerTest {
         mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
                 .andExpect(status().isNoContent());
 
-        verify(closeAccountUseCase).execute(ACCOUNT_ID);
+        ArgumentCaptor<CloseAccountCommand> command = ArgumentCaptor.forClass(CloseAccountCommand.class);
+        verify(closeAccountUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
     }
 
     @Test
     void shouldReturnUnprocessableEntityWhenClosingAccountWithBalance() throws Exception {
         // given
         doThrow(new AccountHasBalanceException(ACCOUNT_ID, Money.of("10.00")))
-                .when(closeAccountUseCase).execute(ACCOUNT_ID);
+                .when(closeAccountUseCase).execute(any(CloseAccountCommand.class));
 
         // when / then
         mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
@@ -519,7 +540,7 @@ class AccountControllerTest {
     @Test
     void shouldReturnNotFoundWhenClosingUnknownAccount() throws Exception {
         // given
-        doThrow(new AccountNotFoundException(ACCOUNT_ID)).when(closeAccountUseCase).execute(ACCOUNT_ID);
+        doThrow(new AccountNotFoundException(ACCOUNT_ID)).when(closeAccountUseCase).execute(any(CloseAccountCommand.class));
 
         // when / then
         mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))

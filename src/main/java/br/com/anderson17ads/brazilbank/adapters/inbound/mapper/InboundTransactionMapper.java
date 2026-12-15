@@ -12,20 +12,30 @@ import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import java.util.UUID;
 
 public class InboundTransactionMapper {
-    public static DepositAccountCommand toDepositCommand(UUID accountId, DepositRequest request, UUID idempotencyKey) {
-        return new DepositAccountCommand(accountId, request.getAmount(), idempotencyKey);
+    public static DepositAccountCommand toDepositCommand(
+            UUID customerId,
+            UUID accountId,
+            DepositRequest request,
+            UUID idempotencyKey
+    ) {
+        return new DepositAccountCommand(customerId, accountId, request.getAmount(), idempotencyKey);
     }
 
-    public static WithdrawAccountCommand toWithdrawCommand(UUID accountId, WithdrawalRequest request, UUID idempotencyKey) {
-        return new WithdrawAccountCommand(accountId, request.getAmount(), idempotencyKey);
+    public static WithdrawAccountCommand toWithdrawCommand(
+            UUID customerId,
+            UUID accountId,
+            WithdrawalRequest request,
+            UUID idempotencyKey
+    ) {
+        return new WithdrawAccountCommand(customerId, accountId, request.getAmount(), idempotencyKey);
     }
 
-    public static FindByIdTransactionCommand toFindByIdCommand(UUID accountId, UUID transactionId) {
-        return new FindByIdTransactionCommand(accountId, transactionId);
+    public static FindByIdTransactionCommand toFindByIdCommand(UUID customerId, UUID accountId, UUID transactionId) {
+        return new FindByIdTransactionCommand(customerId, accountId, transactionId);
     }
 
-    public static ListTransactionCommand toListCommand(UUID accountId, int page, int size) {
-        return new ListTransactionCommand(accountId, page, size);
+    public static ListTransactionCommand toListCommand(UUID customerId, UUID accountId, int page, int size) {
+        return new ListTransactionCommand(customerId, accountId, page, size);
     }
 
     public static TransactionResponse toResponse(Transaction transaction) {

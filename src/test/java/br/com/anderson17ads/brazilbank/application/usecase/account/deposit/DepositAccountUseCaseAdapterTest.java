@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class DepositAccountUseCaseAdapterTest {
 
+    private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final UUID ACCOUNT_ID = UUID.randomUUID();
     private static final UUID KEY = UUID.randomUUID();
 
@@ -54,6 +57,7 @@ class DepositAccountUseCaseAdapterTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(true);
         UnitOfWork unitOfWork = new UnitOfWork() {
             @Override
             public <T> T execute(Supplier<T> operation) {
@@ -64,6 +68,7 @@ class DepositAccountUseCaseAdapterTest {
 
         useCase = new DepositAccountUseCaseAdapter(
                 accountRepository,
+                new CheckAccountOwnerPolicy(accountRepository),
                 transactionRepository,
                 new TransactionFactory(),
                 unitOfWork
@@ -77,7 +82,7 @@ class DepositAccountUseCaseAdapterTest {
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
-        Transaction result = useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY));
+        Transaction result = useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY));
 
         // then
         ArgumentCaptor<Account> savedAccount = ArgumentCaptor.forClass(Account.class);
@@ -99,7 +104,7 @@ class DepositAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
                 .isInstanceOf(AccountNotFoundException.class)
                 .hasMessage(String.format("Account %s not found", ACCOUNT_ID));
 
@@ -113,7 +118,7 @@ class DepositAccountUseCaseAdapterTest {
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("-1.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("-1.00"), KEY)))
                 .isInstanceOf(InvalidAmountException.class);
 
         verify(accountRepository, never()).save(any());
@@ -123,7 +128,7 @@ class DepositAccountUseCaseAdapterTest {
     @Test
     void shouldNotLockAccountWhenAmountHasMoreThanTwoDecimalPlaces() {
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("10.001"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("10.001"), KEY)))
                 .isInstanceOf(InvalidAmountException.class)
                 .hasMessage("Amount must have at most 2 decimal places");
 
@@ -142,7 +147,7 @@ class DepositAccountUseCaseAdapterTest {
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(original));
 
         // when
-        Transaction result = useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY));
+        Transaction result = useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY));
 
         // then
         assertThat(result).isSameAs(original);
@@ -165,7 +170,7 @@ class DepositAccountUseCaseAdapterTest {
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(other));
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
+        assertThatThrownBy(() -> useCase.execute(new DepositAccountCommand(CUSTOMER_ID, ACCOUNT_ID, new BigDecimal("50.00"), KEY)))
                 .isInstanceOf(IdempotencyKeyReusedException.class);
 
         verify(accountRepository, never()).save(any());
@@ -177,5 +182,20 @@ class DepositAccountUseCaseAdapterTest {
                 ACCOUNT_ID, AccountNumber.restore("3332ba32-a"), Money.of(balance), UUID.randomUUID(),
                 AccountType.CHECKING, LocalDateTime.now(), null, null, 0L
         );
+    }
+
+    @Test
+    void shouldNotEvenLockTheAccountWhenItBelongsToSomeoneElse() {
+        // given
+        DepositAccountCommand command =
+                new DepositAccountCommand(UUID.randomUUID(), ACCOUNT_ID, new BigDecimal("50.00"), KEY);
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command))
+                .isInstanceOf(AccountNotFoundException.class)
+                .hasMessage(String.format("Account %s not found", ACCOUNT_ID));
+
+        verify(accountRepository, never()).findByIdWithLock(any());
+        assertThat(ranInsideUnitOfWork).isFalse();
     }
 }

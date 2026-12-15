@@ -1,10 +1,12 @@
 package br.com.anderson17ads.brazilbank.application.usecase.customer.findById;
 
+import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
+import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,7 +32,7 @@ class FindByIdCustomerUseCaseAdapterTest {
 
     @BeforeEach
     void setUp() {
-        useCase = new FindByIdCustomerUseCaseAdapter(customerRepository);
+        useCase = new FindByIdCustomerUseCaseAdapter(new CheckCustomerAccessPolicy(), customerRepository);
     }
 
     @Test
@@ -46,7 +49,7 @@ class FindByIdCustomerUseCaseAdapterTest {
         when(customerRepository.findById(id)).thenReturn(Optional.of(customer));
 
         // when
-        Customer result = useCase.execute(id);
+        Customer result = useCase.execute(new FindByIdCustomerCommand(id, id));
 
         // then
         assertThat(result).isSameAs(customer);
@@ -59,8 +62,20 @@ class FindByIdCustomerUseCaseAdapterTest {
         when(customerRepository.findById(id)).thenReturn(Optional.empty());
 
         // when / then
-        assertThatThrownBy(() -> useCase.execute(id))
+        assertThatThrownBy(() -> useCase.execute(new FindByIdCustomerCommand(id, id)))
                 .isInstanceOf(CustomerNotFoundException.class)
                 .hasMessage(String.format("Customer %s not found", id));
+    }
+
+    @Test
+    void shouldAnswerAsIfTheCustomerDidNotExistWhenItIsSomeoneElse() {
+        // given
+        UUID id = UUID.randomUUID();
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new FindByIdCustomerCommand(UUID.randomUUID(), id)))
+                .isInstanceOf(CustomerNotFoundException.class)
+                .hasMessage(String.format("Customer %s not found", id));
+        verifyNoInteractions(customerRepository);
     }
 }

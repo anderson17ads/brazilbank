@@ -4,14 +4,20 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 public class WithdrawAccountCommand {
+    private final UUID customerId;
     private final UUID accountId;
     private final BigDecimal amount;
     private final UUID idempotencyKey;
 
-    public WithdrawAccountCommand(UUID accountId, BigDecimal amount, UUID idempotencyKey) {
+    public WithdrawAccountCommand(UUID customerId, UUID accountId, BigDecimal amount, UUID idempotencyKey) {
+        this.customerId = customerId;
         this.accountId = accountId;
         this.amount = amount;
         this.idempotencyKey = idempotencyKey;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
     }
 
     public UUID getAccountId() {

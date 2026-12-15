@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.application.command.account.CloseAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
@@ -156,19 +157,21 @@ class BalanceConcurrencyIntegrationTest extends IntegrationTest {
     }
 
     private Transaction deposit(UUID account, String amount, UUID key) {
-        return depositAccountUseCase.execute(new DepositAccountCommand(account, new BigDecimal(amount), key));
+        return depositAccountUseCase.execute(new DepositAccountCommand(customerId, account, new BigDecimal(amount), key));
     }
 
     private Transaction withdraw(UUID account, String amount, UUID key) {
-        return withdrawAccountUseCase.execute(new WithdrawAccountCommand(account, new BigDecimal(amount), key));
+        return withdrawAccountUseCase.execute(new WithdrawAccountCommand(customerId, account, new BigDecimal(amount), key));
     }
 
     private Transfer transfer(UUID source, UUID target, String amount, UUID key) {
-        return createTransferUseCase.execute(new CreateTransferCommand(source, target, new BigDecimal(amount), key));
+        return createTransferUseCase.execute(
+                new CreateTransferCommand(customerId, source, target, new BigDecimal(amount), key)
+        );
     }
 
     private UUID close(UUID account) {
-        closeAccountUseCase.execute(account);
+        closeAccountUseCase.execute(new CloseAccountCommand(customerId, account));
         return account;
     }
 }

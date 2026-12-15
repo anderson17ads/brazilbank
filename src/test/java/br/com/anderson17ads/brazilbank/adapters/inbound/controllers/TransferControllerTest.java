@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.command.transfer.FindByIdTransferCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
@@ -10,6 +11,7 @@ import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.InvalidTransferException;
 import br.com.anderson17ads.brazilbank.domain.transfer.exception.TransferNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -34,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(LoggedInCustomer.class)
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(TransferController.class)
 class TransferControllerTest {
@@ -74,6 +77,7 @@ class TransferControllerTest {
 
         ArgumentCaptor<CreateTransferCommand> command = ArgumentCaptor.forClass(CreateTransferCommand.class);
         verify(createTransferUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
         assertThat(command.getValue().getSourceAccountId()).isEqualTo(SOURCE_ID);
         assertThat(command.getValue().getTargetAccountId()).isEqualTo(TARGET_ID);
         assertThat(command.getValue().getAmount()).isEqualByComparingTo("25.00");
@@ -151,7 +155,7 @@ class TransferControllerTest {
     void shouldReturnTransferWhenIdExists() throws Exception {
         // given
         UUID transferId = UUID.randomUUID();
-        when(findByIdTransferUseCase.execute(transferId)).thenReturn(new Transfer(
+        when(findByIdTransferUseCase.execute(any(FindByIdTransferCommand.class))).thenReturn(new Transfer(
                 transferId, SOURCE_ID, TARGET_ID, Money.of("25.00"), KEY, LocalDateTime.of(2025, 9, 30, 1, 7, 5)
         ));
 
@@ -160,13 +164,18 @@ class TransferControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(transferId.toString()))
                 .andExpect(jsonPath("$.source_account_id").value(SOURCE_ID.toString()));
+
+        ArgumentCaptor<FindByIdTransferCommand> command = ArgumentCaptor.forClass(FindByIdTransferCommand.class);
+        verify(findByIdTransferUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().getTransferId()).isEqualTo(transferId);
     }
 
     @Test
     void shouldReturnNotFoundWhenTransferDoesNotExist() throws Exception {
         // given
         UUID transferId = UUID.randomUUID();
-        when(findByIdTransferUseCase.execute(transferId)).thenThrow(new TransferNotFoundException(transferId));
+        when(findByIdTransferUseCase.execute(any(FindByIdTransferCommand.class))).thenThrow(new TransferNotFoundException(transferId));
 
         // when / then
         mockMvc.perform(get("/transfers/{id}", transferId))
