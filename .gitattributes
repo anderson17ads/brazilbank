@@ -1,0 +1,2 @@
+# The Gradle wrapper runs inside the Linux image: with Windows line endings (CRLF) it would fail with "not found".
+gradlew text eol=lf

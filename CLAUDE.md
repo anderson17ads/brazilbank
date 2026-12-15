@@ -28,13 +28,15 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
 | Testcontainers | 1.21 | PostgreSQL descartável nos testes de integração. Não usar a 2.x: ela exige um Jackson mais novo que o do Boot 2.7 |
 | springdoc-openapi | 1.8 | Swagger UI em `/swagger-ui.html`. A 2.x exige Spring Boot 3 |
-| CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` a cada push na `master` e em pull requests |
+| Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
+| CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests |
 
 ## Comandos
 
 ```bash
 docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
+docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)

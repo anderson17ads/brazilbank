@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   brazilbank-postgres:
     image: postgres:14
@@ -11,6 +9,12 @@ services:
       - "${DB_PORT}:5432"
     volumes:
       - brazilbank_data:/var/lib/postgresql/data
+    # Ready = accepting connections, not just started. The API waits for it (see depends_on below).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${DB_DATABASE}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   brazilbank-rabbitmq:
     image: rabbitmq:4.0-management
@@ -26,6 +30,39 @@ services:
       - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
     volumes:
       - brazilbank_rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  # The API itself, built from the Dockerfile. Only starts with the "app" profile:
+  #   docker-compose --profile app up -d --build
+  # Without it, "docker-compose up -d" starts only PostgreSQL and RabbitMQ, for running the API with ./gradlew bootRun.
+  brazilbank-app:
+    build: .
+    image: brazilbank
+    container_name: brazilbank-app
+    profiles: ["app"]
+    depends_on:
+      brazilbank-postgres:
+        condition: service_healthy
+      brazilbank-rabbitmq:
+        condition: service_healthy
+    environment:
+      # Inside Docker, the other services are reached by name and by their internal port.
+      DB_URL: jdbc:postgresql://brazilbank-postgres:5432/${DB_DATABASE}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD}
+      RABBITMQ_HOST: brazilbank-rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      # Empty when missing: the API then refuses to start and says how to create one.
+      JWT_SECRET: ${JWT_SECRET:-}
+      SERVER_PORT: 8080
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
 
 volumes:
   brazilbank_data:

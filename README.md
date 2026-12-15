@@ -29,6 +29,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
 - **JUnit 5**, **Mockito** and **Testcontainers**
+- **Docker** (image of the API)
 - **GitHub Actions** (CI)
 
 ---
@@ -70,6 +71,21 @@ The RabbitMQ management page is at <http://localhost:15672> (user and password `
 ```
 
 Or using IntelliJ, just run the `BrazilbankApplication` class.
+
+### Or run everything with Docker
+The `Dockerfile` builds an image of the API, and the `app` profile of Docker Compose starts it together with PostgreSQL
+and RabbitMQ (same `.env` file, same port):
+```bash
+docker-compose --profile app up -d --build
+```
+The API waits until the database and RabbitMQ are ready before starting. To see its logs:
+`docker logs -f brazilbank-app`. Stop `./gradlew bootRun` first if it is running, since both use the same port.
+
+About the image:
+- **Two stages:** one with the JDK compiles the code; the final image has only the JRE and the jar.
+- **Layers:** libraries and our code are copied separately, so a code change rebuilds only the small last layer.
+- **No root:** the application runs as an unprivileged user.
+- **No secrets inside:** `JWT_SECRET` and the passwords come from environment variables when the container starts.
 
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.

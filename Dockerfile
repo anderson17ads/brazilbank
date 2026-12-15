@@ -1,0 +1,41 @@
+# Image of the Brazil Bank API, built in two stages:
+#   1. build: has the JDK and Gradle, compiles the code and produces the jar.
+#   2. runtime: has only the JRE and the application. Compilers and source code stay out of the final image.
+#
+#   docker build -t brazilbank .
+#
+# The tests are not run here: the CI runs them on every push, with Docker available for the Testcontainers.
+
+FROM eclipse-temurin:8-jdk-jammy AS build
+WORKDIR /workspace
+
+# Dependencies first: this layer is reused while build.gradle does not change, so editing the code
+# does not download everything again.
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
+
+COPY src src
+RUN ./gradlew --no-daemon bootJar
+
+# Splits the jar into layers, from the one that changes least (libraries) to the one that changes most (our code).
+RUN java -Djarmode=layertools -jar build/libs/*.jar extract --destination extracted
+
+
+FROM eclipse-temurin:8-jre-jammy AS runtime
+
+# The application does not need to be root: if someone takes control of it, they get a user without privileges.
+RUN groupadd --system brazilbank && useradd --system --gid brazilbank --no-create-home brazilbank
+
+WORKDIR /app
+COPY --from=build /workspace/extracted/dependencies/ ./
+COPY --from=build /workspace/extracted/spring-boot-loader/ ./
+COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
+COPY --from=build /workspace/extracted/application/ ./
+
+USER brazilbank
+EXPOSE 8080
+
+# Secrets (JWT_SECRET, DB_PASSWORD...) come from environment variables when the container starts, never from the image.
+# MaxRAMPercentage: the heap follows the memory limit of the container, not the memory of the machine.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "org.springframework.boot.loader.JarLauncher"]

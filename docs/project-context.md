@@ -156,7 +156,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
 4. **Qualidade e entrega**
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
-   - Dockerfile da aplicação.
+   - ~~Dockerfile da aplicação.~~ Feito.
    - ~~Segurança com Spring Security + JWT:~~ Feito.
      - ~~Cadastro com senha e login.~~ Feito.
      - ~~Exigir o token nos endpoints e no Swagger.~~ Feito.

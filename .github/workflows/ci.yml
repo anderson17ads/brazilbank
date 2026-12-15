@@ -36,6 +36,10 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
+      # Garante que o Dockerfile continua funcionando (só constrói a imagem, não publica)
+      - name: Build Docker image
+        run: docker build -t brazilbank .
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7

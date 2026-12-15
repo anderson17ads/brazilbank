@@ -1,0 +1,13 @@
+# Only what the Dockerfile copies is needed. Leaving the rest out makes the build faster
+# and keeps secrets (.env) out of the image.
+.env
+.git
+.github
+.gradle
+.idea
+.vscode
+.claude
+build
+out
+docs
+*.md
