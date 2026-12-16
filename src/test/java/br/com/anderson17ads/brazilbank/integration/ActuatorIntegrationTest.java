@@ -10,6 +10,11 @@ import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDateTime;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -75,6 +80,22 @@ class ActuatorIntegrationTest extends IntegrationTest {
                 .contains("application=\"brazilbank\"");
     }
 
+    @Test
+    void shouldReportEventsWaitingInTheOutbox() {
+        // given: two events not sent yet (the scheduler is off in tests), the oldest waiting for 2 minutes,
+        // and one already sent, which must not count
+        givenOutboxEvent(LocalDateTime.now().minusMinutes(2), null);
+        givenOutboxEvent(LocalDateTime.now(), null);
+        givenOutboxEvent(LocalDateTime.now().minusHours(1), LocalDateTime.now().minusHours(1));
+
+        // when
+        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+
+        // then
+        assertThat(metricValue(metrics, "brazilbank_outbox_events_pending")).isEqualTo(2.0);
+        assertThat(metricValue(metrics, "brazilbank_outbox_oldest_pending_age_seconds")).isBetween(119.0, 150.0);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/actuator/env", "/actuator/heapdump", "/actuator/beans", "/actuator/configprops"})
     void shouldNotExposeEndpointsThatRevealSecretsOrMemory(String endpoint) {
@@ -97,5 +118,21 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
     private String management(String path) {
         return "http://localhost:" + managementPort + path;
+    }
+
+    private void givenOutboxEvent(LocalDateTime createdAt, LocalDateTime publishedAt) {
+        jdbcTemplate.update(
+                "INSERT INTO outbox_events (id, type, payload, created_at, published_at) VALUES (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), "transfer.completed", "{}", createdAt, publishedAt
+        );
+    }
+
+    /**
+     * Reads a line like: brazilbank_outbox_events_pending{application="brazilbank",} 2.0
+     */
+    private static double metricValue(String metrics, String name) {
+        Matcher matcher = Pattern.compile("(?m)^" + name + "\\{[^}]*} (\\S+)$").matcher(metrics);
+        assertThat(matcher.find()).as("metric %s", name).isTrue();
+        return Double.parseDouble(matcher.group(1));
     }
 }

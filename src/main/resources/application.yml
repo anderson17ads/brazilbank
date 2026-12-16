@@ -70,6 +70,10 @@ management:
         readiness:
           include: readinessState,db
   metrics:
+    distribution:
+      # Response time buckets, so Prometheus can calculate percentiles (e.g. 95% of requests answered in up to X ms).
+      percentiles-histogram:
+        http.server.requests: true
     tags:
       # Identifies the source when several applications send metrics to the same Prometheus.
       application: ${spring.application.name}

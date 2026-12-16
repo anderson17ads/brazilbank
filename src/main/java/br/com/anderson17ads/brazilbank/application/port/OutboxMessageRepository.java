@@ -10,4 +10,9 @@ public interface OutboxMessageRepository {
     List<OutboxMessage> findPendingWithLock(int limit);
 
     void markAsPublished(List<OutboxMessage> messages);
+
+    /**
+     * Reads only the pending events, without locking them: monitoring never delays the sending.
+     */
+    OutboxBacklog findBacklog();
 }

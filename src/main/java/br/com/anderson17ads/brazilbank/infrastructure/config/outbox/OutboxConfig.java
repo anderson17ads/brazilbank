@@ -6,6 +6,8 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox.Jpa
 import br.com.anderson17ads.brazilbank.application.port.MessagePublisher;
 import br.com.anderson17ads.brazilbank.application.port.OutboxMessageRepository;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCaseAdapter;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -33,5 +35,10 @@ public class OutboxConfig {
             UnitOfWork unitOfWork
     ) {
         return new PublishOutboxMessagesUseCaseAdapter(outboxMessageRepository, messagePublisher, unitOfWork);
+    }
+
+    @Bean
+    public GetOutboxBacklogUseCase getOutboxBacklogUseCase(OutboxMessageRepository outboxMessageRepository) {
+        return new GetOutboxBacklogUseCaseAdapter(outboxMessageRepository);
     }
 }

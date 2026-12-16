@@ -30,6 +30,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Gradle**
 - **JUnit 5**, **Mockito** and **Testcontainers**
 - **Spring Boot Actuator** and **Micrometer** (health and metrics)
+- **Prometheus** and **Grafana** (dashboards and alerts)
 - **Docker** (image of the API)
 - **GitHub Actions** (CI)
 
@@ -101,6 +102,28 @@ the internal network. It must never be published to the internet; the public por
 | `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
 
 Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
+
+### Dashboards and alerts (Prometheus + Grafana)
+```bash
+docker-compose --profile monitoring up -d                 # with the API running via ./gradlew bootRun
+docker-compose --profile app --profile monitoring up -d   # or everything in containers
+```
+- **Grafana** at <http://localhost:3000>: the *Brazil Bank* dashboard opens without login (to edit, user `admin`,
+  password `GRAFANA_PASSWORD` from `.env`). It shows whether the API is up, requests per second, response time
+  (95th percentile), transfers per minute, errors, database connections, memory, the outbox and the DLQ.
+- **Prometheus** at <http://localhost:9090>: collects the metrics every 15 seconds and checks the alerts at
+  [/alerts](http://localhost:9090/alerts).
+
+| Alert | Fires when |
+|---|---|
+| `ApiDown` | Prometheus cannot reach the API for 1 minute |
+| `DeadLetterQueueNotEmpty` | A message failed every attempt and is waiting in a DLQ |
+| `OutboxStalled` | An event has been waiting over 60 s to be sent (usually RabbitMQ is down) |
+| `HighServerErrorRate` | More than 5% of the requests fail with `5xx` for 5 minutes |
+
+Both are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
+(its Prometheus plugin), without any code in the API. Firing alerts are listed in Prometheus; sending them by e-mail
+or Slack would need Alertmanager.
 
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.

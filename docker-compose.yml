@@ -64,6 +64,42 @@ services:
     ports:
       - "${SERVER_PORT:-8080}:8080"
 
+  # Monitoring. Only starts with the "monitoring" profile (can be combined with "app"):
+  #   docker-compose --profile monitoring up -d
+  # Bound to 127.0.0.1: reachable from this machine only.
+  brazilbank-prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: brazilbank-prometheus
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - brazilbank_prometheus_data:/prometheus
+    # Lets Prometheus reach the API started with ./gradlew bootRun (also on Linux, where the name does not exist).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  brazilbank-grafana:
+    image: grafana/grafana:12.1.0
+    container_name: brazilbank-grafana
+    profiles: ["monitoring"]
+    depends_on:
+      - brazilbank-prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      # Anyone who opens the page can see the dashboards (but not change them) without logging in.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/brazilbank.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+
 volumes:
   brazilbank_data:
   brazilbank_rabbitmq_data:
+  brazilbank_prometheus_data:

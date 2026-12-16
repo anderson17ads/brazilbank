@@ -1,0 +1,42 @@
+# Each rule is checked every 15 seconds. "for": how long the condition must last before the alert fires,
+# so a single bad reading does not wake anybody up.
+# Firing alerts are listed at http://localhost:9090/alerts. Sending them to e-mail or Slack needs Alertmanager.
+groups:
+  - name: brazilbank
+    rules:
+      - alert: ApiDown
+        # max: either target (container or bootRun) being up is enough
+        expr: 'max(up{job="brazilbank-api"}) == 0'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot reach the API
+
+      - alert: DeadLetterQueueNotEmpty
+        expr: 'sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.dlq"}) > 0'
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Messages failed every attempt and are waiting in {{ $labels.queue }}'
+
+      - alert: OutboxStalled
+        # Many pending events may be a busy moment; an event waiting for over a minute means sending stopped
+        # (the scheduler runs every 5 seconds). Usually RabbitMQ is down.
+        expr: 'max(brazilbank_outbox_oldest_pending_age_seconds) > 60'
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Events are not being sent to RabbitMQ (oldest waiting for {{ $value }} s)'
+
+      - alert: HighServerErrorRate
+        expr: >-
+          sum(rate(http_server_requests_seconds_count{job="brazilbank-api", status=~"5.."}[5m]))
+          / sum(rate(http_server_requests_seconds_count{job="brazilbank-api"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 5% of the requests are failing with 5xx

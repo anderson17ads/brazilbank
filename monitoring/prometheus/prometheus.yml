@@ -1,0 +1,28 @@
+# Prometheus visits each target every 15 seconds and stores what it reads ("scrape").
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # The API, on its management port. Only one of the two targets is up at a time:
+  # the container (docker-compose --profile app) or ./gradlew bootRun on your machine.
+  - job_name: brazilbank-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["brazilbank-app:8081"]
+        labels:
+          runs_in: docker
+      - targets: ["host.docker.internal:8081"]
+        labels:
+          runs_in: bootRun
+
+  # RabbitMQ measures its own queues: no code in the API is needed to know how many messages are in the DLQ.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    static_configs:
+      - targets: ["brazilbank-rabbitmq:15692"]

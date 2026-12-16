@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEntity, UUID> {
@@ -21,4 +22,13 @@ public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEn
     @Modifying
     @Query("UPDATE JpaOutboxEventEntity e SET e.publishedAt = :publishedAt WHERE e.id IN :ids")
     void markAsPublished(@Param("ids") List<UUID> ids, @Param("publishedAt") LocalDateTime publishedAt);
+
+    /**
+     * Both queries below filter by "published_at IS NULL", so they use the partial index of the pending events
+     * and do not read the history of events already sent.
+     */
+    long countByPublishedAtIsNull();
+
+    @Query("SELECT MIN(e.createdAt) FROM JpaOutboxEventEntity e WHERE e.publishedAt IS NULL")
+    Optional<LocalDateTime> findOldestPendingCreatedAt();
 }

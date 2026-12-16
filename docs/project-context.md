@@ -80,7 +80,8 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   3. O `TransferNotificationListener` chama o `NotifyTransferUseCase`, que grava as duas notificações.
 - Se o RabbitMQ estiver fora do ar, as transferências continuam funcionando e os eventos esperam na tabela.
 - Uma mensagem pode chegar mais de uma vez (ex.: queda entre enviar e marcar). A repetição não gera outra notificação: o use case consulta antes, e o `UNIQUE (transfer_id, type)` garante sob concorrência.
-- Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais.
+- Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais. O alerta `DeadLetterQueueNotEmpty` dispara quando há mensagem nela.
+- Monitoramento do outbox: `brazilbank_outbox_events_pending` (quantos esperam) e `brazilbank_outbox_oldest_pending_age_seconds` (há quanto tempo espera o mais antigo). O alerta `OutboxStalled` olha a idade, não a quantidade: muitos eventos podem ser só um momento de pico, mas um evento esperando mais de 60 s significa que o envio parou.
 - Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. O id de outro cliente responde 404.
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
@@ -154,7 +155,8 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - Cache (Redis) para consultas frequentes.
    - Observabilidade:
      - ~~Actuator: saúde (liveness e readiness) e métricas no formato do Prometheus, numa porta interna.~~ Feito.
-     - Prometheus + Grafana no `docker-compose`, com painel e métricas de negócio (transferências, outbox pendente, DLQ).
+     - ~~Prometheus + Grafana no `docker-compose`, com painel, alertas e métricas de negócio (transferências, outbox pendente, DLQ).~~ Feito.
+     - Alertmanager: enviar os alertas por e-mail ou Slack.
      - Logs estruturados (JSON) e *tracing* (OpenTelemetry).
 4. **Qualidade e entrega**
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
@@ -174,7 +176,7 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 | 36 | Tabela `outbox_events` | Eventos já enviados nunca são apagados | A tabela cresce uma linha por transferência. O índice parcial mantém a busca dos pendentes rápida, mas o espaço só aumenta: apagar periodicamente os enviados há mais de N dias |
-| 37 | `notification.transfer-completed.dlq` | Ninguém é avisado quando uma mensagem cai na DLQ | Uma notificação que falhou fica parada até alguém olhar. Resolver junto com a observabilidade (métrica e alerta) |
+| 37 | Alertas do Prometheus | Os alertas (DLQ com mensagens, outbox parado, API fora, muitos erros 5xx) só aparecem na página do Prometheus e no painel do Grafana | Alguém precisa estar olhando. Falta o Alertmanager, que envia o alerta por e-mail ou Slack |
 | 38 | `POST /auth/login` | Sem limite de tentativas | Alguém pode testar milhares de senhas. O BCrypt deixa cada tentativa lenta, mas falta bloquear ou atrasar após várias falhas |
 | 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |

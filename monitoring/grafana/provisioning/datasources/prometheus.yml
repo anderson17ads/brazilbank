@@ -1,0 +1,11 @@
+# Loaded when Grafana starts: nobody needs to configure the data source by hand.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://brazilbank-prometheus:9090
+    isDefault: true
+    editable: false

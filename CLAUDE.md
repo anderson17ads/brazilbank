@@ -29,6 +29,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Testcontainers | 1.21 | PostgreSQL descartável nos testes de integração. Não usar a 2.x: ela exige um Jackson mais novo que o do Boot 2.7 |
 | springdoc-openapi | 1.8 | Swagger UI em `/swagger-ui.html`. A 2.x exige Spring Boot 3 |
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança |
+| Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
 | Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests |
 
@@ -38,6 +39,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
+docker-compose --profile monitoring up -d    # Prometheus (localhost:9090) e Grafana (localhost:3000)
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
@@ -70,6 +72,7 @@ adapters/
     messages/              Mensagens recebidas, só com os campos que o consumidor usa
     security/              @LoggedInCustomerId — entrega ao controller o id de quem enviou o token
     schedulers/            @Scheduled — só chama um use case de tempos em tempos
+    metrics/               MeterBinder — o "controller" das métricas: o Prometheus pergunta, ele chama um use case
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
@@ -149,6 +152,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Dados pessoais (ex.: CPF) não vão completos para logs nem mensagens de erro: o Value Object mascara no `toString()`; o valor real só sai por `getValue()`.
 - Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, DTOs usam `@ToString.Exclude` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
 - Métricas usam a API do **Micrometer** (`MeterRegistry`), nunca a biblioteca de um fornecedor: o destino (Prometheus, Datadog...) é só uma dependência.
+- Métrica de negócio nova: um `MeterBinder` em `adapters/inbound/metrics` que chama um use case; métrica lida do banco é `Gauge` (calculada só quando o Prometheus coleta). Se ela merecer painel ou alerta, atualizar `monitoring/`.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
 - Cada cliente só acessa o que é seu. O id de quem está logado vem do token (`@LoggedInCustomerId` no controller), **nunca** do corpo ou da URL, e é o primeiro campo do `Command`. Use case que recebe o id de uma conta chama `CheckAccountOwnerPolicy` **antes** de travar ou ler qualquer coisa.
 - Recurso de outra pessoa responde **404**, igual ao que não existe (nunca 403, que confirmaria a existência). O `OwnershipIntegrationTest` tenta, como outro cliente, todas as rotas com `{id}`; rota com um tipo novo de recurso precisa ser ensinada a ele.

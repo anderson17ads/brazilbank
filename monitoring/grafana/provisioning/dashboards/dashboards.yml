@@ -1,0 +1,11 @@
+# Loads every dashboard (JSON) in the folder below. Edit the JSON in the repository, not in the browser:
+# changes made in the browser are lost when the container is recreated.
+apiVersion: 1
+
+providers:
+  - name: brazilbank
+    folder: Brazil Bank
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
