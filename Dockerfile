@@ -33,6 +33,12 @@ COPY --from=build /workspace/extracted/spring-boot-loader/ ./
 COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/extracted/application/ ./
 
+# Logs in JSON, one object per line. The banner and the SQL of show-sql would break that format:
+# they are printed straight to the console, skipping the logger.
+ENV LOG_FORMAT=json \
+    SPRING_MAIN_BANNER_MODE=off \
+    SPRING_JPA_SHOW_SQL=false
+
 USER brazilbank
 # 8080: the API. 8081: health and metrics, only for the internal network (never publish it to the internet).
 EXPOSE 8080 8081

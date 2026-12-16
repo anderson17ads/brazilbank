@@ -41,6 +41,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
+    // Logs em JSON (LOG_FORMAT=json). A 7.3+ exige Logback 1.3; o Boot 2.7 usa a 1.2
+    implementation 'net.logstash.logback:logstash-logback-encoder:7.2'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 

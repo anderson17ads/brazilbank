@@ -31,6 +31,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **JUnit 5**, **Mockito** and **Testcontainers**
 - **Spring Boot Actuator** and **Micrometer** (health and metrics)
 - **Prometheus** and **Grafana** (dashboards and alerts)
+- **Logback** with **logstash-logback-encoder** (JSON logs)
 - **Docker** (image of the API)
 - **GitHub Actions** (CI)
 
@@ -124,6 +125,20 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 Both are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. Firing alerts are listed in Prometheus; sending them by e-mail
 or Slack would need Alertmanager.
+
+### Logs
+Every request gets an id, returned in the `X-Request-Id` header and written in every log line of that request.
+If the caller sends its own `X-Request-Id` (letters, digits, `.`, `_`, `-`, up to 64 characters), it is kept.
+Each request also writes one access line, without the query string or the body:
+```
+2025-09-30 10:15:02.331  INFO [3e33de35-...] b.c.a.b.a.i.logging.RequestIdFilter : method=POST path=/transfers status=201 duration_ms=22
+```
+The format is chosen by `LOG_FORMAT`: `text` (default, as above) or `json`, used by the Docker image. In JSON each
+value is a field of its own, so log tools can filter by `request_id`, `status` or `level` without parsing text:
+```json
+{"@timestamp":"2025-09-30T10:15:02.331Z","level":"INFO","message":"method=POST path=/transfers status=201 duration_ms=22","request_id":"3e33de35-...","method":"POST","path":"/transfers","status":201,"duration_ms":22,"application":"brazilbank"}
+```
+The notification consumer has no HTTP request: its lines carry the `transfer_id` instead.
 
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.

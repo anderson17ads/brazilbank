@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Two formats for the same logs, chosen by the LOG_FORMAT environment variable:
+    text (default): one readable line per event, for ./gradlew bootRun.
+    json: one JSON object per line, for containers. Tools like Loki, Elasticsearch or Datadog read each field
+          (level, request_id, status...) without guessing, so "all errors of request X" is a simple filter.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <appender name="text" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%X{request_id:-}%X{transfer_id:-}] %-40.40logger{39} : %m%n%wEx</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <appender name="json" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- MDC values (request_id, transfer_id) become fields of their own -->
+            <customFields>{"application":"brazilbank"}</customFields>
+            <fieldNames>
+                <version>[ignore]</version>
+                <levelValue>[ignore]</levelValue>
+            </fieldNames>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="${LOG_FORMAT:-text}"/>
+    </root>
+</configuration>

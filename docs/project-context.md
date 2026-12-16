@@ -157,7 +157,8 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Actuator: saúde (liveness e readiness) e métricas no formato do Prometheus, numa porta interna.~~ Feito.
      - ~~Prometheus + Grafana no `docker-compose`, com painel, alertas e métricas de negócio (transferências, outbox pendente, DLQ).~~ Feito.
      - Alertmanager: enviar os alertas por e-mail ou Slack.
-     - Logs estruturados (JSON) e *tracing* (OpenTelemetry).
+     - ~~Logs estruturados (JSON), com `request_id` por requisição e log de acesso.~~ Feito.
+     - *Tracing* (OpenTelemetry): seguir uma transferência da requisição HTTP até a notificação, passando pelo outbox e pelo RabbitMQ.
 4. **Qualidade e entrega**
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
@@ -191,5 +192,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`, `Document`).
 - **Testes de integração em tarefa própria do Gradle** (`integrationTest`, separada por `@Tag`): `./gradlew test` continua rápido e sem Docker; `./gradlew build` e o CI rodam tudo.
 - **Observabilidade com Micrometer, não com o agente de um fornecedor**: o código mede uma vez e o destino é trocado por dependência (`micrometer-registry-prometheus` hoje; Datadog ou New Relic seriam outro *registry*). Prometheus + Grafana rodam de graça no `docker-compose`, para quem clonar o projeto.
+- **Logs em JSON no container, texto no desenvolvimento**: o mesmo log, dois formatos (`LOG_FORMAT`). Em JSON cada valor é um campo, e ferramentas como Loki, Elasticsearch ou Datadog filtram sem interpretar texto. O `request_id` é aceito do cliente (ex.: um gateway) só se for curto e simples, para ninguém forjar linhas de log.
 - **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.
