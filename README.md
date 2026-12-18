@@ -14,6 +14,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
+- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
 - Lombok to reduce boilerplate code
@@ -190,7 +191,9 @@ Sending is simulated: the notification is recorded in the `notifications` table 
 
 ---
 
-## 💰 Savings yield (Spring Batch)
+## 🗓 Batch jobs (Spring Batch)
+
+### Savings yield
 
 Every open savings account earns a yield for each day, about 0.5% a month (`savings.yield.daily-rate`).
 The `savingsYieldJob` pays it after the day ends:
@@ -214,6 +217,18 @@ scheduler, every hour ──► which days are still owed? (up to yesterday, at 
   on the next run.
 - The yield appears in the [statement](#account-statement) as a `YIELD` transaction, with the day it refers to in
   `yield_date`. The run history (status, accounts read, duration) is kept in the `batch_*` tables.
+
+### Cleanup
+
+Every day at 03:15 the `cleanupJob` deletes what is no longer needed, so no table grows forever:
+
+| Table | What is deleted |
+|---|---|
+| `outbox_events` | Events sent more than 7 days ago (pending events are never deleted) |
+| `login_attempts` | Rows neither locked nor counting recent failures (they change nothing) |
+| `batch_*` | Job runs finished more than 90 days ago |
+
+Rows are deleted 1000 at a time, each batch in its own short transaction, so the tables stay available while it runs.
 
 ---
 

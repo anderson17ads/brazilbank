@@ -10,10 +10,15 @@ import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOut
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCaseAdapter;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
+
+import java.time.Duration;
 
 @Configuration
 @EnableScheduling
@@ -40,5 +45,13 @@ public class OutboxConfig {
     @Bean
     public GetOutboxBacklogUseCase getOutboxBacklogUseCase(OutboxMessageRepository outboxMessageRepository) {
         return new GetOutboxBacklogUseCaseAdapter(outboxMessageRepository);
+    }
+
+    @Bean
+    public PurgePublishedOutboxEventsUseCase purgePublishedOutboxEventsUseCase(
+            OutboxMessageRepository outboxMessageRepository,
+            @Value("${cleanup.outbox-retention}") Duration retention
+    ) {
+        return new PurgePublishedOutboxEventsUseCaseAdapter(outboxMessageRepository, retention);
     }
 }

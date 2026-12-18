@@ -39,6 +39,11 @@ public class JpaOutboxMessageRepositoryAdapter implements OutboxMessageRepositor
         );
     }
 
+    @Override
+    public int deletePublishedBefore(LocalDateTime publishedBefore, int limit) {
+        return jpaOutboxEventRepository.deletePublishedBefore(publishedBefore, limit);
+    }
+
     private static OutboxMessage toMessage(JpaOutboxEventEntity entity) {
         return new OutboxMessage(entity.getId(), entity.getType(), entity.getPayload());
     }

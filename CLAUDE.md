@@ -74,7 +74,7 @@ adapters/
     messages/              Mensagens recebidas, só com os campos que o consumidor usa
     security/              @LoggedInCustomerId — entrega ao controller o id de quem enviou o token
     schedulers/            @Scheduled — só chama um use case (ou dispara um job) de tempos em tempos
-    batch/                 Spring Batch — leitor e escritor do job só chamam use cases; o launcher decide quais dias rodar
+    batch/                 Spring Batch — leitor, escritor e tasklets só chamam use cases; JobStarter dispara qualquer job
     logging/               RequestIdFilter — id de cada requisição (X-Request-Id) no log e log de acesso
     metrics/               MeterBinder — o "controller" das métricas: o Prometheus pergunta, ele chama um use case
   outbound/                O que a aplicação chama (banco)
@@ -170,6 +170,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Exceção lançada **dentro** do `unitOfWork` desfaz tudo o que ele gravou. Se algo precisa ficar gravado mesmo quando a operação falha (ex.: a tentativa de login errada), o `unitOfWork` devolve o resultado como valor e a exceção é lançada depois (ver `LoginUseCaseAdapter`).
 - Job do Spring Batch é adaptador de entrada: o leitor e o escritor só chamam use cases, e a regra fica no domínio. O que identifica a execução (ex.: o dia) é parâmetro do job, para o Spring Batch recusar repetir o que já terminou.
 - Todo item de um job é **idempotente** (ex.: um rendimento por conta e por dia, com `UNIQUE`): um job reiniciado, ou rodando em duas instâncias, nunca aplica o mesmo item duas vezes. O leitor guarda a posição no `ExecutionContext` (`update`), para o reinício continuar do último bloco gravado; leitura sempre por *keyset* ("depois do id X"), nunca por *offset*.
+- Apagar ou alterar muitas linhas (limpeza, migração de dados): sempre em **lotes**, uma transação curta por lote (`PurgeTasklet`), nunca um `DELETE` de tudo de uma vez, que trava a tabela e demora a desfazer se falhar. No PostgreSQL: `DELETE ... WHERE id IN (SELECT id ... LIMIT n)`.
 - Use case chamado pelo próprio banco (job, agendador), e não por um cliente, não tem `customerId` no `Command` nem chama `CheckAccountOwnerPolicy`.
 - Adapter que traduz violação de `UNIQUE` usa `saveAndFlush`: dentro de um `unitOfWork`, o `save` só enviaria o `INSERT` no fim da transação, fora do alcance do `catch`.
 - Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.

@@ -4,6 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaOutboxEvent
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
@@ -22,6 +23,19 @@ public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEn
     @Modifying
     @Query("UPDATE JpaOutboxEventEntity e SET e.publishedAt = :publishedAt WHERE e.id IN :ids")
     void markAsPublished(@Param("ids") List<UUID> ids, @Param("publishedAt") LocalDateTime publishedAt);
+
+    /**
+     * PostgreSQL has no "DELETE ... LIMIT": the subquery picks the batch, using the partial index of the events
+     * already sent (V28). A small batch keeps each transaction short and the table available.
+     */
+    @Modifying
+    @Transactional
+    @Query(
+            value = "DELETE FROM outbox_events WHERE id IN (SELECT id FROM outbox_events "
+                    + "WHERE published_at < :publishedBefore ORDER BY published_at LIMIT :limit)",
+            nativeQuery = true
+    )
+    int deletePublishedBefore(@Param("publishedBefore") LocalDateTime publishedBefore, @Param("limit") int limit);
 
     /**
      * Both queries below filter by "published_at IS NULL", so they use the partial index of the pending events

@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.port;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface OutboxMessageRepository {
@@ -15,4 +16,12 @@ public interface OutboxMessageRepository {
      * Reads only the pending events, without locking them: monitoring never delays the sending.
      */
     OutboxBacklog findBacklog();
+
+    /**
+     * Deletes up to {@code limit} messages sent before {@code publishedBefore}, oldest first.
+     * Pending messages are never deleted.
+     *
+     * @return how many were deleted; fewer than the limit means there are no more
+     */
+    int deletePublishedBefore(LocalDateTime publishedBefore, int limit);
 }

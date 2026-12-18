@@ -10,6 +10,8 @@ import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
@@ -50,5 +52,12 @@ public class AuthConfig {
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, accessTokenIssuer,
                 unitOfWork
         );
+    }
+
+    @Bean
+    public PurgeInactiveLoginAttemptsUseCase purgeInactiveLoginAttemptsUseCase(
+            LoginAttemptsRepository loginAttemptsRepository
+    ) {
+        return new PurgeInactiveLoginAttemptsUseCaseAdapter(loginAttemptsRepository);
     }
 }

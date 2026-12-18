@@ -42,6 +42,14 @@ public class LoginAttempts {
     }
 
     /**
+     * Neither locked nor counting failures: the row holds nothing worth keeping, and an e-mail without a row
+     * behaves exactly the same ({@link #none}). The cleanup job deletes these rows.
+     */
+    public boolean isInactiveAt(LocalDateTime now) {
+        return !isLockedAt(now) && (firstFailureAt == null || !now.isBefore(firstFailureAt.plus(FAILURE_WINDOW)));
+    }
+
+    /**
      * How long until the lock ends. Zero when not locked.
      */
     public Duration remainingLockAt(LocalDateTime now) {

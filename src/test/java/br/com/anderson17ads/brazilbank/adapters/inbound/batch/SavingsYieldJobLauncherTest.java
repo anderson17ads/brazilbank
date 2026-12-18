@@ -11,9 +11,6 @@ import org.springframework.batch.core.Job;
 import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
-import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
-import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -46,7 +43,7 @@ class SavingsYieldJobLauncherTest {
 
     @BeforeEach
     void setUp() {
-        launcher = new SavingsYieldJobLauncher(jobLauncher, job, history);
+        launcher = new SavingsYieldJobLauncher(new JobStarter(jobLauncher), job, history);
     }
 
     @Test
@@ -112,30 +109,6 @@ class SavingsYieldJobLauncherTest {
 
         // then
         assertThat(launchedDates()).containsExactly("2026-12-15");
-    }
-
-    @Test
-    void shouldAnswerCompletedWhenTheDayWasAlreadyPaid() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenThrow(new JobInstanceAlreadyCompleteException("done"));
-
-        assertThat(launcher.launch(LocalDate.of(2026, 12, 17))).isEqualTo(BatchStatus.COMPLETED);
-    }
-
-    @Test
-    void shouldAnswerStartedWhenAnotherRunIsPayingTheDay() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenThrow(new JobExecutionAlreadyRunningException("running"));
-
-        assertThat(launcher.launch(LocalDate.of(2026, 12, 17))).isEqualTo(BatchStatus.STARTED);
-    }
-
-    @Test
-    void shouldAnswerUnknownWhenTheRunCouldNotBeCreated() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
-                .thenThrow(new DuplicateKeyException("another instance created it first"));
-
-        assertThat(launcher.launch(LocalDate.of(2026, 12, 17))).isEqualTo(BatchStatus.UNKNOWN);
     }
 
     private void givenEveryRunEndsWith(BatchStatus status) throws Exception {

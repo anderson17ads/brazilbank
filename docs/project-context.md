@@ -56,6 +56,15 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Monitoramento: `brazilbank_savings_yield_behind_days` (dias devidos) e o alerta `SavingsYieldLate`.
 - Casos de uso: criar, listar as do cliente, depositar, sacar, encerrar, pagar o rendimento do dia (job), listar as contas que rendem (job).
 
+### Limpeza (`cleanupJob`)
+- Todo dia às 03:15, apaga o que já não serve, tabela por tabela (um *step* cada):
+  1. `outbox_events` enviados há mais de 7 dias (índice parcial `outbox_events_published_at_idx`, V28).
+  2. `login_attempts` inativas.
+  3. Histórico do Spring Batch (`batch_*`) de execuções terminadas há mais de 90 dias. Execuções em andamento nunca.
+- Apaga em lotes de 1.000 (`cleanup.batch-size`), cada lote numa transação curta.
+- Roda no máximo uma vez por dia (o dia é o parâmetro do job). Um dia que falha não é repetido: no dia seguinte, tudo o que estiver velho é apagado, inclusive o que ficou para trás (apagar de novo não faz mal).
+- Casos de uso: apagar eventos enviados, apagar tentativas de login inativas.
+
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
 - Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência), `idempotencyKey` (só em depósitos e saques), `yieldDate` (só em rendimentos: o dia a que se refere).
@@ -95,6 +104,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Uma mensagem pode chegar mais de uma vez (ex.: queda entre enviar e marcar). A repetição não gera outra notificação: o use case consulta antes, e o `UNIQUE (transfer_id, type)` garante sob concorrência.
 - Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais. O alerta `DeadLetterQueueNotEmpty` dispara quando há mensagem nela.
 - Monitoramento do outbox: `brazilbank_outbox_events_pending` (quantos esperam) e `brazilbank_outbox_oldest_pending_age_seconds` (há quanto tempo espera o mais antigo). O alerta `OutboxStalled` olha a idade, não a quantidade: muitos eventos podem ser só um momento de pico, mas um evento esperando mais de 60 s significa que o envio parou.
+- Limpeza: eventos enviados há mais de 7 dias são apagados pelo job de limpeza (`cleanup.outbox-retention`). Os pendentes nunca são apagados.
 - Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. O id de outro cliente responde 404.
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
@@ -106,6 +116,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Senha errada e e-mail desconhecido respondem o mesmo 401, em tempo parecido: assim ninguém descobre quem é cliente.
   - Limite de tentativas (`LoginAttempts`): 5 falhas com o mesmo e-mail em 15 minutos travam o e-mail por 15 minutos. Durante a trava, nem a senha certa entra (senão o chute continuaria) e a resposta é 429 com `Retry-After`. Um login certo zera as falhas.
   - A trava vale igual para e-mails que não são clientes, então não revela quem é cliente. A tabela `login_attempts` guarda o SHA-256 do e-mail, nunca o e-mail.
+  - Linhas inativas (sem trava e sem falhas dentro da janela, `LoginAttempts.isInactiveAt`) são apagadas pelo job de limpeza: um e-mail sem linha se comporta igual, então apagar não enfraquece o limite. A limpeza pula as linhas que um login está usando (`SKIP LOCKED`); se apagar uma linha entre o `INSERT` e o lock de um login, o login a cria de novo.
   - Tentativas simultâneas com o mesmo e-mail travam a linha (`SELECT ... FOR UPDATE`) e esperam a vez: cada falha é contada. A falha é gravada antes de o erro ser lançado, fora do `UnitOfWork`; lançado dentro dele, desfaria a própria contagem.
 - Todos os endpoints exigem o token (`Authorization: Bearer <token>`), menos o cadastro, o login e a documentação. Sem token válido, a resposta é 401.
   - O token é aceito se foi assinado com a nossa chave, emitido por esta aplicação e não venceu (com 1 minuto de tolerância para relógios diferentes). O servidor não guarda sessão.
@@ -173,7 +184,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Consulta das notificações pela API (`GET /customers/{id}/notifications`).~~ Feito.
    - Processamento em lote com **Spring Batch**:
      - ~~Rendimento diário da poupança, em blocos, com reinício de onde parou.~~ Feito.
-     - Limpeza periódica (outbox enviado, `login_attempts`, histórico do batch), como novos jobs.
+     - ~~Limpeza periódica (outbox enviado, `login_attempts`, histórico do batch).~~ Feito (`cleanupJob`).
      - Fechamento de fatura (quando houver cartão).
    - Cache (Redis) para consultas frequentes.
    - Observabilidade:
@@ -199,15 +210,13 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 |---|---|---|---|
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
-| 36 | Tabela `outbox_events` | Eventos já enviados nunca são apagados | A tabela cresce uma linha por transferência. O índice parcial mantém a busca dos pendentes rápida, mas o espaço só aumenta: apagar periodicamente os enviados há mais de N dias |
 | 37 | Alertas do Prometheus | Os alertas (DLQ com mensagens, outbox parado, API fora, muitos erros 5xx) só aparecem na página do Prometheus e no painel do Grafana | Alguém precisa estar olhando. Falta o Alertmanager, que envia o alerta por e-mail ou Slack |
 | 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
 | 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
-| 43 | Tabela `login_attempts` | Linhas de e-mails que nunca acertaram a senha não são apagadas | Um atacante que testa muitos e-mails deixa uma linha por e-mail. Apagar periodicamente as linhas sem trava e com a última falha há mais de 15 minutos |
 | 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
-| 45 | Tabelas `batch_*` | O histórico de execuções do Spring Batch nunca é apagado | Uma linha por dia e por *step*: cresce devagar, mas cresce. Apagar execuções concluídas há mais de N dias (o último dia pago precisa ficar) |
 | 46 | Job do rendimento | Dias com mais de 7 dias de atraso não são pagos sozinhos, e não há como disparar um dia específico | Se a API ficar fora mais de uma semana, ou um dia falhar por mais tempo, alguém precisa rodar `SavingsYieldJobLauncher.launch(dia)` à mão. Falta um gatilho de administrador (endpoint protegido ou linha de comando) |
+| 47 | Job de limpeza | Não há alerta quando ele falha | Uma falha só aparece no log (`Could not run the cleanup job`). As tabelas crescem devagar, então não é urgente, mas ninguém fica sabendo. Uma métrica de "dias desde a última limpeza", como a do rendimento, resolveria |
 
 ## Decisões de arquitetura (ADR resumido)
 
@@ -221,5 +230,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Observabilidade com Micrometer, não com o agente de um fornecedor**: o código mede uma vez e o destino é trocado por dependência (`micrometer-registry-prometheus` hoje; Datadog ou New Relic seriam outro *registry*). Prometheus + Grafana rodam de graça no `docker-compose`, para quem clonar o projeto.
 - **Logs em JSON no container, texto no desenvolvimento**: o mesmo log, dois formatos (`LOG_FORMAT`). Em JSON cada valor é um campo, e ferramentas como Loki, Elasticsearch ou Datadog filtram sem interpretar texto. O `request_id` é aceito do cliente (ex.: um gateway) só se for curto e simples, para ninguém forjar linhas de log.
 - **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
+- **Limpeza com *tasklet*, rendimento com *chunk***: o rendimento lê itens (contas) e processa cada um, então usa *chunk* (ler, escrever, gravar a posição). A limpeza não tem item para ler, só "apague o próximo lote": é uma *tasklet* repetida até devolver menos linhas que o limite. Nos dois casos, cada repetição é uma transação curta: apagar um milhão de linhas vira mil transações de mil, em vez de uma que trava a tabela por minutos.
 - **Spring Batch como adaptador de entrada**: o job é mais um "controller", como o listener do RabbitMQ: o leitor e o escritor só chamam casos de uso (listar as contas que rendem, pagar o rendimento de uma conta). A regra fica no domínio, testável sem o Spring Batch; o Spring Batch cuida do que é dele: blocos, transação por bloco, histórico e reinício. As tabelas dele vêm de uma migration (V26), como o resto do schema.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

@@ -40,6 +40,7 @@ import java.util.UUID;
                 "outbox.scheduler.enabled=false",
                 // Tests launch the savings yield job themselves, for the day they choose
                 "savings.yield.scheduler.enabled=false",
+                "cleanup.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789"
         }
 )

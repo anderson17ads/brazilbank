@@ -65,6 +65,18 @@ savings:
       # Every hour at minute 5: pays yesterday once it has ended, and retries a failed or missed day.
       cron: "0 5 * * * *"
 
+cleanup:
+  # Rows deleted per database transaction: short transactions keep the tables available while the job runs.
+  batch-size: 1000
+  # Sent events are kept for a while to investigate problems ("was this notification sent?").
+  outbox-retention: 7d
+  # Spring Batch run history (status, counts, parameters of each run).
+  batch-history-retention: 90d
+  scheduler:
+    enabled: true
+    # Every day at 03:15, a quiet hour.
+    cron: "0 15 3 * * *"
+
 management:
   server:
     # Health and metrics answer on their own port, which stays inside the internal network (Docker, Kubernetes).

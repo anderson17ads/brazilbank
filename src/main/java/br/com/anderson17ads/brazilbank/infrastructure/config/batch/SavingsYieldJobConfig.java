@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.batch;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStarter;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldAccountReader;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobHistory;
@@ -8,11 +9,10 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldElig
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
-import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.batch.core.configuration.annotation.JobBuilderFactory;
 import org.springframework.batch.core.configuration.annotation.StepBuilderFactory;
 import org.springframework.batch.core.configuration.annotation.StepScope;
-import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +25,6 @@ import java.util.UUID;
  * The savings yield job: one step that reads open savings accounts in chunks and pays each one the yield of the day.
  */
 @Configuration
-@EnableBatchProcessing
 public class SavingsYieldJobConfig {
     private static final String YIELD_DATE_PARAMETER = "#{jobParameters['" + SavingsYieldJobLauncher.YIELD_DATE + "']}";
 
@@ -83,10 +82,10 @@ public class SavingsYieldJobConfig {
 
     @Bean
     public SavingsYieldJobLauncher savingsYieldJobLauncher(
-            JobLauncher jobLauncher,
-            Job savingsYieldJob,
+            JobStarter jobStarter,
+            @Qualifier("savingsYieldJob") Job savingsYieldJob,
             SavingsYieldJobHistory savingsYieldJobHistory
     ) {
-        return new SavingsYieldJobLauncher(jobLauncher, savingsYieldJob, savingsYieldJobHistory);
+        return new SavingsYieldJobLauncher(jobStarter, savingsYieldJob, savingsYieldJobHistory);
     }
 }

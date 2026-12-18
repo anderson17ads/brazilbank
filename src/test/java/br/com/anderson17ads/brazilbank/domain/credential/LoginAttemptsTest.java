@@ -82,6 +82,28 @@ class LoginAttemptsTest {
         assertThat(attempts.getFirstFailureAt()).isEqualTo(later);
     }
 
+    @Test
+    void shouldBeInactiveWithoutFailuresNorLock() {
+        assertThat(LoginAttempts.none(EMAIL).isInactiveAt(NOW)).isTrue();
+    }
+
+    @Test
+    void shouldBeActiveWhileCountingFailuresAndInactiveWhenTheWindowEnds() {
+        LoginAttempts attempts = LoginAttempts.none(EMAIL);
+        attempts.registerFailureAt(NOW);
+
+        assertThat(attempts.isInactiveAt(NOW.plusMinutes(14))).isFalse();
+        assertThat(attempts.isInactiveAt(NOW.plusMinutes(15))).isTrue();
+    }
+
+    @Test
+    void shouldBeActiveWhileLockedAndInactiveWhenTheLockEnds() {
+        LoginAttempts attempts = new LoginAttempts(EMAIL, 0, null, NOW.plusMinutes(10));
+
+        assertThat(attempts.isInactiveAt(NOW)).isFalse();
+        assertThat(attempts.isInactiveAt(NOW.plusMinutes(10))).isTrue();
+    }
+
     private static void failTimes(LoginAttempts attempts, int times, LocalDateTime at) {
         for (int i = 0; i < times; i++) {
             attempts.registerFailureAt(at);
