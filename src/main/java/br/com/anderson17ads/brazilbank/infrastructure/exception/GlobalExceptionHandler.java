@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
@@ -51,6 +52,19 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(InvalidCredentialsException e) {
         return buildDomainErrorResponse(e, HttpStatus.UNAUTHORIZED);
+    }
+
+    /**
+     * Retry-After tells the client, in seconds, when it may try again.
+     */
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyLoginAttemptsException(TooManyLoginAttemptsException e) {
+        long retryAfterSeconds = Math.max(1, (e.getRetryAfter().toMillis() + 999) / 1000);
+
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
+                .body(ErrorMapper.toResponse(e, HttpStatus.TOO_MANY_REQUESTS));
     }
 
     @ExceptionHandler(DomainException.class)

@@ -76,7 +76,8 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers");
+        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers, "
+                + "login_attempts");
     }
 
     protected UUID givenCustomer() {

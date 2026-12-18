@@ -40,3 +40,11 @@ groups:
           severity: critical
         annotations:
           summary: More than 5% of the requests are failing with 5xx
+
+      - alert: ManyLoginLockouts
+        # A few locks are people who forgot the password; many at once look like someone guessing passwords.
+        expr: 'sum(increase(http_server_requests_seconds_count{job="brazilbank-api", uri="/auth/login", status="429"}[5m])) > 20'
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Many login attempts refused for locked e-mails in the last 5 minutes ({{ $value }})'

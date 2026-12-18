@@ -4,7 +4,10 @@ import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -67,6 +70,22 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"600000, 600", "1500, 2", "10, 1"})
+    void shouldReturnTooManyRequestsWithSecondsToWaitRoundedUpWhenEmailIsLocked(long remainingMillis, String retryAfter)
+            throws Exception {
+        // given
+        when(loginUseCase.execute(any(LoginCommand.class)))
+                .thenThrow(new TooManyLoginAttemptsException(Duration.ofMillis(remainingMillis)));
+
+        // when / then
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", retryAfter))
+                .andExpect(jsonPath("$.status").value(429))
+                .andExpect(jsonPath("$.message").value("Too many failed login attempts. Try again later."));
     }
 
     @Test

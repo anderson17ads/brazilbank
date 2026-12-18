@@ -121,6 +121,7 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `DeadLetterQueueNotEmpty` | A message failed every attempt and is waiting in a DLQ |
 | `OutboxStalled` | An event has been waiting over 60 s to be sent (usually RabbitMQ is down) |
 | `HighServerErrorRate` | More than 5% of the requests fail with `5xx` for 5 minutes |
+| `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
 
 Both are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. Firing alerts are listed in Prometheus; sending them by e-mail
@@ -264,6 +265,7 @@ The token identifies the customer and expires in 1 hour: log in again to get a n
 | `400` | `email` or `password` missing |
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
+| `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing |
 
 ### Find customer by Id
 Only your own data: the `id` must be the one of the logged-in customer (`404` otherwise).

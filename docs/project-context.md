@@ -91,10 +91,13 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Senha (`Password`): mínimo de 8 caracteres e máximo de 72 bytes (o BCrypt ignora o que passar disso). Só o hash é gravado.
 - Login (`POST /auth/login`): e-mail e senha devolvem um token JWT assinado, válido por 1 hora, que carrega só o id do cliente.
   - Senha errada e e-mail desconhecido respondem o mesmo 401, em tempo parecido: assim ninguém descobre quem é cliente.
+  - Limite de tentativas (`LoginAttempts`): 5 falhas com o mesmo e-mail em 15 minutos travam o e-mail por 15 minutos. Durante a trava, nem a senha certa entra (senão o chute continuaria) e a resposta é 429 com `Retry-After`. Um login certo zera as falhas.
+  - A trava vale igual para e-mails que não são clientes, então não revela quem é cliente. A tabela `login_attempts` guarda o SHA-256 do e-mail, nunca o e-mail.
+  - Tentativas simultâneas com o mesmo e-mail travam a linha (`SELECT ... FOR UPDATE`) e esperam a vez: cada falha é contada. A falha é gravada antes de o erro ser lançado, fora do `UnitOfWork`; lançado dentro dele, desfaria a própria contagem.
 - Todos os endpoints exigem o token (`Authorization: Bearer <token>`), menos o cadastro, o login e a documentação. Sem token válido, a resposta é 401.
   - O token é aceito se foi assinado com a nossa chave, emitido por esta aplicação e não venceu (com 1 minuto de tolerância para relógios diferentes). O servidor não guarda sessão.
 - O id do cliente logado sai do token e chega aos casos de uso pelo `Command`. Ele nunca é lido do corpo ou da URL, que qualquer um pode escrever.
-- Casos de uso: entrar (login).
+- Casos de uso: entrar (login), com limite de tentativas.
 
 ### Linguagem ubíqua
 
@@ -124,6 +127,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Exchange / fila | No RabbitMQ, quem publica envia à *exchange*, que entrega uma cópia a cada fila interessada |
 | Dead letter queue (DLQ) | Fila das mensagens que falharam em todas as tentativas, guardadas para investigação |
 | Credential | O que prova a identidade do cliente; guarda só o hash da senha |
+| Login attempts | Falhas de login de um e-mail; muitas em pouco tempo travam o e-mail por um tempo |
 | Access token | Prova assinada de que o cliente fez login, enviada nas requisições seguintes |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
@@ -178,9 +182,10 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 | 36 | Tabela `outbox_events` | Eventos já enviados nunca são apagados | A tabela cresce uma linha por transferência. O índice parcial mantém a busca dos pendentes rápida, mas o espaço só aumenta: apagar periodicamente os enviados há mais de N dias |
 | 37 | Alertas do Prometheus | Os alertas (DLQ com mensagens, outbox parado, API fora, muitos erros 5xx) só aparecem na página do Prometheus e no painel do Grafana | Alguém precisa estar olhando. Falta o Alertmanager, que envia o alerta por e-mail ou Slack |
-| 38 | `POST /auth/login` | Sem limite de tentativas | Alguém pode testar milhares de senhas. O BCrypt deixa cada tentativa lenta, mas falta bloquear ou atrasar após várias falhas |
 | 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
+| 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
+| 43 | Tabela `login_attempts` | Linhas de e-mails que nunca acertaram a senha não são apagadas | Um atacante que testa muitos e-mails deixa uma linha por e-mail. Apagar periodicamente as linhas sem trava e com a última falha há mais de 15 minutos |
 
 ## Decisões de arquitetura (ADR resumido)
 

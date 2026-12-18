@@ -4,10 +4,14 @@ import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
+import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.credential.Credential;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
+import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
@@ -23,10 +27,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -52,12 +59,29 @@ class LoginUseCaseAdapterTest {
     @Mock
     private AccessTokenIssuer accessTokenIssuer;
 
+    @Mock
+    private LoginAttemptsRepository loginAttemptsRepository;
+
+    private LoginAttempts attempts;
+    private boolean ranInsideUnitOfWork;
     private LoginUseCaseAdapter useCase;
 
     @BeforeEach
     void setUp() {
         when(passwordHasher.hash(any(Password.class))).thenReturn(DECOY_HASH);
-        useCase = new LoginUseCaseAdapter(customerRepository, credentialRepository, passwordHasher, accessTokenIssuer);
+        UnitOfWork unitOfWork = new UnitOfWork() {
+            @Override
+            public <T> T execute(Supplier<T> operation) {
+                ranInsideUnitOfWork = true;
+                return operation.get();
+            }
+        };
+        attempts = LoginAttempts.none(EMAIL);
+        when(loginAttemptsRepository.lockByEmail(EMAIL)).thenReturn(attempts);
+        useCase = new LoginUseCaseAdapter(
+                customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, accessTokenIssuer,
+                unitOfWork
+        );
     }
 
     @Test
@@ -74,6 +98,8 @@ class LoginUseCaseAdapterTest {
 
         // then
         assertThat(result).isSameAs(token);
+        assertThat(ranInsideUnitOfWork).isTrue();
+        verify(loginAttemptsRepository).deleteByEmail(EMAIL);
     }
 
     @Test
@@ -106,6 +132,53 @@ class LoginUseCaseAdapterTest {
 
         // when / then: not even a match with the decoy lets anyone in
         assertLoginFails(PASSWORD);
+    }
+
+    @Test
+    void shouldCountTheFailureWhenPasswordIsWrong() {
+        // given
+        givenCustomer();
+        givenCredential();
+        when(passwordHasher.matches("wrong", HASH)).thenReturn(false);
+
+        // when
+        assertLoginFails("wrong");
+
+        // then
+        assertThat(attempts.getFailedCount()).isEqualTo(1);
+        verify(loginAttemptsRepository).save(attempts);
+    }
+
+    @Test
+    void shouldCountTheFailureEvenWhenEmailIsUnknown() {
+        // given
+        when(customerRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+
+        // when
+        assertLoginFails(PASSWORD);
+
+        // then: unknown e-mails are locked the same way, so the lock reveals nothing
+        verify(loginAttemptsRepository).save(attempts);
+    }
+
+    @Test
+    void shouldRefuseALockedEmailWithoutCheckingThePassword() {
+        // given
+        LocalDateTime start = LocalDateTime.now();
+        for (int i = 0; i < LoginAttempts.MAX_FAILURES; i++) {
+            attempts.registerFailureAt(start);
+        }
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(new LoginCommand(EMAIL.getValue(), PASSWORD)))
+                .isInstanceOf(TooManyLoginAttemptsException.class)
+                .hasMessage("Too many failed login attempts. Try again later.")
+                .satisfies(e -> assertThat(((TooManyLoginAttemptsException) e).getRetryAfter())
+                        .isPositive()
+                        .isLessThanOrEqualTo(LoginAttempts.LOCK_DURATION));
+        verify(passwordHasher, never()).matches(anyString(), anyString());
+        verify(loginAttemptsRepository, never()).save(any());
+        verifyNoInteractions(customerRepository, accessTokenIssuer);
     }
 
     private void assertLoginFails(String password) {

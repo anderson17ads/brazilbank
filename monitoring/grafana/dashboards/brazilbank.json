@@ -7,7 +7,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": {
     "from": "now-30m",
@@ -484,6 +484,40 @@
       },
       "options": {},
       "id": 10
+    },
+    {
+      "type": "timeseries",
+      "title": "Logins per minute",
+      "description": "200: logged in. 401: wrong e-mail or password. 429: e-mail locked after 5 failures. Many 401/429: someone may be guessing passwords",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (status) (increase(http_server_requests_seconds_count{job=\"brazilbank-api\", method=\"POST\", uri=\"/auth/login\"}[1m]))",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 11
     }
   ]
 }
