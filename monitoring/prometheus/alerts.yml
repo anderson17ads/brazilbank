@@ -48,3 +48,13 @@ groups:
           severity: warning
         annotations:
           summary: 'Many login attempts refused for locked e-mails in the last 5 minutes ({{ $value }})'
+
+      - alert: SavingsYieldLate
+        # The job pays yesterday a few minutes after midnight and retries every hour. Still owing a day after 2 hours
+        # means it keeps failing (see the logs of payYieldStep) or is not running.
+        expr: 'max(brazilbank_savings_yield_behind_days) > 0'
+        for: 2h
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Savings yield not paid for {{ $value }} day(s)'

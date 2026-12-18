@@ -8,6 +8,8 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -250,5 +252,42 @@ class AccountTest {
         Account account = new Account(NUMBER, Money.ZERO, CUSTOMER_ID, TYPE);
         account.close();
         return account;
+    }
+
+    @Test
+    void shouldEarnYieldWhenSavingsAccountIsOpenAndExistedOnTheDay() {
+        Account account = accountOpenedAt(AccountType.SAVINGS, LocalDateTime.of(2026, 12, 17, 23, 59, 59), null);
+
+        assertThat(account.earnsYieldOn(LocalDate.of(2026, 12, 17))).isTrue();
+        assertThat(account.earnsYieldOn(LocalDate.of(2026, 12, 18))).isTrue();
+    }
+
+    @Test
+    void shouldNotEarnYieldForDaysBeforeTheAccountWasOpened() {
+        Account account = accountOpenedAt(AccountType.SAVINGS, LocalDateTime.of(2026, 12, 18, 0, 0, 0), null);
+
+        assertThat(account.earnsYieldOn(LocalDate.of(2026, 12, 17))).isFalse();
+    }
+
+    @Test
+    void shouldNotEarnYieldWhenAccountIsNotSavings() {
+        Account account = accountOpenedAt(AccountType.CHECKING, LocalDateTime.of(2026, 1, 1, 10, 0, 0), null);
+
+        assertThat(account.earnsYieldOn(LocalDate.of(2026, 12, 17))).isFalse();
+    }
+
+    @Test
+    void shouldNotEarnYieldWhenAccountIsClosed() {
+        Account account = accountOpenedAt(
+                AccountType.SAVINGS, LocalDateTime.of(2026, 1, 1, 10, 0, 0), LocalDateTime.of(2026, 6, 1, 10, 0, 0)
+        );
+
+        assertThat(account.earnsYieldOn(LocalDate.of(2026, 12, 17))).isFalse();
+    }
+
+    private static Account accountOpenedAt(AccountType type, LocalDateTime createdAt, LocalDateTime deletedAt) {
+        return new Account(
+                UUID.randomUUID(), NUMBER, Money.ZERO, CUSTOMER_ID, type, createdAt, null, deletedAt, 0L
+        );
     }
 }

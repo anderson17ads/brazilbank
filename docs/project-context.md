@@ -41,13 +41,26 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Só com saldo **zero** (`AccountHasBalanceException`, 422); o banco também garante (`CHECK (deleted_at IS NULL OR balance = 0)`).
   - Conta encerrada não aceita depósito, saque, transferência (origem ou destino) nem novo encerramento (`AccountClosedException`, 422). O extrato continua disponível.
   - Trava a conta como as demais operações de saldo: encerramento e depósito simultâneos nunca deixam conta encerrada com saldo.
-- Casos de uso: criar, listar as do cliente, depositar, sacar, encerrar.
+- Rendimento da poupança (`SavingsYieldPolicy`, `account.earnsYieldOn(dia)`):
+  - Toda conta `SAVINGS` aberta rende por dia: saldo × taxa diária (`savings.yield.daily-rate`, cerca de 0,5% ao mês). A fração de centavo é descartada (arredonda para baixo): o banco nunca paga dinheiro que não existe. Saldo pequeno pode render zero, e aí nada é gravado.
+  - Só rende quem já existia no dia: uma conta aberta hoje não rende por ontem. Conta encerrada e conta de outro tipo não rendem.
+  - Pago como uma transação `YIELD` com o dia a que se refere (`yield_date`). Cada conta recebe no máximo um rendimento por dia: consulta depois do lock e `UNIQUE (account_id, yield_date)`.
+  - Simplificação: a poupança real paga uma vez por mês, no "aniversário" da conta, com TR. Aqui o rendimento é diário, sobre o saldo do momento do pagamento.
+  - Quem paga é o job `savingsYieldJob` (Spring Batch), não um cliente: por isso o comando não tem `customerId` nem passa pelo `CheckAccountOwnerPolicy`.
+- Job do rendimento (`savingsYieldJob`):
+  - Um *run* por dia de rendimento; o dia é o parâmetro do job. O Spring Batch recusa rodar de novo um dia já concluído, e um dia que falhou recomeça do último bloco gravado.
+  - Lê os ids das contas elegíveis em ordem de id, 100 por vez ("depois do id X", índice parcial `accounts_open_savings_idx`), e paga cada uma. Cada bloco de 100 é uma transação de banco, gravada junto com a posição do leitor.
+  - Sem *skip*: uma conta que falha para o job, para ninguém ficar sem o rendimento sem perceber.
+  - O agendador roda a cada hora e paga os dias devidos até ontem, do mais antigo para o mais novo, no máximo 7 dias para trás. Para no primeiro dia que não termina: nenhum dia é pulado.
+  - Duas instâncias da API disparando o mesmo dia: o banco deixa só uma criar o *run* (`UNIQUE` do Spring Batch); a outra desiste e tenta na hora seguinte.
+  - Monitoramento: `brazilbank_savings_yield_behind_days` (dias devidos) e o alerta `SavingsYieldLate`.
+- Casos de uso: criar, listar as do cliente, depositar, sacar, encerrar, pagar o rendimento do dia (job), listar as contas que rendem (job).
 
 ### Transaction (transação)
 - Registro imutável do histórico de uma conta (base do extrato). Nunca é alterado nem apagado: correções viram novas transações.
-- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência), `idempotencyKey` (só em depósitos e saques).
-- `TransactionType`: `DEPOSIT`, `WITHDRAWAL`, `TRANSFER_OUT`, `TRANSFER_IN`.
-- Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
+- Campos: `id`, `accountId`, `type (TransactionType)`, `amount`, `balanceAfter` (saldo logo após a operação), `createdAt`, `transferId` (só nas pernas de transferência), `idempotencyKey` (só em depósitos e saques), `yieldDate` (só em rendimentos: o dia a que se refere).
+- `TransactionType`: `DEPOSIT`, `WITHDRAWAL`, `TRANSFER_OUT`, `TRANSFER_IN`, `YIELD` (rendimento da poupança).
+- Invariante: o saldo da conta é igual ao saldo inicial mais as entradas (`DEPOSIT`, `TRANSFER_IN`, `YIELD`) menos as saídas (`WITHDRAWAL`, `TRANSFER_OUT`).
 - O saldo da conta e a transação são gravados na mesma transação de banco (`UnitOfWork`).
 - Idempotência: depósito e saque exigem o cabeçalho `Idempotency-Key`, com as mesmas regras da transferência (ver abaixo). A chave vale por conta e para qualquer tipo de operação: usar num saque a chave de um depósito responde 422. As pernas de transferência não têm chave, porque ela pertence à `Transfer` (`CHECK` no banco).
 - Extrato: `GET /accounts/{id}/transactions?page=&size=`, do mais recente para o mais antigo (`created_at DESC, id DESC`, coberto pelo índice `transactions(account_id, created_at DESC, id DESC)`). `size` padrão 20, máximo 100. Conta inexistente responde 404, não página vazia.
@@ -128,6 +141,9 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Dead letter queue (DLQ) | Fila das mensagens que falharam em todas as tentativas, guardadas para investigação |
 | Credential | O que prova a identidade do cliente; guarda só o hash da senha |
 | Login attempts | Falhas de login de um e-mail; muitas em pouco tempo travam o e-mail por um tempo |
+| Yield (rendimento) | O que uma conta poupança ganha por dia sobre o saldo; vira uma transação `YIELD` |
+| Job | Processamento em lote do Spring Batch (ex.: `savingsYieldJob`); cada execução para um conjunto de parâmetros (o dia) é um *run* |
+| Chunk (bloco) | Grupo de itens processados e gravados numa mesma transação de banco; se falha, só ele é refeito |
 | Access token | Prova assinada de que o cliente fez login, enviada nas requisições seguintes |
 | Unit of Work | Conjunto de gravações que acontece por inteiro ou não acontece |
 
@@ -155,7 +171,10 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Outbox: evento gravado junto com a transferência.~~ Feito.
      - ~~Envio dos eventos ao RabbitMQ e consumidor da notificação.~~ Feito.
      - ~~Consulta das notificações pela API (`GET /customers/{id}/notifications`).~~ Feito.
-   - Processamento em lote com **Spring Batch** (ex.: cálculo de rendimento diário, fechamento de fatura).
+   - Processamento em lote com **Spring Batch**:
+     - ~~Rendimento diário da poupança, em blocos, com reinício de onde parou.~~ Feito.
+     - Limpeza periódica (outbox enviado, `login_attempts`, histórico do batch), como novos jobs.
+     - Fechamento de fatura (quando houver cartão).
    - Cache (Redis) para consultas frequentes.
    - Observabilidade:
      - ~~Actuator: saúde (liveness e readiness) e métricas no formato do Prometheus, numa porta interna.~~ Feito.
@@ -186,6 +205,9 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
 | 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
 | 43 | Tabela `login_attempts` | Linhas de e-mails que nunca acertaram a senha não são apagadas | Um atacante que testa muitos e-mails deixa uma linha por e-mail. Apagar periodicamente as linhas sem trava e com a última falha há mais de 15 minutos |
+| 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
+| 45 | Tabelas `batch_*` | O histórico de execuções do Spring Batch nunca é apagado | Uma linha por dia e por *step*: cresce devagar, mas cresce. Apagar execuções concluídas há mais de N dias (o último dia pago precisa ficar) |
+| 46 | Job do rendimento | Dias com mais de 7 dias de atraso não são pagos sozinhos, e não há como disparar um dia específico | Se a API ficar fora mais de uma semana, ou um dia falhar por mais tempo, alguém precisa rodar `SavingsYieldJobLauncher.launch(dia)` à mão. Falta um gatilho de administrador (endpoint protegido ou linha de comando) |
 
 ## Decisões de arquitetura (ADR resumido)
 
@@ -199,4 +221,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Observabilidade com Micrometer, não com o agente de um fornecedor**: o código mede uma vez e o destino é trocado por dependência (`micrometer-registry-prometheus` hoje; Datadog ou New Relic seriam outro *registry*). Prometheus + Grafana rodam de graça no `docker-compose`, para quem clonar o projeto.
 - **Logs em JSON no container, texto no desenvolvimento**: o mesmo log, dois formatos (`LOG_FORMAT`). Em JSON cada valor é um campo, e ferramentas como Loki, Elasticsearch ou Datadog filtram sem interpretar texto. O `request_id` é aceito do cliente (ex.: um gateway) só se for curto e simples, para ninguém forjar linhas de log.
 - **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
+- **Spring Batch como adaptador de entrada**: o job é mais um "controller", como o listener do RabbitMQ: o leitor e o escritor só chamam casos de uso (listar as contas que rendem, pagar o rendimento de uma conta). A regra fica no domínio, testável sem o Spring Batch; o Spring Batch cuida do que é dele: blocos, transação por bloco, histórico e reinício. As tabelas dele vêm de uma migration (V26), como o resto do schema.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

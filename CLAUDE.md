@@ -22,6 +22,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
+| Spring Batch | 4.3 (via Boot) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pela migration V26 (`initialize-schema: never`). A 5.x exige Spring Boot 3 |
 | Spring Security | 5.7 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
 | Gradle | 8.14 (wrapper) | |
@@ -72,7 +73,8 @@ adapters/
     listeners/             @RabbitListener — o "controller" da fila: só traduz mensagem -> use case
     messages/              Mensagens recebidas, só com os campos que o consumidor usa
     security/              @LoggedInCustomerId — entrega ao controller o id de quem enviou o token
-    schedulers/            @Scheduled — só chama um use case de tempos em tempos
+    schedulers/            @Scheduled — só chama um use case (ou dispara um job) de tempos em tempos
+    batch/                 Spring Batch — leitor e escritor do job só chamam use cases; o launcher decide quais dias rodar
     logging/               RequestIdFilter — id de cada requisição (X-Request-Id) no log e log de acesso
     metrics/               MeterBinder — o "controller" das métricas: o Prometheus pergunta, ele chama um use case
   outbound/                O que a aplicação chama (banco)
@@ -166,6 +168,9 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
 - Exceção lançada **dentro** do `unitOfWork` desfaz tudo o que ele gravou. Se algo precisa ficar gravado mesmo quando a operação falha (ex.: a tentativa de login errada), o `unitOfWork` devolve o resultado como valor e a exceção é lançada depois (ver `LoginUseCaseAdapter`).
+- Job do Spring Batch é adaptador de entrada: o leitor e o escritor só chamam use cases, e a regra fica no domínio. O que identifica a execução (ex.: o dia) é parâmetro do job, para o Spring Batch recusar repetir o que já terminou.
+- Todo item de um job é **idempotente** (ex.: um rendimento por conta e por dia, com `UNIQUE`): um job reiniciado, ou rodando em duas instâncias, nunca aplica o mesmo item duas vezes. O leitor guarda a posição no `ExecutionContext` (`update`), para o reinício continuar do último bloco gravado; leitura sempre por *keyset* ("depois do id X"), nunca por *offset*.
+- Use case chamado pelo próprio banco (job, agendador), e não por um cliente, não tem `customerId` no `Command` nem chama `CheckAccountOwnerPolicy`.
 - Adapter que traduz violação de `UNIQUE` usa `saveAndFlush`: dentro de um `unitOfWork`, o `save` só enviaria o `INSERT` no fim da transação, fora do alcance do `catch`.
 - Operações que alteram o saldo carregam a conta com **lock pessimista** (`accountRepository.findByIdWithLock(...)`, dentro do `unitOfWork`): requisições simultâneas na mesma conta esperam a vez em vez de falhar. O `@Version` (lock otimista) continua como rede de segurança: se algum caminho alterar a conta sem lock, o conflito vira **409** em vez de sobrescrever o saldo.
 - Avisar outros sistemas sobre algo que aconteceu = **outbox**: o evento (`<Fato>Event`, no `domain`, com nome no passado) é gravado em `outbox_events` dentro do mesmo `unitOfWork` da mudança. Nunca enviar mensagem direto do use case: uma queda entre gravar e enviar perderia o aviso, ou anunciaria algo que foi desfeito.
@@ -194,6 +199,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Chamada HTTP em teste de integração: `loggedInAs(customerId)` devolve um cliente que já envia o token.
 - Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL e RabbitMQ do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
+- Job do Spring Batch: os testes de integração disparam o dia que quiserem (`SavingsYieldJobLauncher.launch(dia)`; o agendador fica desligado) e simulam falha no meio com um *trigger* no banco, para provar o reinício.
 - Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
 - Toda nova Policy e todo novo UseCase deve vir acompanhado de teste.
 

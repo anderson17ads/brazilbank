@@ -13,6 +13,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
+- Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
 - Lombok to reduce boilerplate code
@@ -25,6 +26,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Spring Data JPA**
 - **PostgreSQL**
 - **RabbitMQ**
+- **Spring Batch** (batch processing)
 - **Lombok**
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
@@ -122,6 +124,7 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `OutboxStalled` | An event has been waiting over 60 s to be sent (usually RabbitMQ is down) |
 | `HighServerErrorRate` | More than 5% of the requests fail with `5xx` for 5 minutes |
 | `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
+| `SavingsYieldLate` | The savings yield of a past day is still not paid 2 hours later (the job keeps failing or is not running) |
 
 Both are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. Firing alerts are listed in Prometheus; sending them by e-mail
@@ -184,6 +187,33 @@ POST /transfers ──► transfer + event saved in the same database transactio
 
 Sending is simulated: the notification is recorded in the `notifications` table and can be read with
 [`GET /customers/{id}/notifications`](#list-notifications-of-a-customer).
+
+---
+
+## 💰 Savings yield (Spring Batch)
+
+Every open savings account earns a yield for each day, about 0.5% a month (`savings.yield.daily-rate`).
+The `savingsYieldJob` pays it after the day ends:
+
+```
+scheduler, every hour ──► which days are still owed? (up to yesterday, at most 7 days back)
+                               │  one run per day, oldest first
+                               ▼
+                      reader: ids of open savings accounts, 100 at a time ("after id X")
+                               │
+                               ▼  one database transaction per chunk of 100
+                      writer: for each account, lock it and record a YIELD transaction
+```
+
+- **Fractions of a cent are dropped:** `1000.00` earns `0.16` a day; `10.00` earns nothing.
+- **Never paid twice:** a day is a job parameter, so Spring Batch refuses to run a finished day again; and each account
+  accepts one yield per day (checked after the lock and guaranteed by `UNIQUE (account_id, yield_date)`).
+- **Restarts from where it stopped:** each chunk commits the yields together with the reader's position. If the job fails
+  at account 150 000, the next run (one hour later) continues from the last committed chunk.
+- **No day is skipped:** when a day fails, the following days wait for it. Days missed while the API was down are paid
+  on the next run.
+- The yield appears in the [statement](#account-statement) as a `YIELD` transaction, with the day it refers to in
+  `yield_date`. The run history (status, accounts read, duration) is kept in the `batch_*` tables.
 
 ---
 
@@ -412,7 +442,8 @@ Idempotency-Key: 5f0c2a52-8a52-4f0e-a3b4-6f2b7c9d1e10
   "amount": 50.00,
   "balance_after": 70.00,
   "created_at": "2025-09-30 01:07:05",
-  "transfer_id": null
+  "transfer_id": null,
+  "yield_date": null
 }
 ```
 **Errors**
@@ -447,7 +478,8 @@ Idempotency-Key: c7e4b1d9-2f36-4b8a-9a0d-1e5f3c7a8b42
   "amount": 30.00,
   "balance_after": 40.00,
   "created_at": "2025-09-30 01:07:05",
-  "transfer_id": null
+  "transfer_id": null,
+  "yield_date": null
 }
 ```
 **Errors**
@@ -458,7 +490,7 @@ Idempotency-Key: c7e4b1d9-2f36-4b8a-9a0d-1e5f3c7a8b42
 | `422` | `amount` is zero, negative, has more than 2 decimal places, or is greater than the available balance; the account is closed; or the `Idempotency-Key` was already used for a different operation on this account |
 
 ### Account statement
-Lists the account transactions (deposits, withdrawals and transfer legs), newest first, one page at a time.
+Lists the account transactions (deposits, withdrawals, transfer legs and savings yields), newest first, one page at a time.
 ```http
 GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions?page=0&size=20
 ```
@@ -472,13 +504,24 @@ GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions?page=0&size=20
 {
   "content": [
     {
+      "id": "5d6b1c0e-7a2f-4e8b-9c3d-0f1e2a3b4c5d",
+      "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
+      "type": "YIELD",
+      "amount": 0.01,
+      "balance_after": 100.01,
+      "created_at": "2025-10-01 00:05:03",
+      "transfer_id": null,
+      "yield_date": "2025-09-30"
+    },
+    {
       "id": "aa1d2a5e-6c3e-4f0b-9f57-2f3e0c4c1d10",
       "account_id": "1475eb2d-2565-41a5-a289-2f03d2f6e256",
       "type": "TRANSFER_OUT",
       "amount": 30.00,
       "balance_after": 100.00,
       "created_at": "2025-09-30 01:09:12",
-      "transfer_id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe"
+      "transfer_id": "699a4d04-dfee-431e-9f0a-f070fa04e2fe",
+      "yield_date": null
     },
     {
       "id": "377a8210-68e6-4d6d-b5f8-c99de4a2007b",
@@ -487,12 +530,13 @@ GET /accounts/1475eb2d-2565-41a5-a289-2f03d2f6e256/transactions?page=0&size=20
       "amount": 50.00,
       "balance_after": 130.00,
       "created_at": "2025-09-30 01:07:05",
-      "transfer_id": null
+      "transfer_id": null,
+      "yield_date": null
     }
   ],
   "page": 0,
   "size": 20,
-  "total_elements": 2,
+  "total_elements": 3,
   "total_pages": 1
 }
 ```

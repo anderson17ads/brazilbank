@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.domain.transaction;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.IdempotencyKeyReusedException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ public class Transaction {
     private final LocalDateTime createdAt;
     private final UUID transferId;
     private final UUID idempotencyKey;
+    private final LocalDate yieldDate;
 
     public Transaction(
             UUID id,
@@ -28,7 +30,8 @@ public class Transaction {
             Money balanceAfter,
             LocalDateTime createdAt,
             UUID transferId,
-            UUID idempotencyKey
+            UUID idempotencyKey,
+            LocalDate yieldDate
     ) {
         this.id = id;
         this.accountId = accountId;
@@ -38,6 +41,7 @@ public class Transaction {
         this.createdAt = createdAt;
         this.transferId = transferId;
         this.idempotencyKey = idempotencyKey;
+        this.yieldDate = yieldDate;
     }
 
     /**
@@ -87,5 +91,12 @@ public class Transaction {
      */
     public UUID getIdempotencyKey() {
         return idempotencyKey;
+    }
+
+    /**
+     * The day a yield refers to, or null for any other type. The payment itself happens after that day ends.
+     */
+    public LocalDate getYieldDate() {
+        return yieldDate;
     }
 }

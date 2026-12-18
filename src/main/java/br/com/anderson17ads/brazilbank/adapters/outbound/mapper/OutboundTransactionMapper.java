@@ -14,7 +14,8 @@ public class OutboundTransactionMapper {
                 Money.of(entity.getBalanceAfter()),
                 entity.getCreatedAt(),
                 entity.getTransferId(),
-                entity.getIdempotencyKey()
+                entity.getIdempotencyKey(),
+                entity.getYieldDate()
         );
     }
 }

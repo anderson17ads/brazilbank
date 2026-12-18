@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -102,5 +103,38 @@ class TransactionFactoryTest {
 
         assertThat(deposit.getTransferId()).isNull();
         assertThat(deposit.getIdempotencyKey()).isEqualTo(KEY);
+    }
+
+    @Test
+    void shouldRecordYieldWithItsDayAndWithoutKeyWhenCreatingYield() {
+        // given
+        UUID accountId = UUID.randomUUID();
+        Account account = new Account(
+                accountId, AccountNumber.restore("3332ba32-a"), Money.of("1000.16"), UUID.randomUUID(),
+                AccountType.SAVINGS, LocalDateTime.now(), null, null, 0L
+        );
+
+        // when
+        Transaction transaction = new TransactionFactory()
+                .createYield(account, Money.of("0.16"), LocalDate.of(2026, 12, 17));
+
+        // then
+        assertThat(transaction.getAccountId()).isEqualTo(accountId);
+        assertThat(transaction.getType()).isEqualTo(TransactionType.YIELD);
+        assertThat(transaction.getAmount()).isEqualTo(Money.of("0.16"));
+        assertThat(transaction.getBalanceAfter()).isEqualTo(Money.of("1000.16"));
+        assertThat(transaction.getYieldDate()).isEqualTo(LocalDate.of(2026, 12, 17));
+        assertThat(transaction.getIdempotencyKey()).isNull();
+        assertThat(transaction.getTransferId()).isNull();
+    }
+
+    @Test
+    void shouldLeaveYieldDateEmptyWhenCreatingAnyOtherType() {
+        Account account = new Account(
+                UUID.randomUUID(), AccountNumber.restore("3332ba32-a"), Money.of("150.00"), UUID.randomUUID(),
+                AccountType.SAVINGS, LocalDateTime.now(), null, null, 0L
+        );
+
+        assertThat(new TransactionFactory().createDeposit(account, Money.of("50.00"), KEY).getYieldDate()).isNull();
     }
 }

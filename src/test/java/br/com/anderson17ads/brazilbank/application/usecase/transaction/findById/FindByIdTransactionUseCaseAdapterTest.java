@@ -53,7 +53,7 @@ class FindByIdTransactionUseCaseAdapterTest {
         // given
         Transaction transaction = new Transaction(
                 TRANSACTION_ID, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("10.00"),
-                Money.of("110.00"), LocalDateTime.now(), null, UUID.randomUUID()
+                Money.of("110.00"), LocalDateTime.now(), null, UUID.randomUUID(), null
         );
         when(transactionRepository.findByIdAndAccountId(TRANSACTION_ID, ACCOUNT_ID)).thenReturn(Optional.of(transaction));
 

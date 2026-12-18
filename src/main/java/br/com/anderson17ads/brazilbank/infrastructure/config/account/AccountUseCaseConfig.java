@@ -9,12 +9,17 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.Depos
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.MaxAccountsPerCustomerPolicy;
+import br.com.anderson17ads.brazilbank.domain.account.policy.SavingsYieldPolicy;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
@@ -91,5 +96,27 @@ public class AccountUseCaseConfig {
             UnitOfWork unitOfWork
     ) {
         return new CloseAccountUseCaseAdapter(accountRepository, checkAccountOwnerPolicy, unitOfWork);
+    }
+
+    @Bean
+    public PayDailyYieldUseCase payDailyYieldUseCase(
+            AccountRepository accountRepository,
+            TransactionRepository transactionRepository,
+            TransactionFactory transactionFactory,
+            SavingsYieldPolicy savingsYieldPolicy,
+            UnitOfWork unitOfWork
+    ) {
+        return new PayDailyYieldUseCaseAdapter(
+                accountRepository,
+                transactionRepository,
+                transactionFactory,
+                savingsYieldPolicy,
+                unitOfWork
+        );
+    }
+
+    @Bean
+    public ListYieldEligibleAccountsUseCase listYieldEligibleAccountsUseCase(AccountRepository accountRepository) {
+        return new ListYieldEligibleAccountsUseCaseAdapter(accountRepository);
     }
 }

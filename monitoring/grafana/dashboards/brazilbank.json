@@ -496,7 +496,7 @@
       "gridPos": {
         "x": 0,
         "y": 28,
-        "w": 24,
+        "w": 12,
         "h": 8
       },
       "targets": [
@@ -518,6 +518,66 @@
       },
       "options": {},
       "id": 11
+    },
+    {
+      "type": "stat",
+      "title": "Savings yield: days owed",
+      "description": "Days of savings yield not paid yet, up to yesterday. 0 = up to date. Grows when the job fails or does not run (it retries every hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(brazilbank_savings_yield_behind_days)",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "id": 12
     }
   ]
 }

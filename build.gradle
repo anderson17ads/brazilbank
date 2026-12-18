@@ -44,6 +44,9 @@ dependencies {
     // Logs em JSON (LOG_FORMAT=json). A 7.3+ exige Logback 1.3; o Boot 2.7 usa a 1.2
     implementation 'net.logstash.logback:logstash-logback-encoder:7.2'
 
+    // Processamento em lote (jobs com leitura em blocos, reinício de onde parou e histórico de execuções)
+    implementation 'org.springframework.boot:spring-boot-starter-batch'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
@@ -56,6 +59,7 @@ dependencies {
 
     // Testes
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.batch:spring-batch-test'
 
     // PostgreSQL e RabbitMQ descartáveis em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
     testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')

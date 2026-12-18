@@ -10,6 +10,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -57,6 +59,15 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
     @Override
     public long countOpenByCustomerId(UUID customerId) {
         return jpaAccountRepository.countByCustomerIdAndDeletedAtIsNull(customerId);
+    }
+
+    @Override
+    public List<UUID> findYieldEligibleIds(LocalDate yieldDate, UUID afterId, int limit) {
+        LocalDateTime openedBefore = yieldDate.plusDays(1).atStartOfDay();
+        if (afterId == null) {
+            return jpaAccountRepository.findFirstYieldEligibleIds(openedBefore, PageRequest.of(0, limit));
+        }
+        return jpaAccountRepository.findYieldEligibleIdsAfter(openedBefore, afterId, PageRequest.of(0, limit));
     }
 
     @Override

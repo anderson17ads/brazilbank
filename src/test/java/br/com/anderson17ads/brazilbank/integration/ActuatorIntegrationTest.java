@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -27,6 +29,9 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
     @LocalManagementPort
     private int managementPort;
+
+    @Autowired
+    private SavingsYieldJobLauncher savingsYieldJobLauncher;
 
     @Test
     void shouldReportEachComponentWithoutItsDetails() {
@@ -94,6 +99,18 @@ class ActuatorIntegrationTest extends IntegrationTest {
         // then
         assertThat(metricValue(metrics, "brazilbank_outbox_events_pending")).isEqualTo(2.0);
         assertThat(metricValue(metrics, "brazilbank_outbox_oldest_pending_age_seconds")).isBetween(119.0, 150.0);
+    }
+
+    @Test
+    void shouldReportDaysOfSavingsYieldStillOwed() {
+        // given the last day paid was 3 days ago
+        savingsYieldJobLauncher.launch(LocalDate.now().minusDays(3));
+
+        // when
+        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+
+        // then two days are owed: the day before yesterday and yesterday
+        assertThat(metricValue(metrics, "brazilbank_savings_yield_behind_days")).isEqualTo(2.0);
     }
 
     @ParameterizedTest

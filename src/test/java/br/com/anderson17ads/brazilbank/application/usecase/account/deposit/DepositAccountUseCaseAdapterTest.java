@@ -141,7 +141,7 @@ class DepositAccountUseCaseAdapterTest {
         // given
         Transaction original = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("150.00"), LocalDateTime.now(), null, KEY
+                Money.of("150.00"), LocalDateTime.now(), null, KEY, null
         );
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("0.00")));
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(original));
@@ -164,7 +164,7 @@ class DepositAccountUseCaseAdapterTest {
         // given
         Transaction other = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("49.99"),
-                Money.of("100.00"), LocalDateTime.now(), null, KEY
+                Money.of("100.00"), LocalDateTime.now(), null, KEY, null
         );
         when(accountRepository.findByIdWithLock(ACCOUNT_ID)).thenReturn(Optional.of(accountWithBalance("100.00")));
         when(transactionRepository.findByAccountIdAndIdempotencyKey(ACCOUNT_ID, KEY)).thenReturn(Optional.of(other));

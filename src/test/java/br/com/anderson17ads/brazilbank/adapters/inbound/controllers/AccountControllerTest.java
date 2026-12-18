@@ -257,7 +257,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(depositAccountUseCase.execute(any(DepositAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY, null
         ));
 
         // when / then
@@ -336,7 +336,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(withdrawAccountUseCase.execute(any(WithdrawAccountCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
-                Money.of("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
+                Money.of("470.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY, null
         ));
 
         // when / then
@@ -411,11 +411,11 @@ class AccountControllerTest {
         // given
         Transaction newest = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
-                Money.of("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null, KEY
+                Money.of("520.00"), LocalDateTime.of(2025, 9, 30, 2, 0, 0), null, KEY, null
         );
         Transaction oldest = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null, KEY
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null, KEY, null
         );
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
                 .thenReturn(new PageResult<>(Arrays.asList(newest, oldest), 0, 20, 2));
@@ -494,7 +494,7 @@ class AccountControllerTest {
         UUID transactionId = UUID.randomUUID();
         when(findByIdTransactionUseCase.execute(any(FindByIdTransactionCommand.class))).thenReturn(new Transaction(
                 transactionId, ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("50.00"),
-                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY
+                Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, KEY, null
         ));
 
         // when / then

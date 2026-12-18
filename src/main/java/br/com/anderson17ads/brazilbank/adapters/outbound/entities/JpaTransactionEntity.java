@@ -13,6 +13,7 @@ import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.Table;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -36,6 +37,7 @@ public class JpaTransactionEntity {
     private LocalDateTime createdAt;
     private UUID transferId;
     private UUID idempotencyKey;
+    private LocalDate yieldDate;
 
     public JpaTransactionEntity(Transaction transaction) {
         this.id = transaction.getId();
@@ -46,5 +48,6 @@ public class JpaTransactionEntity {
         this.createdAt = transaction.getCreatedAt();
         this.transferId = transaction.getTransferId();
         this.idempotencyKey = transaction.getIdempotencyKey();
+        this.yieldDate = transaction.getYieldDate();
     }
 }

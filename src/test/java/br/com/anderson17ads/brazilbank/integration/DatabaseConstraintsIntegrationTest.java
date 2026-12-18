@@ -50,6 +50,23 @@ class DatabaseConstraintsIntegrationTest extends IntegrationTest {
                 UUID.randomUUID(), accountId);
     }
 
+    @Test
+    void shouldRefuseYieldWithoutTheDayItRefersTo() {
+        assertRefused("transactions_yield_date_consistency",
+                "INSERT INTO transactions (id, account_id, type, amount, balance_after, created_at) "
+                        + "VALUES (?, ?, 'YIELD', 0.01, 10.01, now())",
+                UUID.randomUUID(), accountId);
+    }
+
+    @Test
+    void shouldRefuseSecondYieldForTheSameDay() {
+        String yield = "INSERT INTO transactions (id, account_id, type, amount, balance_after, created_at, yield_date) "
+                + "VALUES (?, ?, 'YIELD', 0.01, 10.01, now(), DATE '2026-12-17')";
+        jdbcTemplate.update(yield, UUID.randomUUID(), accountId);
+
+        assertRefused("transactions_account_yield_date_unique", yield, UUID.randomUUID(), accountId);
+    }
+
     private void assertRefused(String constraint, String sql, Object... args) {
         assertThatThrownBy(() -> jdbcTemplate.update(sql, args))
                 .isInstanceOf(DataIntegrityViolationException.class)

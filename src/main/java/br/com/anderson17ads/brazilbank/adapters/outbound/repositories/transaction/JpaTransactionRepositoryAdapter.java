@@ -10,6 +10,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -53,5 +54,10 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     public Optional<Transaction> findByAccountIdAndIdempotencyKey(UUID accountId, UUID idempotencyKey) {
         return jpaTransactionRepository.findByAccountIdAndIdempotencyKey(accountId, idempotencyKey)
                 .map(OutboundTransactionMapper::toDomain);
+    }
+
+    @Override
+    public boolean existsYieldByAccountIdAndYieldDate(UUID accountId, LocalDate yieldDate) {
+        return jpaTransactionRepository.existsByAccountIdAndYieldDate(accountId, yieldDate);
     }
 }

@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.InvalidAccountEx
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -94,6 +95,16 @@ public class Account {
         LocalDateTime now = LocalDateTime.now();
         this.deletedAt = now;
         this.updatedAt = now;
+    }
+
+    /**
+     * Only open savings accounts earn a yield, and only for days they already existed:
+     * an account opened today earns nothing for yesterday.
+     */
+    public boolean earnsYieldOn(LocalDate yieldDate) {
+        return type == AccountType.SAVINGS
+                && !isClosed()
+                && createdAt.isBefore(yieldDate.plusDays(1).atStartOfDay());
     }
 
     public boolean isClosed() {

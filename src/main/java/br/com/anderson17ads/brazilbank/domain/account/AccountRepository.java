@@ -2,6 +2,8 @@ package br.com.anderson17ads.brazilbank.domain.account;
 
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +30,13 @@ public interface AccountRepository {
      * Number of open (not closed) accounts of the customer.
      */
     long countOpenByCustomerId(UUID customerId);
+
+    /**
+     * Ids of the accounts that earn the yield of the day (see {@link Account#earnsYieldOn}) and have money to earn it on,
+     * in id order, starting after {@code afterId} (null: from the first). Reading page after page this way costs the
+     * same at the first and at the millionth account, unlike an offset.
+     */
+    List<UUID> findYieldEligibleIds(LocalDate yieldDate, UUID afterId, int limit);
 
     /**
      * Next value of the account number sequence. Unique even with several app instances;

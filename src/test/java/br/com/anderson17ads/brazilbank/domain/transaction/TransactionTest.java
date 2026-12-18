@@ -15,7 +15,7 @@ class TransactionTest {
     private static final UUID KEY = UUID.randomUUID();
     private static final Transaction DEPOSIT = new Transaction(
             UUID.randomUUID(), UUID.randomUUID(), TransactionType.DEPOSIT,
-            Money.of("10.00"), Money.of("110.00"), LocalDateTime.now(), null, KEY
+            Money.of("10.00"), Money.of("110.00"), LocalDateTime.now(), null, KEY, null
     );
 
     @Test

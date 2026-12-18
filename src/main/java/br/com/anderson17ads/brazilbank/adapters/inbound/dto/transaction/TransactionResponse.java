@@ -7,6 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -29,4 +30,10 @@ public class TransactionResponse {
 
     @JsonProperty("transfer_id")
     private UUID transferId;
+
+    /**
+     * Only in YIELD transactions: the day the yield refers to.
+     */
+    @JsonProperty("yield_date")
+    private LocalDate yieldDate;
 }

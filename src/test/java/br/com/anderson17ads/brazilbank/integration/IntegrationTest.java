@@ -38,6 +38,8 @@ import java.util.UUID;
                 "spring.jpa.show-sql=false",
                 // Tests publish the outbox themselves, at the right moment
                 "outbox.scheduler.enabled=false",
+                // Tests launch the savings yield job themselves, for the day they choose
+                "savings.yield.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789"
         }
 )
@@ -77,7 +79,8 @@ abstract class IntegrationTest {
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers, "
-                + "login_attempts");
+                + "login_attempts, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
+                + "batch_job_execution_params, batch_job_execution, batch_job_instance");
     }
 
     protected UUID givenCustomer() {
