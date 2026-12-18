@@ -9,8 +9,9 @@ import java.util.UUID;
  */
 public class Credential {
     private final UUID customerId;
-    private final String passwordHash;
+    private String passwordHash;
     private final LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     /**
      * Creates the credential of a new customer, marking when it happened.
@@ -19,17 +20,27 @@ public class Credential {
         this(
                 Objects.requireNonNull(customerId, "Customer id is required"),
                 Objects.requireNonNull(passwordHash, "Password hash is required"),
-                LocalDateTime.now()
+                LocalDateTime.now(),
+                null
         );
     }
 
     /**
      * Rebuilds a credential that was already recorded.
      */
-    public Credential(UUID customerId, String passwordHash, LocalDateTime createdAt) {
+    public Credential(UUID customerId, String passwordHash, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.customerId = customerId;
         this.passwordHash = passwordHash;
         this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
+    /**
+     * Replaces the password. Checking the current one is up to the caller, who has the hasher.
+     */
+    public void changePassword(String newPasswordHash) {
+        this.passwordHash = Objects.requireNonNull(newPasswordHash, "Password hash is required");
+        this.updatedAt = LocalDateTime.now();
     }
 
     public UUID getCustomerId() {
@@ -42,5 +53,9 @@ public class Credential {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public LocalDateTime getUpdatedAt() {
+        return updatedAt;
     }
 }

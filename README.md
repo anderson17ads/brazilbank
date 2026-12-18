@@ -12,6 +12,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
+- Password change confirmed by the current password, under the same attempt limit as the login
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
@@ -311,6 +312,30 @@ The token identifies the customer and expires in 1 hour: log in again to get a n
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
 | `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing |
+
+### Change password
+Changes the password of the logged-in customer, who confirms the current one.
+```http
+PUT /auth/password
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "current_password": "my-password-123",
+  "new_password": "my-new-password-456"
+}
+```
+**Response:** `204 No Content`.
+
+A wrong current password counts as a failed login of the customer's e-mail: a stolen token is not enough to guess
+the password without limit. Tokens issued before the change stay valid until they expire (at most 1 hour).
+
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `current_password` or `new_password` missing |
+| `422` | The current password is wrong, or the new one is too short, too long or the same as the current one |
+| `429` | The e-mail is locked by too many failures, here or in the login. The `Retry-After` header says how many seconds are left |
 
 ### Find customer by Id
 Only your own data: the `id` must be the one of the logged-in customer (`404` otherwise).

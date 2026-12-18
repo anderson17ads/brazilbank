@@ -22,10 +22,12 @@ public class JpaCredentialEntity {
 
     private String passwordHash;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     public JpaCredentialEntity(Credential credential) {
         this.customerId = credential.getCustomerId();
         this.passwordHash = credential.getPasswordHash();
         this.createdAt = credential.getCreatedAt();
+        this.updatedAt = credential.getUpdatedAt();
     }
 }

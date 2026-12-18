@@ -109,7 +109,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
 ### Credential (credencial)
-- O que prova a identidade de um cliente: `customerId`, `passwordHash`, `createdAt`. Fica separada do `Customer` para que ler um cliente nunca carregue o hash da senha.
+- O que prova a identidade de um cliente: `customerId`, `passwordHash`, `createdAt`, `updatedAt` (última troca de senha). Fica separada do `Customer` para que ler um cliente nunca carregue o hash da senha.
 - Criada junto com o cliente, no mesmo `UnitOfWork`: não existe cliente novo sem senha. Clientes cadastrados antes dessa regra não têm credencial e não conseguem entrar.
 - Senha (`Password`): mínimo de 8 caracteres e máximo de 72 bytes (o BCrypt ignora o que passar disso). Só o hash é gravado.
 - Login (`POST /auth/login`): e-mail e senha devolvem um token JWT assinado, válido por 1 hora, que carrega só o id do cliente.
@@ -118,10 +118,16 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - A trava vale igual para e-mails que não são clientes, então não revela quem é cliente. A tabela `login_attempts` guarda o SHA-256 do e-mail, nunca o e-mail.
   - Linhas inativas (sem trava e sem falhas dentro da janela, `LoginAttempts.isInactiveAt`) são apagadas pelo job de limpeza: um e-mail sem linha se comporta igual, então apagar não enfraquece o limite. A limpeza pula as linhas que um login está usando (`SKIP LOCKED`); se apagar uma linha entre o `INSERT` e o lock de um login, o login a cria de novo.
   - Tentativas simultâneas com o mesmo e-mail travam a linha (`SELECT ... FOR UPDATE`) e esperam a vez: cada falha é contada. A falha é gravada antes de o erro ser lançado, fora do `UnitOfWork`; lançado dentro dele, desfaria a própria contagem.
+- Troca de senha (`PUT /auth/password`, `credential.changePassword`): o cliente logado confirma a senha atual e escolhe uma nova.
+  - A nova senha segue as regras do `Password` e precisa ser diferente da atual (`SamePasswordException`, 422).
+  - Senha atual errada responde 422 (`WrongCurrentPasswordException`), não 401: o token está certo, e um 401 faria o cliente achar que a sessão acabou.
+  - A senha atual errada conta como uma falha de login do e-mail do cliente, no mesmo `LoginAttempts`. Sem isso, quem roubasse um token poderia chutar a senha aqui sem limite e ficar com a conta depois que o token vencesse. Com o e-mail travado, a troca também responde 429.
+  - Trocas simultâneas esperam a vez no lock das tentativas do e-mail: a segunda lê a credencial só depois de a primeira gravar, e encontra a senha atual já trocada.
+  - Os tokens emitidos antes da troca continuam valendo até vencer (débito #40).
 - Todos os endpoints exigem o token (`Authorization: Bearer <token>`), menos o cadastro, o login e a documentação. Sem token válido, a resposta é 401.
   - O token é aceito se foi assinado com a nossa chave, emitido por esta aplicação e não venceu (com 1 minuto de tolerância para relógios diferentes). O servidor não guarda sessão.
 - O id do cliente logado sai do token e chega aos casos de uso pelo `Command`. Ele nunca é lido do corpo ou da URL, que qualquer um pode escrever.
-- Casos de uso: entrar (login), com limite de tentativas.
+- Casos de uso: entrar (login), com limite de tentativas; trocar a senha.
 
 ### Linguagem ubíqua
 
@@ -211,8 +217,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 15 | Nomenclatura | Implementação do use case chamada `UseCaseAdapter` | Em hexagonal "adapter" costuma ser a borda; alternativa comum: `XxxService`/`XxxInteractor`. Decisão: manter o padrão atual por consistência até haver um refactor geral |
 | 35 | Extrato (`ListTransactionUseCase`) | Paginação por *offset* (`LIMIT/OFFSET`) com `count(*)` a cada requisição | Ótimo para as primeiras páginas, mas a página 5.000 obriga o banco a ler e descartar 100 mil linhas, e a contagem cresce com o histórico. Para contas com histórico enorme, trocar por paginação por cursor (*keyset*: "depois de `(created_at, id)` X") |
 | 37 | Alertas do Prometheus | Os alertas (DLQ com mensagens, outbox parado, API fora, muitos erros 5xx) só aparecem na página do Prometheus e no painel do Grafana | Alguém precisa estar olhando. Falta o Alertmanager, que envia o alerta por e-mail ou Slack |
-| 39 | `Credential` | Não há troca nem recuperação de senha | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar |
-| 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão. Se for preciso, usar tokens mais curtos com *refresh token* |
+| 39 | `Credential` | Não há recuperação de senha (só a troca, por quem está logado) | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar. A recuperação exige enviar um código de uso único por e-mail, com validade curta |
+| 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão, mesmo depois de o dono trocar a senha. Se for preciso, usar tokens mais curtos com *refresh token* |
 | 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
 | 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
 | 46 | Job do rendimento | Dias com mais de 7 dias de atraso não são pagos sozinhos, e não há como disparar um dia específico | Se a API ficar fora mais de uma semana, ou um dia falhar por mais tempo, alguém precisa rodar `SavingsYieldJobLauncher.launch(dia)` à mão. Falta um gatilho de administrador (endpoint protegido ou linha de comando) |

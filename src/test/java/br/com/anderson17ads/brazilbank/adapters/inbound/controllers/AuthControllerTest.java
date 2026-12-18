@@ -1,11 +1,15 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.application.command.auth.ChangePasswordCommand;
 import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentPasswordException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
@@ -21,25 +25,33 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ExtendWith(LoggedInCustomer.class)
 @AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(AuthController.class)
 class AuthControllerTest {
 
     private static final String BODY = "{\"email\": \"maria.silva@example.com\", \"password\": \"my-password-123\"}";
+    private static final String CHANGE_BODY =
+            "{\"current_password\": \"my-password-123\", \"new_password\": \"my-new-password-456\"}";
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockBean
     private LoginUseCase loginUseCase;
+
+    @MockBean
+    private ChangePasswordUseCase changePasswordUseCase;
 
     @Test
     void shouldReturnTokenWhenLoginSucceeds() throws Exception {
@@ -96,5 +108,39 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.errors", hasSize(2)));
 
         verify(loginUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldChangePasswordOfTheLoggedInCustomer() throws Exception {
+        // when / then
+        mockMvc.perform(put("/auth/password").contentType(MediaType.APPLICATION_JSON).content(CHANGE_BODY))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<ChangePasswordCommand> command = ArgumentCaptor.forClass(ChangePasswordCommand.class);
+        verify(changePasswordUseCase).execute(command.capture());
+        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().getCurrentPassword()).isEqualTo("my-password-123");
+        assertThat(command.getValue().getNewPassword()).isEqualTo("my-new-password-456");
+    }
+
+    @Test
+    void shouldReturnUnprocessableEntityWhenCurrentPasswordIsWrong() throws Exception {
+        // given
+        doThrow(new WrongCurrentPasswordException()).when(changePasswordUseCase).execute(any());
+
+        // when / then: not 401, which would make the client think the session ended
+        mockMvc.perform(put("/auth/password").contentType(MediaType.APPLICATION_JSON).content(CHANGE_BODY))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.message").value("Current password is wrong"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenPasswordsAreMissing() throws Exception {
+        // when / then
+        mockMvc.perform(put("/auth/password").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+
+        verify(changePasswordUseCase, never()).execute(any());
     }
 }

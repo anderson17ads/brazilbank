@@ -8,6 +8,8 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.security.SpringPassword
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
@@ -51,6 +53,19 @@ public class AuthConfig {
         return new LoginUseCaseAdapter(
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, accessTokenIssuer,
                 unitOfWork
+        );
+    }
+
+    @Bean
+    public ChangePasswordUseCase changePasswordUseCase(
+            CustomerRepository customerRepository,
+            CredentialRepository credentialRepository,
+            LoginAttemptsRepository loginAttemptsRepository,
+            PasswordHasher passwordHasher,
+            UnitOfWork unitOfWork
+    ) {
+        return new ChangePasswordUseCaseAdapter(
+                customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, unitOfWork
         );
     }
 
