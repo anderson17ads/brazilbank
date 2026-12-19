@@ -31,6 +31,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | springdoc-openapi | 1.8 | Swagger UI em `/swagger-ui.html`. A 2.x exige Spring Boot 3 |
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança |
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
+| Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
 | Logs | Logback 1.2 + logstash-logback-encoder **7.2** | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker). Não subir para a 7.3+: exige Logback 1.3 |
 | Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests |
@@ -41,7 +42,8 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
-docker-compose --profile monitoring up -d    # Prometheus (localhost:9090) e Grafana (localhost:3000)
+docker-compose --profile monitoring up -d    # Prometheus (localhost:9090), Grafana (localhost:3000) e Jaeger (localhost:16686)
+OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao Jaeger
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
@@ -82,6 +84,7 @@ adapters/
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
     security/              Hash de senha e emissão de token (implementam PasswordHasher e AccessTokenIssuer)
     messaging/             Envio ao RabbitMQ (implementa MessagePublisher)
+    tracing/               OutboxTracing — leva o trace da operação através do outbox (OpenTelemetry)
     messages/              Mensagens lidas por outros sistemas (JSON em snake_case), separadas dos eventos do domínio
     mapper/                JpaEntity <-> Domain, Event -> Message
 infrastructure/
@@ -158,6 +161,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Log só em `adapters` e `infrastructure` (SLF4J), nunca em `domain`/`application`. Nada de `System.out`: no container, toda linha precisa ser JSON.
 - Valor que alguém vai querer filtrar vai como campo (`kv("status", 201)` do `StructuredArguments`), não só no texto. Contexto que vale para várias linhas (ex.: `request_id`, `transfer_id`) vai no `MDC`, sempre removido num `finally`.
 - Nunca logar corpo de requisição, query string, token, senha, e-mail ou CPF completo.
+- *Tracing* é do agente do OpenTelemetry: HTTP, banco e RabbitMQ já aparecem sem código. A API do OpenTelemetry só entra nos adaptadores, onde o agente não enxerga (ex.: o evento do outbox guarda o `traceparent` e o envio continua o mesmo *trace*), nunca em `domain`/`application`. Trabalho assíncrono novo (outra tabela de pendências, outro agendador) precisa levar o *trace* do mesmo jeito.
 - Métricas usam a API do **Micrometer** (`MeterRegistry`), nunca a biblioteca de um fornecedor: o destino (Prometheus, Datadog...) é só uma dependência.
 - Métrica de negócio nova: um `MeterBinder` em `adapters/inbound/metrics` que chama um use case; métrica lida do banco é `Gauge` (calculada só quando o Prometheus coleta). Se ela merecer painel ou alerta, atualizar `monitoring/`.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).

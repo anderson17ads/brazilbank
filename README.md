@@ -16,6 +16,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
+- Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
 - Lombok to reduce boilerplate code
@@ -36,6 +37,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Spring Boot Actuator** and **Micrometer** (health and metrics)
 - **Prometheus** and **Grafana** (dashboards and alerts)
 - **Logback** with **logstash-logback-encoder** (JSON logs)
+- **OpenTelemetry** Java agent and **Jaeger** (tracing)
 - **Docker** (image of the API)
 - **GitHub Actions** (CI)
 
@@ -144,7 +146,33 @@ value is a field of its own, so log tools can filter by `request_id`, `status` o
 ```json
 {"@timestamp":"2025-09-30T10:15:02.331Z","level":"INFO","message":"method=POST path=/transfers status=201 duration_ms=22","request_id":"3e33de35-...","method":"POST","path":"/transfers","status":201,"duration_ms":22,"application":"brazilbank"}
 ```
-The notification consumer has no HTTP request: its lines carry the `transfer_id` instead.
+The notification consumer has no HTTP request: its lines carry the `transfer_id` instead. Every line also carries
+the `trace_id` (see below), the same in the request and in the consumer that handles its event.
+
+### Tracing (OpenTelemetry + Jaeger)
+A trace shows everything one operation did, step by step, with the time of each: the HTTP request, every query, the
+message sent to RabbitMQ and what the consumer did with it. It answers "why was this transfer slow?" and "where did
+it fail?", which metrics (averages) and logs (loose lines) cannot.
+
+The traces are recorded by the [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/),
+attached to the JVM (`-javaagent`) by `./gradlew bootRun` and by the Docker image: HTTP, JDBC, JPA and RabbitMQ are
+traced without any code in the application. Sending them is off by default; to see them in Jaeger:
+```bash
+docker-compose --profile monitoring up -d       # Jaeger at http://localhost:16686 (and in Grafana: Explore > Jaeger)
+OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun      # PowerShell: $env:OTEL_TRACES_EXPORTER="otlp"; .\gradlew.bat bootRun
+```
+With `--profile app`, set `OTEL_TRACES_EXPORTER=otlp` in `.env`. A transfer then shows as a single trace:
+```
+POST /transfers                              0 ms
+  SELECT ... FOR UPDATE, INSERT transfers, INSERT outbox_events
+outbox transfer.completed               4 641 ms   ← the event waited ~4.5 s in the outbox
+  brazilbank.events publish
+    transfer.completed process                     ← the consumer, in another thread
+      INSERT notifications
+```
+The agent alone would show two unrelated traces: it cannot know that a row written in `outbox_events` is sent later,
+by the scheduler. So the event keeps the `traceparent` of the request that recorded it, and the sending continues
+that trace (`OutboxTracing`).
 
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.
@@ -186,6 +214,8 @@ POST /transfers ──► transfer + event saved in the same database transactio
 - **No event is lost:** if RabbitMQ is down, transfers keep working and the events wait in the database.
 - **No one is notified twice:** a message may be delivered more than once, and the consumer ignores repetitions.
 - **Bad messages do not block the queue:** after 3 attempts they go to `notification.transfer-completed.dlq`.
+- **One trace from end to end:** the event carries the trace of the request, so the transfer and its notification
+  show together in [Jaeger](#tracing-opentelemetry--jaeger).
 
 Sending is simulated: the notification is recorded in the `notifications` table and can be read with
 [`GET /customers/{id}/notifications`](#list-notifications-of-a-customer).

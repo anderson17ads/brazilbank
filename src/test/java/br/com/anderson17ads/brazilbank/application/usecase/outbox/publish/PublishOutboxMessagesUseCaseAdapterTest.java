@@ -32,8 +32,8 @@ import static org.mockito.Mockito.when;
 class PublishOutboxMessagesUseCaseAdapterTest {
 
     private static final List<OutboxMessage> MESSAGES = Arrays.asList(
-            new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}"),
-            new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}")
+            new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}", null),
+            new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}", null)
     );
 
     @Mock

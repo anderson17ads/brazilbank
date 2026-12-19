@@ -105,6 +105,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 - Mensagem que falha 3 vezes vai para `notification.transfer-completed.dlq` e não bloqueia as demais. O alerta `DeadLetterQueueNotEmpty` dispara quando há mensagem nela.
 - Monitoramento do outbox: `brazilbank_outbox_events_pending` (quantos esperam) e `brazilbank_outbox_oldest_pending_age_seconds` (há quanto tempo espera o mais antigo). O alerta `OutboxStalled` olha a idade, não a quantidade: muitos eventos podem ser só um momento de pico, mas um evento esperando mais de 60 s significa que o envio parou.
 - Limpeza: eventos enviados há mais de 7 dias são apagados pelo job de limpeza (`cleanup.outbox-retention`). Os pendentes nunca são apagados.
+- *Tracing*: o evento guarda o `traceparent` (W3C) da operação que o gravou (`outbox_events.trace_parent`, V30), e o envio continua esse *trace* (`OutboxTracing`). No Jaeger, a transferência e a notificação aparecem num *trace* só; o intervalo antes do *span* `outbox transfer.completed` é o tempo que o evento esperou no outbox.
 - Consulta: `GET /customers/{id}/notifications?page=&size=`, da mais recente para a mais antiga, só com as do próprio cliente. O id de outro cliente responde 404.
 - Casos de uso: notificar transferência, publicar eventos pendentes, listar por cliente.
 
@@ -198,7 +199,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Prometheus + Grafana no `docker-compose`, com painel, alertas e métricas de negócio (transferências, outbox pendente, DLQ).~~ Feito.
      - Alertmanager: enviar os alertas por e-mail ou Slack.
      - ~~Logs estruturados (JSON), com `request_id` por requisição e log de acesso.~~ Feito.
-     - *Tracing* (OpenTelemetry): seguir uma transferência da requisição HTTP até a notificação, passando pelo outbox e pelo RabbitMQ.
+     - ~~*Tracing* (OpenTelemetry + Jaeger): seguir uma transferência da requisição HTTP até a notificação, passando pelo outbox e pelo RabbitMQ.~~ Feito.
 4. **Qualidade e entrega**
    - ~~Testcontainers para testes de integração com PostgreSQL real.~~ Feito.
    - ~~CI no GitHub Actions (`./gradlew build`).~~ Feito.
@@ -223,6 +224,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
 | 46 | Job do rendimento | Dias com mais de 7 dias de atraso não são pagos sozinhos, e não há como disparar um dia específico | Se a API ficar fora mais de uma semana, ou um dia falhar por mais tempo, alguém precisa rodar `SavingsYieldJobLauncher.launch(dia)` à mão. Falta um gatilho de administrador (endpoint protegido ou linha de comando) |
 | 47 | Job de limpeza | Não há alerta quando ele falha | Uma falha só aparece no log (`Could not run the cleanup job`). As tabelas crescem devagar, então não é urgente, mas ninguém fica sabendo. Uma métrica de "dias desde a última limpeza", como a do rendimento, resolveria |
+| 48 | *Tracing* | O agendador do outbox gera um *trace* a cada 5 segundos, mesmo sem nada para enviar, e todos os *traces* são guardados (100%) | Com o Jaeger ligado, a busca fica cheia de `OutboxScheduler.publishPending`, e em produção isso seria custo de armazenamento. O caminho comum é um OpenTelemetry Collector entre a API e o Jaeger, com *tail sampling*: guardar todos os *traces* com erro ou lentos e só uma amostra dos demais |
+| 49 | *Tracing* | O agente escreve a própria linha de versão, ao subir, fora do formato JSON | É a única linha do contêiner que não é JSON. Passar os logs do agente pelo Logback (`otel.javaagent.logging=application`) piorou: ele escreve antes de o Spring carregar o `logback-spring.xml` e sai em DEBUG, em texto |
 
 ## Decisões de arquitetura (ADR resumido)
 
@@ -234,6 +237,7 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Value Objects no domínio** (ex.: `Money`): tipos imutáveis, comparados por valor, que validam a si mesmos ao nascer. Uma regra como "no máximo 2 casas" vive num lugar só, em vez de repetida em cada entidade, e não existe `Money` inválido. Ficam em `domain/shared` quando servem a mais de um módulo (`Money`) e no próprio módulo quando são só dele (`AccountNumber`, `Email`, `Document`).
 - **Testes de integração em tarefa própria do Gradle** (`integrationTest`, separada por `@Tag`): `./gradlew test` continua rápido e sem Docker; `./gradlew build` e o CI rodam tudo.
 - **Observabilidade com Micrometer, não com o agente de um fornecedor**: o código mede uma vez e o destino é trocado por dependência (`micrometer-registry-prometheus` hoje; Datadog ou New Relic seriam outro *registry*). Prometheus + Grafana rodam de graça no `docker-compose`, para quem clonar o projeto.
+- ***Tracing* com o agente do OpenTelemetry, não com uma biblioteca**: o Spring Cloud Sleuth foi descontinuado e o sucessor (Micrometer Tracing) exige Spring Boot 3. O agente funciona em Java 8 e instrumenta HTTP, JDBC, JPA e RabbitMQ sem código; o destino é trocado por configuração (OTLP: Jaeger hoje, Tempo, Datadog ou Honeycomb amanhã). O código só usa a API do OpenTelemetry onde o agente não enxerga, o outbox, e só nos adaptadores. Sem o agente (nos testes, por exemplo), a API não faz nada.
 - **Logs em JSON no container, texto no desenvolvimento**: o mesmo log, dois formatos (`LOG_FORMAT`). Em JSON cada valor é um campo, e ferramentas como Loki, Elasticsearch ou Datadog filtram sem interpretar texto. O `request_id` é aceito do cliente (ex.: um gateway) só se for curto e simples, para ninguém forjar linhas de log.
 - **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
 - **Limpeza com *tasklet*, rendimento com *chunk***: o rendimento lê itens (contas) e processa cada um, então usa *chunk* (ler, escrever, gravar a posição). A limpeza não tem item para ler, só "apague o próximo lote": é uma *tasklet* repetida até devolver menos linhas que o limite. Nos dois casos, cada repetição é uma transação curta: apagar um milhão de linhas vira mil transações de mil, em vez de uma que trava a tabela por minutos.

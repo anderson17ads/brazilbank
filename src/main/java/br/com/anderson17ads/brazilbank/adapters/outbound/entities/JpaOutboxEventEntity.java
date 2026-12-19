@@ -25,10 +25,12 @@ public class JpaOutboxEventEntity {
     private String payload;
     private LocalDateTime createdAt;
     private LocalDateTime publishedAt;
+    private String traceParent;
 
-    public JpaOutboxEventEntity(String type, String payload, LocalDateTime createdAt) {
+    public JpaOutboxEventEntity(String type, String payload, LocalDateTime createdAt, String traceParent) {
         this.type = type;
         this.payload = payload;
         this.createdAt = createdAt;
+        this.traceParent = traceParent;
     }
 }

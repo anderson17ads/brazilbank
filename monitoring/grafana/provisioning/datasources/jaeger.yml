@@ -1,0 +1,10 @@
+# Traces in Grafana too: Explore > Jaeger, or straight from a panel.
+apiVersion: 1
+
+datasources:
+  - name: Jaeger
+    uid: jaeger
+    type: jaeger
+    access: proxy
+    url: http://brazilbank-jaeger:16686
+    editable: false

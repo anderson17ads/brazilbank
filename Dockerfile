@@ -16,7 +16,7 @@ COPY gradle gradle
 RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
 
 COPY src src
-RUN ./gradlew --no-daemon bootJar
+RUN ./gradlew --no-daemon bootJar copyOtelAgent
 
 # Splits the jar into layers, from the one that changes least (libraries) to the one that changes most (our code).
 RUN java -Djarmode=layertools -jar build/libs/*.jar extract --destination extracted
@@ -28,6 +28,8 @@ FROM eclipse-temurin:8-jre-jammy AS runtime
 RUN groupadd --system brazilbank && useradd --system --gid brazilbank --no-create-home brazilbank
 
 WORKDIR /app
+# The OpenTelemetry agent: attached to the JVM below, it traces HTTP, JDBC and RabbitMQ without code in the application.
+COPY --from=build /workspace/build/otel/opentelemetry-javaagent.jar ./
 COPY --from=build /workspace/extracted/dependencies/ ./
 COPY --from=build /workspace/extracted/spring-boot-loader/ ./
 COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
@@ -39,15 +41,25 @@ ENV LOG_FORMAT=json \
     SPRING_MAIN_BANNER_MODE=off \
     SPRING_JPA_SHOW_SQL=false
 
+# Tracing. The agent always runs (the trace_id goes into the logs), but sends traces only when told where:
+#   OTEL_TRACES_EXPORTER=otlp and OTEL_EXPORTER_OTLP_ENDPOINT=http://<collector>:4318
+# Without a collector listening, it would log an error every few seconds. Metrics stay with Prometheus (Micrometer).
+ENV OTEL_SERVICE_NAME=brazilbank \
+    OTEL_TRACES_EXPORTER=none \
+    OTEL_METRICS_EXPORTER=none \
+    OTEL_LOGS_EXPORTER=none
+
 USER brazilbank
 # 8080: the API. 8081: health and metrics, only for the internal network (never publish it to the internet).
 EXPOSE 8080 8081
 
 # Docker asks the API itself whether it is ready (database reachable), not just whether the process exists.
-# start-period: time to run the migrations and start, during which failures do not count.
-HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=3 \
+# start-period: time to run the migrations and start, during which failures do not count. The OpenTelemetry agent
+# adds about half a minute to the start, while it prepares the classes it traces.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
     CMD curl -fsS "http://localhost:${MANAGEMENT_PORT:-8081}/actuator/health/readiness" > /dev/null || exit 1
 
 # Secrets (JWT_SECRET, DB_PASSWORD...) come from environment variables when the container starts, never from the image.
 # MaxRAMPercentage: the heap follows the memory limit of the container, not the memory of the machine.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "org.springframework.boot.loader.JarLauncher"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-javaagent:/app/opentelemetry-javaagent.jar", \
+            "org.springframework.boot.loader.JarLauncher"]

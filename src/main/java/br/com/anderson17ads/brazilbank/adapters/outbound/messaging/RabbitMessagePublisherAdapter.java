@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.messaging;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.MessagePublisher;
 import br.com.anderson17ads.brazilbank.application.port.OutboxMessage;
 import org.springframework.amqp.core.Message;
@@ -15,9 +16,11 @@ public class RabbitMessagePublisherAdapter implements MessagePublisher {
     private static final long CONFIRM_TIMEOUT_MILLIS = 5_000;
 
     private final RabbitTemplate rabbitTemplate;
+    private final OutboxTracing outboxTracing;
 
-    public RabbitMessagePublisherAdapter(RabbitTemplate rabbitTemplate) {
+    public RabbitMessagePublisherAdapter(RabbitTemplate rabbitTemplate, OutboxTracing outboxTracing) {
         this.rabbitTemplate = rabbitTemplate;
+        this.outboxTracing = outboxTracing;
     }
 
     /**
@@ -27,7 +30,9 @@ public class RabbitMessagePublisherAdapter implements MessagePublisher {
     @Override
     public void publish(List<OutboxMessage> messages) {
         rabbitTemplate.invoke(operations -> {
-            messages.forEach(message -> operations.send(EXCHANGE, message.getType(), toAmqpMessage(message)));
+            messages.forEach(message -> outboxTracing.sendInTraceOf(
+                    message, () -> operations.send(EXCHANGE, message.getType(), toAmqpMessage(message))
+            ));
             operations.waitForConfirmsOrDie(CONFIRM_TIMEOUT_MILLIS);
             return null;
         });

@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.outbox;
 import br.com.anderson17ads.brazilbank.adapters.outbound.messaging.RabbitMessagePublisherAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox.JpaOutboxEventRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox.JpaOutboxMessageRepositoryAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.MessagePublisher;
 import br.com.anderson17ads.brazilbank.application.port.OutboxMessageRepository;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
@@ -29,8 +30,8 @@ public class OutboxConfig {
     }
 
     @Bean
-    public MessagePublisher messagePublisher(RabbitTemplate rabbitTemplate) {
-        return new RabbitMessagePublisherAdapter(rabbitTemplate);
+    public MessagePublisher messagePublisher(RabbitTemplate rabbitTemplate, OutboxTracing outboxTracing) {
+        return new RabbitMessagePublisherAdapter(rabbitTemplate, outboxTracing);
     }
 
     @Bean

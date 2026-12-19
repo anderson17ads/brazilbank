@@ -61,6 +61,10 @@ services:
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       SERVER_PORT: 8080
+      # Traces go to Jaeger (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without Jaeger
+      # running, the agent would log an error every few seconds.
+      OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://brazilbank-jaeger:4318
     ports:
       - "${SERVER_PORT:-8080}:8080"
 
@@ -98,6 +102,17 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+
+  # Traces: receives them from the API (OTLP, port 4318) and shows them at http://localhost:16686.
+  # Keeps them in memory: they are gone when the container stops.
+  brazilbank-jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    container_name: brazilbank-jaeger
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+      # For the API started with ./gradlew bootRun, outside Docker
+      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
 
 volumes:
   brazilbank_data:

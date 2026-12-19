@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.actuate.metrics.AutoConfigure
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,6 +45,7 @@ import java.util.UUID;
                 "auth.token.secret=only-for-tests-0123456789-0123456789"
         }
 )
+@Import(TestTracing.class)
 abstract class IntegrationTest {
 
     protected static final String PASSWORD = "my-password-123";

@@ -45,6 +45,6 @@ public class JpaOutboxMessageRepositoryAdapter implements OutboxMessageRepositor
     }
 
     private static OutboxMessage toMessage(JpaOutboxEventEntity entity) {
-        return new OutboxMessage(entity.getId(), entity.getType(), entity.getPayload());
+        return new OutboxMessage(entity.getId(), entity.getType(), entity.getPayload(), entity.getTraceParent());
     }
 }
