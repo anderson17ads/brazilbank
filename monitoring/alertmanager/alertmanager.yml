@@ -1,0 +1,38 @@
+# Alertmanager receives the firing alerts from Prometheus and decides who is told, how and how often.
+# Prometheus only says "this is wrong now"; grouping, repeating and silencing are done here.
+#
+# E-mails go to Mailpit, a fake mail server that keeps every message and shows it at http://localhost:8025.
+# In production, point smtp_smarthost at a real server (and add smtp_auth_username / smtp_auth_password_file).
+global:
+  smtp_smarthost: brazilbank-mailpit:1025
+  smtp_from: alertmanager@brazilbank.local
+  # Mailpit does not speak TLS. A real server must.
+  smtp_require_tls: false
+
+route:
+  # Alerts with the same name are sent together: when 5 queues fill up, one e-mail lists all 5.
+  group_by: [alertname]
+  # Waits a little for the rest of the group before the first message, and then at least this long between updates.
+  group_wait: 30s
+  group_interval: 5m
+  receiver: team
+  routes:
+    # Critical: someone must act now (API down, money not paid). Repeats every hour until it is fixed.
+    - matchers: ['severity="critical"']
+      receiver: on-call
+      repeat_interval: 1h
+    # Warning: should be looked at today. Repeats twice a day.
+    - matchers: ['severity="warning"']
+      receiver: team
+      repeat_interval: 12h
+
+receivers:
+  - name: on-call
+    email_configs:
+      - to: on-call@brazilbank.local
+        # Also tells when the problem is gone, so nobody keeps investigating something already fixed.
+        send_resolved: true
+  - name: team
+    email_configs:
+      - to: team@brazilbank.local
+        send_resolved: true

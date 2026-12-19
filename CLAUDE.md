@@ -31,6 +31,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | springdoc-openapi | 1.8 | Swagger UI em `/swagger-ui.html`. A 2.x exige Spring Boot 3 |
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança |
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
+| Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). O Mailpit é um servidor de e-mail falso: as mensagens ficam em `localhost:8025` |
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
 | Logs | Logback 1.2 + logstash-logback-encoder **7.2** | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker). Não subir para a 7.3+: exige Logback 1.3 |
 | Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
@@ -42,7 +43,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
-docker-compose --profile monitoring up -d    # Prometheus (localhost:9090), Grafana (localhost:3000) e Jaeger (localhost:16686)
+docker-compose --profile monitoring up -d    # Prometheus (9090), Grafana (3000), Alertmanager (9093), Mailpit (8025) e Jaeger (16686), em localhost
 OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao Jaeger
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
@@ -164,6 +165,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - *Tracing* é do agente do OpenTelemetry: HTTP, banco e RabbitMQ já aparecem sem código. A API do OpenTelemetry só entra nos adaptadores, onde o agente não enxerga (ex.: o evento do outbox guarda o `traceparent` e o envio continua o mesmo *trace*), nunca em `domain`/`application`. Trabalho assíncrono novo (outra tabela de pendências, outro agendador) precisa levar o *trace* do mesmo jeito.
 - Métricas usam a API do **Micrometer** (`MeterRegistry`), nunca a biblioteca de um fornecedor: o destino (Prometheus, Datadog...) é só uma dependência.
 - Métrica de negócio nova: um `MeterBinder` em `adapters/inbound/metrics` que chama um use case; métrica lida do banco é `Gauge` (calculada só quando o Prometheus coleta). Se ela merecer painel ou alerta, atualizar `monitoring/`.
+- Todo alerta tem `severity`: `critical` (alguém precisa agir agora; vai para o plantão a cada hora) ou `warning` (olhar hoje; vai para o time a cada 12 horas). Quem recebe é decidido no Alertmanager, nunca no alerta. Segredo (senha do SMTP, URL do Slack) entra por arquivo (`*_file`), nunca escrito no YAML.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
 - Cada cliente só acessa o que é seu. O id de quem está logado vem do token (`@LoggedInCustomerId` no controller), **nunca** do corpo ou da URL, e é o primeiro campo do `Command`. Use case que recebe o id de uma conta chama `CheckAccountOwnerPolicy` **antes** de travar ou ler qualquer coisa.
 - Recurso de outra pessoa responde **404**, igual ao que não existe (nunca 403, que confirmaria a existência). O `OwnershipIntegrationTest` tenta, como outro cliente, todas as rotas com `{id}`; rota com um tipo novo de recurso precisa ser ensinada a ele.

@@ -40,6 +40,17 @@ jobs:
       - name: Build Docker image
         run: docker build -t brazilbank .
 
+      # Os arquivos de monitoramento não são compilados: sem este passo, um erro de digitação só apareceria ao subir os
+      # containers. Também confere para quem vai cada severidade.
+      - name: Check monitoring config
+        env:
+          AMTOOL: docker run --rm -v ${{ github.workspace }}/monitoring/alertmanager:/etc/alertmanager:ro --entrypoint amtool prom/alertmanager:v0.35.1
+        run: |
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus:ro" --entrypoint promtool prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+          $AMTOOL check-config /etc/alertmanager/alertmanager.yml
+          $AMTOOL config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=on-call severity=critical
+          $AMTOOL config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=team severity=warning
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7

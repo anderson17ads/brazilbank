@@ -1,6 +1,7 @@
 # Each rule is checked every 15 seconds. "for": how long the condition must last before the alert fires,
 # so a single bad reading does not wake anybody up.
-# Firing alerts are listed at http://localhost:9090/alerts. Sending them to e-mail or Slack needs Alertmanager.
+# Firing alerts are listed at http://localhost:9090/alerts and sent to Alertmanager, which e-mails them.
+# severity decides who receives them and how often (critical: on-call, every hour; warning: team, twice a day).
 groups:
   - name: brazilbank
     rules:

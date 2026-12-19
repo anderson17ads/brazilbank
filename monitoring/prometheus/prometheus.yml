@@ -6,6 +6,12 @@ global:
 rule_files:
   - /etc/prometheus/alerts.yml
 
+# Firing alerts are handed to Alertmanager, which sends the e-mails (monitoring/alertmanager/alertmanager.yml).
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["brazilbank-alertmanager:9093"]
+
 scrape_configs:
   # The API, on its management port. Only one of the two targets is up at a time:
   # the container (docker-compose --profile app) or ./gradlew bootRun on your machine.

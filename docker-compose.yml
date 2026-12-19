@@ -75,6 +75,14 @@ services:
     image: prom/prometheus:v3.5.0
     container_name: brazilbank-prometheus
     profiles: ["monitoring"]
+    depends_on:
+      - brazilbank-alertmanager
+    # The defaults of the image, plus the address used in the links of the alert e-mails
+    # (without it, the links would point at the container id).
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.external-url=http://localhost:${PROMETHEUS_PORT:-9090}
     volumes:
       - ./monitoring/prometheus:/etc/prometheus:ro
       - brazilbank_prometheus_data:/prometheus
@@ -103,6 +111,33 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
 
+  # Sends the alerts that fire in Prometheus by e-mail, grouped and without repeating them every 15 seconds.
+  # Silences (e.g. during a maintenance) are created at http://localhost:9093.
+  brazilbank-alertmanager:
+    image: prom/alertmanager:v0.35.1
+    container_name: brazilbank-alertmanager
+    profiles: ["monitoring"]
+    depends_on:
+      - brazilbank-mailpit
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.external-url=http://localhost:${ALERTMANAGER_PORT:-9093}
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager:ro
+      # Keeps silences and what was already sent across restarts
+      - brazilbank_alertmanager_data:/alertmanager
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+
+  # Fake mail server: receives the alert e-mails and shows them at http://localhost:8025. Nothing leaves the machine.
+  brazilbank-mailpit:
+    image: axllent/mailpit:v1.35.1
+    container_name: brazilbank-mailpit
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
   # Traces: receives them from the API (OTLP, port 4318) and shows them at http://localhost:16686.
   # Keeps them in memory: they are gone when the container stops.
   brazilbank-jaeger:
@@ -118,3 +153,4 @@ volumes:
   brazilbank_data:
   brazilbank_rabbitmq_data:
   brazilbank_prometheus_data:
+  brazilbank_alertmanager_data:

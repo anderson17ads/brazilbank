@@ -16,6 +16,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
+- Alerts sent by e-mail with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
@@ -35,7 +36,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Gradle**
 - **JUnit 5**, **Mockito** and **Testcontainers**
 - **Spring Boot Actuator** and **Micrometer** (health and metrics)
-- **Prometheus** and **Grafana** (dashboards and alerts)
+- **Prometheus**, **Grafana** and **Alertmanager** (dashboards, alerts and alert e-mails)
 - **Logback** with **logstash-logback-encoder** (JSON logs)
 - **OpenTelemetry** Java agent and **Jaeger** (tracing)
 - **Docker** (image of the API)
@@ -110,7 +111,7 @@ the internal network. It must never be published to the internet; the public por
 
 Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
 
-### Dashboards and alerts (Prometheus + Grafana)
+### Dashboards and alerts (Prometheus + Grafana + Alertmanager)
 ```bash
 docker-compose --profile monitoring up -d                 # with the API running via ./gradlew bootRun
 docker-compose --profile app --profile monitoring up -d   # or everything in containers
@@ -120,6 +121,11 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
   (95th percentile), transfers per minute, errors, database connections, memory, the outbox and the DLQ.
 - **Prometheus** at <http://localhost:9090>: collects the metrics every 15 seconds and checks the alerts at
   [/alerts](http://localhost:9090/alerts).
+- **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail. Alerts with the
+  same name go in one e-mail, and a new e-mail says when the problem is gone. Silences (e.g. during a maintenance) are
+  created on this page.
+- **Mailpit** at <http://localhost:8025>: a fake mail server that keeps the alert e-mails, so nothing leaves the
+  machine. With no API running, `ApiDown` arrives there in about 2 minutes.
 
 | Alert | Fires when |
 |---|---|
@@ -130,9 +136,19 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
 | `SavingsYieldLate` | The savings yield of a past day is still not paid 2 hours later (the job keeps failing or is not running) |
 
-Both are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
-(its Prometheus plugin), without any code in the API. Firing alerts are listed in Prometheus; sending them by e-mail
-or Slack would need Alertmanager.
+The `severity` label decides who is told and how often (`monitoring/alertmanager/alertmanager.yml`):
+
+| Severity | Receiver | Repeats while firing |
+|---|---|---|
+| `critical` | `on-call@brazilbank.local` (someone must act now) | Every hour |
+| `warning` | `team@brazilbank.local` (look at it today) | Every 12 hours |
+
+For real e-mails, point `smtp_smarthost` at a mail server. For Slack, add a `slack_configs` receiver with
+`api_url_file` (the webhook URL is a secret: keep it in a file outside Git, never in the YAML).
+
+All of them are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
+(its Prometheus plugin), without any code in the API. The CI checks the Prometheus and Alertmanager files
+(`promtool`, `amtool`) and the routing of each severity.
 
 ### Logs
 Every request gets an id, returned in the `X-Request-Id` header and written in every log line of that request.
