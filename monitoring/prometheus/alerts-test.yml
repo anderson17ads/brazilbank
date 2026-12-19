@@ -24,3 +24,138 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations:
               summary: 'Old rows not deleted for 2 day(s): the cleanup job failed or is not running'
+
+  - name: ApiDown fires only when no target is up, after a minute
+    interval: 1m
+    input_series:
+      # The container is not running, but the API runs with bootRun: fine
+      - series: 'up{job="brazilbank-api", runs_in="docker"}'
+        values: '0x20'
+      # bootRun stops at minute 10
+      - series: 'up{job="brazilbank-api", runs_in="bootRun"}'
+        values: '1x9 0x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ApiDown
+        exp_alerts: []
+      # Down since minute 10: pending, not firing yet
+      - eval_time: 10m
+        alertname: ApiDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ApiDown
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: Prometheus cannot reach the API}
+
+  - name: DeadLetterQueueNotEmpty looks only at the DLQs, one alert per queue
+    interval: 1m
+    input_series:
+      # Messages waiting in the normal queue are work to do, not failures
+      - series: 'rabbitmq_detailed_queue_messages{queue="notification.transfer-completed"}'
+        values: '50x10'
+      - series: 'rabbitmq_detailed_queue_messages{queue="notification.transfer-completed.dlq"}'
+        values: '0x4 1x5'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: DeadLetterQueueNotEmpty
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: DeadLetterQueueNotEmpty
+        exp_alerts:
+          - exp_labels: {severity: warning, queue: notification.transfer-completed.dlq}
+            exp_annotations:
+              summary: Messages failed every attempt and are waiting in notification.transfer-completed.dlq
+
+  - name: OutboxStalled looks at the age of the oldest event, not at how many are waiting
+    interval: 1m
+    input_series:
+      # Many events, but sent within seconds: a busy moment, no alert
+      - series: 'brazilbank_outbox_events_pending{job="brazilbank-api"}'
+        values: '5000x10'
+      - series: 'brazilbank_outbox_oldest_pending_age_seconds{job="brazilbank-api"}'
+        values: '4x4 120x5'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: OutboxStalled
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: OutboxStalled
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: 'Events are not being sent to RabbitMQ (oldest waiting for 120 s)'}
+
+  - name: HighServerErrorRate fires above 5% of 5xx for 5 minutes
+    interval: 1m
+    input_series:
+      # Counters: '0+90x30' = starts at 0 and grows 90 a minute. 10 errors in 100 requests = 10%
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/transfers", status="201"}'
+        values: '0+90x30'
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/transfers", status="500"}'
+        values: '0+10x30'
+    alert_rule_test:
+      # Above 5% from the start, but still inside the "for: 5m"
+      - eval_time: 4m
+        alertname: HighServerErrorRate
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: HighServerErrorRate
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: More than 5% of the requests are failing with 5xx}
+
+  - name: HighServerErrorRate stays quiet with a few errors, and with no traffic at all
+    interval: 1m
+    input_series:
+      # 2 errors in 100 requests = 2%
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/transfers", status="201"}'
+        values: '0+98x15 1470x15'
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/transfers", status="500"}'
+        values: '0+2x15 30x15'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HighServerErrorRate
+        exp_alerts: []
+      # No requests since minute 15: 0 / 0 is not a number, so no alert (ApiDown covers a dead API)
+      - eval_time: 30m
+        alertname: HighServerErrorRate
+        exp_alerts: []
+
+  - name: ManyLoginLockouts fires above 20 refused logins in 5 minutes, at once
+    interval: 1m
+    input_series:
+      # 2 a minute for 10 minutes (people who forgot the password), then 10 a minute (someone guessing)
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/auth/login", status="429"}'
+        values: '0+2x10 20+10x10'
+      # Wrong passwords answer 401: they are not lockouts
+      - series: 'http_server_requests_seconds_count{job="brazilbank-api", uri="/auth/login", status="401"}'
+        values: '0+50x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ManyLoginLockouts
+        exp_alerts: []
+      - eval_time: 18m
+        alertname: ManyLoginLockouts
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: 'Many login attempts refused for locked e-mails in the last 5 minutes (50)'}
+
+  - name: SavingsYieldLate fires only after a day is owed for 2 hours
+    interval: 1m
+    input_series:
+      # Paid up to yesterday until 00:00; then yesterday became owed and the job keeps failing
+      - series: 'brazilbank_savings_yield_behind_days{job="brazilbank-api"}'
+        values: '0x10 1x150'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SavingsYieldLate
+        exp_alerts: []
+      # Owed for 1h50: the hourly retries may still pay it
+      - eval_time: 120m
+        alertname: SavingsYieldLate
+        exp_alerts: []
+      - eval_time: 135m
+        alertname: SavingsYieldLate
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: 'Savings yield not paid for 1 day(s)'}
