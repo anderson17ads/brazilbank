@@ -85,8 +85,9 @@ management:
   endpoints:
     web:
       exposure:
-        # Only what monitoring needs. Others, like env and heapdump, would show secrets and memory contents.
-        include: health,prometheus
+        # Only what monitoring and operation need. Others, like env and heapdump, would show secrets and memory contents.
+        # jobs: runs a job by hand (JobsEndpoint). Safe only because this port never leaves the internal network.
+        include: health,prometheus,jobs
   endpoint:
     health:
       # /actuator/health/liveness and /actuator/health/readiness

@@ -80,6 +80,7 @@ adapters/
     batch/                 Spring Batch — leitor, escritor e tasklets só chamam use cases; JobStarter dispara qualquer job; JobHistory lê o histórico
     logging/               RequestIdFilter — id de cada requisição (X-Request-Id) no log e log de acesso
     metrics/               MeterBinder — o "controller" das métricas: o Prometheus pergunta, ele chama um use case
+    management/            Endpoints próprios do Actuator (porta de gestão), ex.: JobsEndpoint roda um job à mão
   outbound/                O que a aplicação chama (banco)
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)

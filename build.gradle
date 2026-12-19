@@ -70,6 +70,9 @@ dependencies {
 
     // Lombok para reduzir boilerplate
     compileOnly 'org.projectlombok:lombok'
+    // Only for the compiler: Spring's @Nullable (optional parameter of an Actuator endpoint) refers to these annotations,
+    // and without them javac warns "unknown enum constant When.MAYBE". Nothing of it goes into the jar.
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     annotationProcessor 'org.projectlombok:lombok'
 
     // Testes

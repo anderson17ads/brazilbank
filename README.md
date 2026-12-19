@@ -108,8 +108,19 @@ the internal network. It must never be published to the internet; the public por
 | `GET /actuator/health/liveness` | The process is alive. Depends on nothing external, so a database outage does not restart the API |
 | `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) |
 | `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
+| `POST /actuator/jobs/{name}` | Runs a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). See below |
 
 Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
+
+The schedulers pay the savings yield of the last 7 days and clean up every night. For anything else (a yield day
+older than that, a cleanup after a missed night), run the job by hand:
+```bash
+curl -X POST localhost:8081/actuator/jobs/savingsYieldJob -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
+# {"job":"savingsYieldJob","date":"2026-12-10","status":"COMPLETED"}
+```
+The answer comes when the job ends: `200` completed (now, or already before: a day is never paid twice), `500` failed
+(see the logs; running it again continues from where it stopped), `409` running in another instance, `400` for a day
+that has not ended yet. There is no admin user: what protects it is that port `8081` stays in the internal network.
 
 ### Dashboards and alerts (Prometheus + Grafana + Alertmanager)
 ```bash
