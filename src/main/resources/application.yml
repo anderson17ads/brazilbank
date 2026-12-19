@@ -53,6 +53,16 @@ outbox:
     # Milliseconds between the end of one run and the start of the next.
     delay: 5000
 
+jobs:
+  recovery:
+    # A run with nothing written for this long is taken as dead (its process stopped) and marked FAILED, so it can be
+    # restarted. Must be much longer than a chunk or a cleanup batch takes: a live run writes at every one of them.
+    stale-after: 10m
+    scheduler:
+      enabled: true
+      initial-delay: 60000
+      delay: 300000
+
 savings:
   yield:
     # About 0.5% a month (1.005 ^ (1/30) - 1), the minimum of the Brazilian "poupança". Simplified: paid every day.

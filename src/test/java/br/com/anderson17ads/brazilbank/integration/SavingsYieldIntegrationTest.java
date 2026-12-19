@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.InterruptedJobRecovery;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
@@ -37,6 +38,9 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
 
     @Autowired
     private SavingsYieldJobLauncher savingsYieldJobLauncher;
+
+    @Autowired
+    private InterruptedJobRecovery interruptedJobRecovery;
 
     private UUID customerId;
 
@@ -167,6 +171,43 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shouldRestartARunWhoseProcessDiedOnceItIsMarkedFailed() {
+        // given a run that committed the 1st chunk of 100 and then its process died (left STARTED, quiet for 1 hour)
+        givenSavingsAccounts(250);
+        givenRunInterruptedAfterTheFirstChunk(LocalDateTime.now().minusHours(1));
+
+        // then Spring Batch thinks it is still running and refuses the day
+        assertThat(savingsYieldJobLauncher.launch(YESTERDAY)).isEqualTo(BatchStatus.STARTED);
+
+        // when
+        int recovered = interruptedJobRecovery.markInterruptedRunsAsFailed();
+        BatchStatus restart = savingsYieldJobLauncher.launch(YESTERDAY);
+
+        // then the restart continues after the 1st chunk, and every account earned exactly once
+        assertThat(recovered).isEqualTo(1);
+        assertThat(restart).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(readCountOfLastRun()).isEqualTo(150);
+        assertThat(count("transactions")).isEqualTo(250);
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM accounts WHERE balance <> 1000.16", Integer.class)).isZero();
+    }
+
+    @Test
+    void shouldLeaveAloneARunThatIsStillWorking() {
+        // given a run whose step committed a chunk a moment ago (e.g. in another instance)
+        givenSavingsAccounts(250);
+        givenRunInterruptedAfterTheFirstChunk(LocalDateTime.now());
+
+        // when
+        int recovered = interruptedJobRecovery.markInterruptedRunsAsFailed();
+
+        // then
+        assertThat(recovered).isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT status FROM batch_job_execution", String.class)).isEqualTo("STARTED");
+    }
+
+    @Test
     void shouldPayTheMissedDaysInOrderUpToYesterday() {
         // given the last day paid was 4 days ago (e.g. the application was down)
         UUID savings = givenAccount("SAVINGS", "1000.00", LocalDateTime.now().minusDays(10));
@@ -239,6 +280,20 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
                 + " RETURN NEW; END $$ LANGUAGE plpgsql");
         jdbcTemplate.execute("CREATE TRIGGER fail_yield BEFORE INSERT ON transactions"
                 + " FOR EACH ROW EXECUTE FUNCTION fail_yield()");
+    }
+
+    /**
+     * Runs the day until the 151st account fails (the 1st chunk is committed), then rewrites the history as a process
+     * that died would leave it: STARTED, no end, last written at {@code lastWritten}.
+     */
+    private void givenRunInterruptedAfterTheFirstChunk(LocalDateTime lastWritten) {
+        givenYieldFailsFor(accountIdsInReadOrder().get(150));
+        savingsYieldJobLauncher.launch(YESTERDAY);
+        jdbcTemplate.execute(FAILING_TRIGGER);
+        jdbcTemplate.update("UPDATE batch_job_execution SET status = 'STARTED', exit_code = 'UNKNOWN', end_time = NULL,"
+                + " last_updated = ?", lastWritten);
+        jdbcTemplate.update("UPDATE batch_step_execution SET status = 'STARTED', exit_code = 'EXECUTING',"
+                + " end_time = NULL, last_updated = ?", lastWritten);
     }
 
     private List<UUID> accountIdsInReadOrder() {

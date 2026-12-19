@@ -122,6 +122,11 @@ The answer comes when the job ends: `200` completed (now, or already before: a d
 (see the logs; running it again continues from where it stopped), `409` running in another instance, `400` for a day
 that has not ended yet. There is no admin user: what protects it is that port `8081` stays in the internal network.
 
+If the process dies in the middle of a job (`kill -9`, machine turned off), Spring Batch would keep the run as
+`STARTED` forever and refuse that day. A recovery task marks as failed any run with nothing written for 10 minutes,
+and the next attempt continues from the last committed chunk. A run that is still working writes at every chunk, so
+it is never touched.
+
 ### Dashboards and alerts (Prometheus + Grafana + Alertmanager)
 ```bash
 docker-compose --profile monitoring up -d                 # with the API running via ./gradlew bootRun
