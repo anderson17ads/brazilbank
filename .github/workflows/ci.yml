@@ -36,9 +36,20 @@ jobs:
       - name: Build and test
         run: ./gradlew build
 
-      # Garante que o Dockerfile continua funcionando (só constrói a imagem, não publica)
+      # Garante que o Dockerfile continua funcionando (só constrói a imagem, não publica).
+      # As camadas ficam no cache do GitHub Actions (type=gha): a das dependências só é refeita quando o build.gradle
+      # muda, em vez de baixar tudo do Maven Central a cada push (que às vezes recusa, com erro 429).
+      # mode=max guarda também as camadas da etapa "build" do Dockerfile, onde ficam as dependências.
+      - uses: docker/setup-buildx-action@v4
+
       - name: Build Docker image
-        run: docker build -t brazilbank .
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          tags: brazilbank
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       # Os arquivos de monitoramento não são compilados: sem este passo, um erro de digitação só apareceria ao subir os
       # containers. Também confere para quem vai cada severidade.
