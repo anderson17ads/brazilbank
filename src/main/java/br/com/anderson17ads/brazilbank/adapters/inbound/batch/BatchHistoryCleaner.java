@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Deletes old runs from the tables where Spring Batch keeps its history (V26). Like {@link SavingsYieldJobHistory},
+ * Deletes old runs from the tables where Spring Batch keeps its history (V26). Like {@link JobHistory},
  * this is not business data: it is the record of the jobs themselves.
  * Spring Batch has no API to delete history, so this follows the foreign keys by hand: contexts and parameters first,
  * then the runs, and at last the job instances left without runs.

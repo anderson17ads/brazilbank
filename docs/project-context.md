@@ -63,6 +63,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   3. Histórico do Spring Batch (`batch_*`) de execuções terminadas há mais de 90 dias. Execuções em andamento nunca.
 - Apaga em lotes de 1.000 (`cleanup.batch-size`), cada lote numa transação curta.
 - Roda no máximo uma vez por dia (o dia é o parâmetro do job). Um dia que falha não é repetido: no dia seguinte, tudo o que estiver velho é apagado, inclusive o que ficou para trás (apagar de novo não faz mal).
+- Monitoramento: `brazilbank_cleanup_last_run_age_days` (dias desde a última limpeza que terminou: 1 durante o dia, 0 depois da execução) e o alerta `CleanupLate` (`warning`), quando uma noite é perdida. Uma falha não é urgente (as tabelas crescem devagar), mas sem o alerta só apareceria no log.
 - Casos de uso: apagar eventos enviados, apagar tentativas de login inativas.
 
 ### Transaction (transação)
@@ -222,11 +223,11 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
 | 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
 | 46 | Job do rendimento | Dias com mais de 7 dias de atraso não são pagos sozinhos, e não há como disparar um dia específico | Se a API ficar fora mais de uma semana, ou um dia falhar por mais tempo, alguém precisa rodar `SavingsYieldJobLauncher.launch(dia)` à mão. Falta um gatilho de administrador (endpoint protegido ou linha de comando) |
-| 47 | Job de limpeza | Não há alerta quando ele falha | Uma falha só aparece no log (`Could not run the cleanup job`). As tabelas crescem devagar, então não é urgente, mas ninguém fica sabendo. Uma métrica de "dias desde a última limpeza", como a do rendimento, resolveria |
 | 48 | *Tracing* | O agendador do outbox gera um *trace* a cada 5 segundos, mesmo sem nada para enviar, e todos os *traces* são guardados (100%) | Com o Jaeger ligado, a busca fica cheia de `OutboxScheduler.publishPending`, e em produção isso seria custo de armazenamento. O caminho comum é um OpenTelemetry Collector entre a API e o Jaeger, com *tail sampling*: guardar todos os *traces* com erro ou lentos e só uma amostra dos demais |
 | 49 | *Tracing* | O agente escreve a própria linha de versão, ao subir, fora do formato JSON | É a única linha do contêiner que não é JSON. Passar os logs do agente pelo Logback (`otel.javaagent.logging=application`) piorou: ele escreve antes de o Spring carregar o `logback-spring.xml` e sai em DEBUG, em texto |
 | 50 | Alertmanager | Ninguém fica sabendo se o próprio Prometheus ou o Alertmanager parar | Sem eles, nenhum alerta dispara, e o silêncio parece "está tudo bem". O caminho comum é um alerta que dispara **sempre** (*Watchdog*) e um serviço externo que avisa quando ele **para** de chegar (*dead man's switch*, ex.: Healthchecks.io) |
 | 51 | Alertmanager | Os e-mails vão para um servidor falso (Mailpit) e não há Slack | Em produção, `smtp_smarthost` aponta para um servidor de verdade, com a senha num arquivo (`smtp_auth_password_file`), e o Slack entra como outro receptor (`slack_configs` com `api_url_file`) |
+| 52 | Alertas do Prometheus | Só o `CleanupLate` tem teste (`alerts-test.yml`); os outros seis alertas não | Um erro na expressão ou no `for` de um alerta antigo (ex.: o nome de uma métrica que mudou) só seria percebido quando o problema real acontecesse e o alerta não disparasse |
 
 ## Decisões de arquitetura (ADR resumido)
 

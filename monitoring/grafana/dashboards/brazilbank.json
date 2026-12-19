@@ -530,7 +530,7 @@
       "gridPos": {
         "x": 12,
         "y": 28,
-        "w": 12,
+        "w": 6,
         "h": 8
       },
       "targets": [
@@ -578,6 +578,66 @@
         "graphMode": "none"
       },
       "id": 12
+    },
+    {
+      "type": "stat",
+      "title": "Cleanup: days since last run",
+      "description": "Days since the nightly cleanup job (03:15) last finished. 0 after the run, 1 during the day. 2 or more = a night was missed and old rows were not deleted",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 28,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(brazilbank_cleanup_last_run_age_days)",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 2
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none"
+      },
+      "id": 13
     }
   ]
 }

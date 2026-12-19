@@ -37,7 +37,7 @@ class SavingsYieldJobLauncherTest {
     private Job job;
 
     @Mock
-    private SavingsYieldJobHistory history;
+    private JobHistory history;
 
     private SavingsYieldJobLauncher launcher;
 
@@ -49,7 +49,7 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldLaunchOnlyYesterdayWhenTheJobNeverRan() throws Exception {
         // given
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.empty());
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.empty());
         givenEveryRunEndsWith(BatchStatus.COMPLETED);
 
         // when
@@ -62,7 +62,7 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldLaunchNothingWhenYesterdayIsAlreadyPaid() throws Exception {
         // given
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.of(2026, 12, 17)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.of(2026, 12, 17)));
 
         // when
         launcher.launchPending(TODAY);
@@ -74,7 +74,7 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldLaunchEveryMissedDayOldestFirst() throws Exception {
         // given
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.of(2026, 12, 14)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.of(2026, 12, 14)));
         givenEveryRunEndsWith(BatchStatus.COMPLETED);
 
         // when
@@ -87,7 +87,7 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldGoBackAtMostSevenDaysWhenTheLastPaidDayIsOlder() throws Exception {
         // given
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.of(2026, 1, 1)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.of(2026, 1, 1)));
         givenEveryRunEndsWith(BatchStatus.COMPLETED);
 
         // when
@@ -101,7 +101,7 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldStopAtTheFirstDayThatDoesNotComplete() throws Exception {
         // given
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.of(2026, 12, 14)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.of(2026, 12, 14)));
         givenEveryRunEndsWith(BatchStatus.FAILED);
 
         // when

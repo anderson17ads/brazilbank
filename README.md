@@ -118,7 +118,8 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 ```
 - **Grafana** at <http://localhost:3000>: the *Brazil Bank* dashboard opens without login (to edit, user `admin`,
   password `GRAFANA_PASSWORD` from `.env`). It shows whether the API is up, requests per second, response time
-  (95th percentile), transfers per minute, errors, database connections, memory, the outbox and the DLQ.
+  (95th percentile), transfers per minute, errors, database connections, memory, the outbox, the DLQ and the two
+  jobs (savings yield days owed, days since the last cleanup).
 - **Prometheus** at <http://localhost:9090>: collects the metrics every 15 seconds and checks the alerts at
   [/alerts](http://localhost:9090/alerts).
 - **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail. Alerts with the
@@ -135,6 +136,7 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `HighServerErrorRate` | More than 5% of the requests fail with `5xx` for 5 minutes |
 | `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
 | `SavingsYieldLate` | The savings yield of a past day is still not paid 2 hours later (the job keeps failing or is not running) |
+| `CleanupLate` | The nightly cleanup job missed a night (failed or the API was not running at 03:15) |
 
 The `severity` label decides who is told and how often (`monitoring/alertmanager/alertmanager.yml`):
 
@@ -148,7 +150,8 @@ For real e-mails, point `smtp_smarthost` at a mail server. For Slack, add a `sla
 
 All of them are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. The CI checks the Prometheus and Alertmanager files
-(`promtool`, `amtool`) and the routing of each severity.
+(`promtool`, `amtool`), the routing of each severity and the alert rules against fake metric values
+(`monitoring/prometheus/alerts-test.yml`).
 
 ### Logs
 Every request gets an id, returned in the `X-Request-Id` header and written in every log line of that request.

@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,9 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
     @Autowired
     private SavingsYieldJobLauncher savingsYieldJobLauncher;
+
+    @Autowired
+    private CleanupJobLauncher cleanupJobLauncher;
 
     @Test
     void shouldReportEachComponentWithoutItsDetails() {
@@ -111,6 +115,18 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
         // then two days are owed: the day before yesterday and yesterday
         assertThat(metricValue(metrics, "brazilbank_savings_yield_behind_days")).isEqualTo(2.0);
+    }
+
+    @Test
+    void shouldReportDaysSinceTheLastCleanupThatFinished() {
+        // given the cleanup finished 3 days ago, and nothing after it
+        cleanupJobLauncher.launch(LocalDate.now().minusDays(3));
+
+        // when
+        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+
+        // then
+        assertThat(metricValue(metrics, "brazilbank_cleanup_last_run_age_days")).isEqualTo(3.0);
     }
 
     @ParameterizedTest

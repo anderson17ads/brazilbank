@@ -1,0 +1,26 @@
+# Unit tests of the alert rules: fake metric values, minute by minute, and the alerts expected at each moment.
+# Run by the CI (promtool test rules). One minute per step: '1x60' = the value 1 repeated for 60 minutes.
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: CleanupLate fires only after a missed night, and only if it lasts an hour
+    interval: 1m
+    input_series:
+      # 1 during the day (last run was last night), then 2: tonight's run did not happen
+      - series: 'brazilbank_cleanup_last_run_age_days{job="brazilbank-api"}'
+        values: '1x60 2x90'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: CleanupLate
+        exp_alerts: []
+      # 2 for 40 minutes: still inside the "for: 1h"
+      - eval_time: 100m
+        alertname: CleanupLate
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: CleanupLate
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'Old rows not deleted for 2 day(s): the cleanup job failed or is not running'

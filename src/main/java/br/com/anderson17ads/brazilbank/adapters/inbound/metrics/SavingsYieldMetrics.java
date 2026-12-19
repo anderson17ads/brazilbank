@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.metrics;
 
-import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobHistory;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.MeterBinder;
@@ -17,9 +18,9 @@ import java.time.temporal.ChronoUnit;
 public class SavingsYieldMetrics implements MeterBinder {
     static final String DAYS_BEHIND = "brazilbank.savings.yield.behind";
 
-    private final SavingsYieldJobHistory history;
+    private final JobHistory history;
 
-    public SavingsYieldMetrics(SavingsYieldJobHistory history) {
+    public SavingsYieldMetrics(JobHistory history) {
         this.history = history;
     }
 
@@ -31,9 +32,9 @@ public class SavingsYieldMetrics implements MeterBinder {
                 .register(registry);
     }
 
-    private static double daysBehind(SavingsYieldJobHistory history) {
+    private static double daysBehind(JobHistory history) {
         LocalDate yesterday = LocalDate.now().minusDays(1);
-        return history.lastCompletedYieldDate()
+        return history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)
                 .map(lastPaid -> (double) Math.max(0, ChronoUnit.DAYS.between(lastPaid, yesterday)))
                 .orElse(Double.NaN);
     }

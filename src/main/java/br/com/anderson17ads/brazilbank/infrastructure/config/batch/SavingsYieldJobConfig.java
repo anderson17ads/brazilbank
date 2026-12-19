@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.batch;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStarter;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldAccountReader;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
-import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobHistory;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldWriter;
 import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
@@ -16,7 +16,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -76,16 +75,11 @@ public class SavingsYieldJobConfig {
     }
 
     @Bean
-    public SavingsYieldJobHistory savingsYieldJobHistory(JdbcTemplate jdbcTemplate) {
-        return new SavingsYieldJobHistory(jdbcTemplate);
-    }
-
-    @Bean
     public SavingsYieldJobLauncher savingsYieldJobLauncher(
             JobStarter jobStarter,
             @Qualifier("savingsYieldJob") Job savingsYieldJob,
-            SavingsYieldJobHistory savingsYieldJobHistory
+            JobHistory jobHistory
     ) {
-        return new SavingsYieldJobLauncher(jobStarter, savingsYieldJob, savingsYieldJobHistory);
+        return new SavingsYieldJobLauncher(jobStarter, savingsYieldJob, jobHistory);
     }
 }

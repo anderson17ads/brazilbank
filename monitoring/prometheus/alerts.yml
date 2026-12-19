@@ -59,3 +59,13 @@ groups:
           severity: critical
         annotations:
           summary: 'Savings yield not paid for {{ $value }} day(s)'
+
+      - alert: CleanupLate
+        # The cleanup runs every night at 03:15, so the value is 1 during the day and 0 after the run. 2 means a night
+        # was missed (see the logs of cleanupJob). The tables only grow slowly, so it is a warning, not critical.
+        expr: 'max(brazilbank_cleanup_last_run_age_days) > 1'
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Old rows not deleted for {{ $value }} day(s): the cleanup job failed or is not running'

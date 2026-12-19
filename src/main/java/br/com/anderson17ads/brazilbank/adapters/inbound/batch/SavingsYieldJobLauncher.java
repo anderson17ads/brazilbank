@@ -25,9 +25,9 @@ public class SavingsYieldJobLauncher {
 
     private final JobStarter jobStarter;
     private final Job job;
-    private final SavingsYieldJobHistory history;
+    private final JobHistory history;
 
-    public SavingsYieldJobLauncher(JobStarter jobStarter, Job job, SavingsYieldJobHistory history) {
+    public SavingsYieldJobLauncher(JobStarter jobStarter, Job job, JobHistory history) {
         this.jobStarter = jobStarter;
         this.job = job;
         this.history = history;
@@ -58,7 +58,7 @@ public class SavingsYieldJobLauncher {
 
     private List<LocalDate> pendingDates(LocalDate yesterday) {
         LocalDate oldestAllowed = yesterday.minusDays(MAX_CATCH_UP_DAYS - 1);
-        LocalDate first = history.lastCompletedYieldDate()
+        LocalDate first = history.lastCompletedDate(NAME, YIELD_DATE)
                 .map(lastPaid -> lastPaid.plusDays(1))
                 .orElse(yesterday);
         if (first.isBefore(oldestAllowed)) {

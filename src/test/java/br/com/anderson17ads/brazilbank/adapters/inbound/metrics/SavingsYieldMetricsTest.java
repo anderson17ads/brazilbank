@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.metrics;
 
-import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobHistory;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +20,7 @@ import static org.mockito.Mockito.when;
 class SavingsYieldMetricsTest {
 
     @Mock
-    private SavingsYieldJobHistory history;
+    private JobHistory history;
 
     private MeterRegistry registry;
 
@@ -31,21 +32,21 @@ class SavingsYieldMetricsTest {
 
     @Test
     void shouldBeZeroWhenYesterdayIsPaid() {
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.now().minusDays(1)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.now().minusDays(1)));
 
         assertThat(daysBehind()).isZero();
     }
 
     @Test
     void shouldCountTheDaysOwedWhenTheJobStoppedPaying() {
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.of(LocalDate.now().minusDays(4)));
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.of(LocalDate.now().minusDays(4)));
 
         assertThat(daysBehind()).isEqualTo(3);
     }
 
     @Test
     void shouldBeEmptyWhenTheJobNeverRan() {
-        when(history.lastCompletedYieldDate()).thenReturn(Optional.empty());
+        when(history.lastCompletedDate(SavingsYieldJobLauncher.NAME, SavingsYieldJobLauncher.YIELD_DATE)).thenReturn(Optional.empty());
 
         assertThat(daysBehind()).isNaN();
     }

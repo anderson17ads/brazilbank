@@ -77,7 +77,7 @@ adapters/
     messages/              Mensagens recebidas, só com os campos que o consumidor usa
     security/              @LoggedInCustomerId — entrega ao controller o id de quem enviou o token
     schedulers/            @Scheduled — só chama um use case (ou dispara um job) de tempos em tempos
-    batch/                 Spring Batch — leitor, escritor e tasklets só chamam use cases; JobStarter dispara qualquer job
+    batch/                 Spring Batch — leitor, escritor e tasklets só chamam use cases; JobStarter dispara qualquer job; JobHistory lê o histórico
     logging/               RequestIdFilter — id de cada requisição (X-Request-Id) no log e log de acesso
     metrics/               MeterBinder — o "controller" das métricas: o Prometheus pergunta, ele chama um use case
   outbound/                O que a aplicação chama (banco)
@@ -165,7 +165,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - *Tracing* é do agente do OpenTelemetry: HTTP, banco e RabbitMQ já aparecem sem código. A API do OpenTelemetry só entra nos adaptadores, onde o agente não enxerga (ex.: o evento do outbox guarda o `traceparent` e o envio continua o mesmo *trace*), nunca em `domain`/`application`. Trabalho assíncrono novo (outra tabela de pendências, outro agendador) precisa levar o *trace* do mesmo jeito.
 - Métricas usam a API do **Micrometer** (`MeterRegistry`), nunca a biblioteca de um fornecedor: o destino (Prometheus, Datadog...) é só uma dependência.
 - Métrica de negócio nova: um `MeterBinder` em `adapters/inbound/metrics` que chama um use case; métrica lida do banco é `Gauge` (calculada só quando o Prometheus coleta). Se ela merecer painel ou alerta, atualizar `monitoring/`.
-- Todo alerta tem `severity`: `critical` (alguém precisa agir agora; vai para o plantão a cada hora) ou `warning` (olhar hoje; vai para o time a cada 12 horas). Quem recebe é decidido no Alertmanager, nunca no alerta. Segredo (senha do SMTP, URL do Slack) entra por arquivo (`*_file`), nunca escrito no YAML.
+- Todo alerta tem `severity`: `critical` (alguém precisa agir agora; vai para o plantão a cada hora) ou `warning` (olhar hoje; vai para o time a cada 12 horas). Quem recebe é decidido no Alertmanager, nunca no alerta. Alerta novo ganha teste em `monitoring/prometheus/alerts-test.yml` (dispara quando deve e não dispara antes), rodado pelo CI com `promtool test rules`. Segredo (senha do SMTP, URL do Slack) entra por arquivo (`*_file`), nunca escrito no YAML.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
 - Cada cliente só acessa o que é seu. O id de quem está logado vem do token (`@LoggedInCustomerId` no controller), **nunca** do corpo ou da URL, e é o primeiro campo do `Command`. Use case que recebe o id de uma conta chama `CheckAccountOwnerPolicy` **antes** de travar ou ler qualquer coisa.
 - Recurso de outra pessoa responde **404**, igual ao que não existe (nunca 403, que confirmaria a existência). O `OwnershipIntegrationTest` tenta, como outro cliente, todas as rotas com `{id}`; rota com um tipo novo de recurso precisa ser ensinada a ele.
