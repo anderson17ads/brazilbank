@@ -36,9 +36,24 @@ services:
       timeout: 10s
       retries: 10
 
+  # Cache of frequent reads. Nothing is saved to disk: it is only a copy of what is in PostgreSQL, and starts empty.
+  # When full, it drops the least recently used keys instead of refusing new ones.
+  brazilbank-redis:
+    image: redis:7.4-alpine
+    container_name: brazilbank-redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    # Bound to 127.0.0.1: it has no password and holds personal data (see the technical debts).
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   # The API itself, built from the Dockerfile. Only starts with the "app" profile:
   #   docker-compose --profile app up -d --build
-  # Without it, "docker-compose up -d" starts only PostgreSQL and RabbitMQ, for running the API with ./gradlew bootRun.
+  # Without it, "docker-compose up -d" starts only PostgreSQL, RabbitMQ and Redis, for running the API with ./gradlew bootRun.
   brazilbank-app:
     build: .
     image: brazilbank
@@ -58,6 +73,9 @@ services:
       RABBITMQ_PORT: 5672
       RABBITMQ_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      # Not in depends_on: the API works without the cache, reading from the database.
+      REDIS_HOST: brazilbank-redis
+      REDIS_PORT: 6379
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       SERVER_PORT: 8080

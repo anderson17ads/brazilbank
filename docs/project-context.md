@@ -21,6 +21,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Documento é único (`CheckCustomerAlreadyExistsByDocumentPolicy`), garantido também por `UNIQUE` no banco, como o e-mail.
   - CPF é dado pessoal: `Document.toString()` sai mascarado (`***.982.247-**`) e o driver do banco não registra os valores em caso de erro (`logServerErrorDetail: false`).
   - Um cliente só consulta os próprios dados (`CheckCustomerAccessPolicy`); qualquer outro id responde 404. Não existe listagem de clientes: ela exporia os dados de todos, e só faria sentido com um perfil de administrador.
+- Cache: o cliente lido por id fica 10 minutos no Redis (`CachingCustomerRepository`, `cache.customers.time-to-live`). Os dados mudam pouco, e uma cópia um pouco velha não quebra nenhuma regra. As verificações de existência (e-mail, CPF, id) e o lock sempre vão ao banco. Gravar o cliente remove a cópia, depois do commit. Se o Redis parar, a leitura vai ao banco depois de 200 ms.
 - Casos de uso: criar, buscar por id.
 
 ### Account (conta)
@@ -197,7 +198,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Rendimento diário da poupança, em blocos, com reinício de onde parou.~~ Feito.
      - ~~Limpeza periódica (outbox enviado, `login_attempts`, histórico do batch).~~ Feito (`cleanupJob`).
      - Fechamento de fatura (quando houver cartão).
-   - Cache (Redis) para consultas frequentes.
+   - ~~Cache (Redis) para consultas frequentes.~~ Feito, a partir do cliente por id.
    - Observabilidade:
      - ~~Actuator: saúde (liveness e readiness) e métricas no formato do Prometheus, numa porta interna.~~ Feito.
      - ~~Prometheus + Grafana no `docker-compose`, com painel, alertas e métricas de negócio (transferências, outbox pendente, DLQ).~~ Feito.
@@ -230,6 +231,10 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 50 | Alertmanager | Ninguém fica sabendo se o próprio Prometheus ou o Alertmanager parar | Sem eles, nenhum alerta dispara, e o silêncio parece "está tudo bem". O caminho comum é um alerta que dispara **sempre** (*Watchdog*) e um serviço externo que avisa quando ele **para** de chegar (*dead man's switch*, ex.: Healthchecks.io) |
 | 51 | Alertmanager | Os e-mails vão para um servidor falso (Mailpit) e não há Slack | Em produção, `smtp_smarthost` aponta para um servidor de verdade, com a senha num arquivo (`smtp_auth_password_file`), e o Slack entra como outro receptor (`slack_configs` com `api_url_file`) |
 | 53 | Gatilho manual dos jobs (`/actuator/jobs`) | A resposta só chega quando o job termina | Para o rendimento de milhões de contas, a chamada pode passar do tempo limite do cliente (o job continua rodando no servidor, mas quem chamou não vê o resultado). O comum é responder 202 com o id da execução e oferecer a consulta do status. A proteção é só a rede interna: se a porta de gestão um dia ficar exposta, qualquer um roda os jobs |
+| 54 | Cache (Redis) | O Redis não tem senha nem TLS e guarda dados pessoais (e-mail e CPF do cliente) em texto | Localmente, a porta só aceita conexões desta máquina. Em produção: senha (`requirepass` ou ACL, com `spring.redis.password` vindo de um segredo), TLS e rede interna; ou cifrar o valor antes de gravar |
+| 55 | Cache (Redis) | Com o Redis travado, toda leitura de cliente espera os 200 ms do *timeout* antes de ir ao banco | A API continua de pé, só mais lenta. Um *circuit breaker* (ex.: Resilience4j) pararia de tentar o Redis por alguns segundos depois de algumas falhas. E, durante a queda, cada requisição grava um aviso no log |
+| 56 | Cache (Redis) | Uma leitura que começa antes de uma alteração pode gravar no cache a versão antiga depois de a alteração removê-la | Hoje nenhum caso de uso altera o cliente, então não acontece. Quando houver alteração, a versão antiga fica no cache até o tempo de vida (10 minutos). É a corrida clássica do *cache-aside*; o tempo de vida curto é a rede de segurança |
+| 57 | Métricas | As métricas de latência dos comandos do Redis (Lettuce) estão desligadas | Ligadas, criam um ciclo na subida (registro de métricas → nossas métricas → JPA → `CacheManager` → Redis → registro de métricas). Para tê-las, as nossas métricas teriam de buscar o use case só quando o Prometheus coleta (`ObjectProvider`) |
 
 ## Decisões de arquitetura (ADR resumido)
 
@@ -249,4 +254,5 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 - **Saúde e métricas numa porta separada** (`management.server.port`): a porta pública nem tem as rotas `/actuator`, e a de gestão fica só na rede interna. O *readiness* depende do banco, mas não do RabbitMQ (as transferências seguem funcionando sem ele); o *liveness* não depende de nada externo, para uma queda do banco não reiniciar todas as instâncias.
 - **Limpeza com *tasklet*, rendimento com *chunk***: o rendimento lê itens (contas) e processa cada um, então usa *chunk* (ler, escrever, gravar a posição). A limpeza não tem item para ler, só "apague o próximo lote": é uma *tasklet* repetida até devolver menos linhas que o limite. Nos dois casos, cada repetição é uma transação curta: apagar um milhão de linhas vira mil transações de mil, em vez de uma que trava a tabela por minutos.
 - **Spring Batch como adaptador de entrada**: o job é mais um "controller", como o listener do RabbitMQ: o leitor e o escritor só chamam casos de uso (listar as contas que rendem, pagar o rendimento de uma conta). A regra fica no domínio, testável sem o Spring Batch; o Spring Batch cuida do que é dele: blocos, transação por bloco, histórico e reinício. As tabelas dele vêm de uma migration (V26), como o resto do schema.
+- **Cache como decorador da porta, não `@Cacheable` no caso de uso**: o `CachingCustomerRepository` implementa a mesma interface do repositório do banco e o embrulha; quem pede um `CustomerRepository` recebe os dois sem saber. O domínio e a aplicação continuam sem Spring, o que vai ao cache fica num lugar só, e a falha do Redis é tratada ali, explicitamente. O código usa a interface `Cache` do Spring, não o Redis direto: nos testes unitários, um cache em memória faz o papel dele. Os valores vão em JSON (`CachedCustomer`), não com a serialização do Java, que exigiria `Serializable` no domínio e quebraria a cada mudança na classe.
 - **Referência entre agregados por id**: `Account` guarda só o `customerId` (`UUID`), nunca o objeto `Customer`; na entidade JPA também não há `@ManyToOne`. A integridade fica com a chave estrangeira do banco. Isso mantém cada agregado carregável e gravável sozinho, sem *lazy loading* nem consultas extras escondidas.

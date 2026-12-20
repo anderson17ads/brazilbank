@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.actuate.metrics.AutoConfigure
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
@@ -27,7 +28,7 @@ import java.util.UUID;
 
 /**
  * Base for tests that run the whole application against a real PostgreSQL, with all migrations applied,
- * and a real RabbitMQ.
+ * a real RabbitMQ and a real Redis.
  * They cover what mocks cannot prove: locks, constraints, transactions and queries.
  */
 @Tag("integration")
@@ -61,6 +62,9 @@ abstract class IntegrationTest {
     private Environment environment;
 
     @Autowired
+    private CacheManager cacheManager;
+
+    @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
 
     @Autowired
@@ -78,6 +82,8 @@ abstract class IntegrationTest {
         registry.add("spring.rabbitmq.port", () -> RabbitContainer.getInstance().getAmqpPort());
         registry.add("spring.rabbitmq.username", () -> RabbitContainer.getInstance().getAdminUsername());
         registry.add("spring.rabbitmq.password", () -> RabbitContainer.getInstance().getAdminPassword());
+        registry.add("spring.redis.host", () -> RedisContainer.getInstance().getHost());
+        registry.add("spring.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
     }
 
     @BeforeEach
@@ -85,6 +91,7 @@ abstract class IntegrationTest {
         jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers, "
                 + "login_attempts, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");
+        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
     }
 
     protected UUID givenCustomer() {

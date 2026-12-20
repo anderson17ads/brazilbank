@@ -638,6 +638,42 @@
         "graphMode": "none"
       },
       "id": 13
+    },
+    {
+      "type": "timeseries",
+      "title": "Customer cache: hit ratio",
+      "description": "Share of customer reads answered by Redis instead of the database, in the last 5 minutes. Low = most customers are read only once in 10 minutes (the time to live), and the cache is not helping. No data = no customer reads",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(cache_gets_total{cache=\"customers\",result=\"hit\"}[5m])) / sum(rate(cache_gets_total{cache=\"customers\"}[5m]))",
+          "legendFormat": "hit ratio"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 14
     }
   ]
 }

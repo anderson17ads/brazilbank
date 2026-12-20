@@ -59,6 +59,10 @@ dependencies {
     implementation 'io.opentelemetry:opentelemetry-api'
     otelAgent 'io.opentelemetry.javaagent:opentelemetry-javaagent:2.34.0'
 
+    // Cache em Redis das consultas frequentes (ex.: cliente por id). A aplicação usa a interface Cache do Spring
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+
     // Processamento em lote (jobs com leitura em blocos, reinício de onde parou e histórico de execuções)
     implementation 'org.springframework.boot:spring-boot-starter-batch'
 
@@ -79,7 +83,7 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.batch:spring-batch-test'
 
-    // PostgreSQL e RabbitMQ descartáveis em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
+    // PostgreSQL, RabbitMQ e Redis descartáveis em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
     testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:rabbitmq'

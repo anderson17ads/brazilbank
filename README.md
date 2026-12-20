@@ -14,6 +14,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
 - Password change confirmed by the current password, under the same attempt limit as the login
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
+- Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
 - Alerts sent by e-mail with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
@@ -30,6 +31,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Spring Data JPA**
 - **PostgreSQL**
 - **RabbitMQ**
+- **Redis** (cache)
 - **Spring Batch** (batch processing)
 - **Lombok**
 - **springdoc-openapi** (Swagger UI)
@@ -63,8 +65,8 @@ Generate your own and paste it in the `.env` file:
 openssl rand -base64 32
 ```
 
-### 3. Run PostgreSQL and RabbitMQ with Docker
-Both are managed via **Docker Compose**, which reads its values from the `.env` file.
+### 3. Run PostgreSQL, RabbitMQ and Redis with Docker
+All three are managed via **Docker Compose**, which reads its values from the `.env` file.
 
 Start the containers:
 ```bash
@@ -106,7 +108,7 @@ the internal network. It must never be published to the internet; the public por
 |---|---|
 | `GET /actuator/health` | Status of each part (`db`, `rabbit`, disk), without details |
 | `GET /actuator/health/liveness` | The process is alive. Depends on nothing external, so a database outage does not restart the API |
-| `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) |
+| `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) nor on Redis (reads go to the database) |
 | `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
 | `POST /actuator/jobs/{name}` | Runs a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). See below |
 
@@ -134,8 +136,8 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 ```
 - **Grafana** at <http://localhost:3000>: the *Brazil Bank* dashboard opens without login (to edit, user `admin`,
   password `GRAFANA_PASSWORD` from `.env`). It shows whether the API is up, requests per second, response time
-  (95th percentile), transfers per minute, errors, database connections, memory, the outbox, the DLQ and the two
-  jobs (savings yield days owed, days since the last cleanup).
+  (95th percentile), transfers per minute, errors, database connections, memory, the outbox, the DLQ, the two
+  jobs (savings yield days owed, days since the last cleanup) and the share of customer reads answered by the cache.
 - **Prometheus** at <http://localhost:9090>: collects the metrics every 15 seconds and checks the alerts at
   [/alerts](http://localhost:9090/alerts).
 - **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail. Alerts with the
@@ -223,7 +225,7 @@ click **Authorize** and paste it.
 | Command | What runs | Docker |
 |---|---|---|
 | `./gradlew test` | Unit and web tests | Not needed |
-| `./gradlew integrationTest` | The whole application against real PostgreSQL and RabbitMQ | Required |
+| `./gradlew integrationTest` | The whole application against real PostgreSQL, RabbitMQ and Redis | Required |
 | `./gradlew build` | Everything, as in CI | Required |
 
 Integration tests use [Testcontainers](https://testcontainers.com): they start disposable containers and never touch
@@ -254,6 +256,32 @@ POST /transfers ──► transfer + event saved in the same database transactio
 
 Sending is simulated: the notification is recorded in the `notifications` table and can be read with
 [`GET /customers/{id}/notifications`](#list-notifications-of-a-customer).
+
+---
+
+## ⚡ Cache (Redis)
+
+A customer read by id (`GET /customers/{id}`, the password change) is kept in Redis for 10 minutes
+(`cache.customers.time-to-live`), so the next reads do not go to the database:
+
+```
+findById ──► Redis has it? ── yes ──► answer
+                  │ no
+                  ▼
+             PostgreSQL ──► copy to Redis (JSON) ──► answer
+```
+
+- **Only what can be a little old:** a customer's data rarely changes. Balances, statements and existence checks always
+  come from the database: a stale balance would be a wrong answer, and a stale check would let a rule be broken.
+- **The API does not need it:** if Redis stops answering, it gives up after 200 ms and reads from the database
+  (a warning goes to the log). Readiness does not depend on it.
+- **A change removes the copy:** saving a customer removes it from the cache once the database commits.
+- **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
+  the use cases do not know it exists.
+- **Readable:** entries are JSON, e.g. `docker exec -it brazilbank-redis redis-cli get customers::<id>`. Hits and
+  misses are in `cache_gets_total` and in the Grafana dashboard.
+
+Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys.
 
 ---
 

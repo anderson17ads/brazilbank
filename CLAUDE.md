@@ -22,6 +22,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
+| Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.redis`, `cache.*`) e em `infrastructure/config/cache` |
 | Spring Batch | 4.3 (via Boot) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pela migration V26 (`initialize-schema: never`). A 5.x exige Spring Boot 3 |
 | Spring Security | 5.7 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
@@ -40,7 +41,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 ## Comandos
 
 ```bash
-docker-compose up -d          # sobe o PostgreSQL e o RabbitMQ
+docker-compose up -d          # sobe o PostgreSQL, o RabbitMQ e o Redis
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
 docker-compose --profile monitoring up -d    # Prometheus (9090), Grafana (3000), Alertmanager (9093), Mailpit (8025) e Jaeger (16686), em localhost
@@ -87,6 +88,7 @@ adapters/
     security/              Hash de senha e emissão de token (implementam PasswordHasher e AccessTokenIssuer)
     messaging/             Envio ao RabbitMQ (implementa MessagePublisher)
     tracing/               OutboxTracing — leva o trace da operação através do outbox (OpenTelemetry)
+    cache/                 Decoradores de repositório com cache (ex.: CachingCustomerRepository) e o formato gravado no Redis
     messages/              Mensagens lidas por outros sistemas (JSON em snake_case), separadas dos eventos do domínio
     mapper/                JpaEntity <-> Domain, Event -> Message
 infrastructure/
@@ -164,6 +166,10 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Valor que alguém vai querer filtrar vai como campo (`kv("status", 201)` do `StructuredArguments`), não só no texto. Contexto que vale para várias linhas (ex.: `request_id`, `transfer_id`) vai no `MDC`, sempre removido num `finally`.
 - Nunca logar corpo de requisição, query string, token, senha, e-mail ou CPF completo.
 - *Tracing* é do agente do OpenTelemetry: HTTP, banco e RabbitMQ já aparecem sem código. A API do OpenTelemetry só entra nos adaptadores, onde o agente não enxerga (ex.: o evento do outbox guarda o `traceparent` e o envio continua o mesmo *trace*), nunca em `domain`/`application`. Trabalho assíncrono novo (outra tabela de pendências, outro agendador) precisa levar o *trace* do mesmo jeito.
+- Cache é um **decorador da porta de saída** (ex.: `CachingCustomerRepository implements CustomerRepository`, em `adapters/outbound/cache`), montado no `infrastructure/config`: o use case não sabe que ele existe. Nada de `@Cacheable` em `domain`/`application`.
+- Só vai para o cache o que pode ficar um pouco velho sem dar resposta errada (ex.: dados do cliente). Saldo, extrato, verificação de existência ou de limite e o que é lido dentro de um lock vêm **sempre** do banco.
+- O cache nunca é necessário: toda falha dele (Redis fora, valor ilegível) é tratada como "não está no cache" e a leitura vai ao banco. Por isso o `spring.redis.timeout` é curto e o *readiness* não depende do Redis.
+- O que vai para o Redis é uma classe própria (`Cached<Modulo>`, JSON), nunca a entidade do domínio, e cada cache tem o seu tempo de vida (`cache.<nome>.time-to-live`). Gravar a entidade remove a cópia do cache (depois do commit).
 - Métricas usam a API do **Micrometer** (`MeterRegistry`), nunca a biblioteca de um fornecedor: o destino (Prometheus, Datadog...) é só uma dependência.
 - Métrica de negócio nova: um `MeterBinder` em `adapters/inbound/metrics` que chama um use case; métrica lida do banco é `Gauge` (calculada só quando o Prometheus coleta). Se ela merecer painel ou alerta, atualizar `monitoring/`.
 - Todo alerta tem `severity`: `critical` (alguém precisa agir agora; vai para o plantão a cada hora) ou `warning` (olhar hoje; vai para o time a cada 12 horas). Quem recebe é decidido no Alertmanager, nunca no alerta. Alerta novo ganha teste em `monitoring/prometheus/alerts-test.yml` (dispara quando deve e não dispara antes), rodado pelo CI com `promtool test rules`. Segredo (senha do SMTP, URL do Slack) entra por arquivo (`*_file`), nunca escrito no YAML.
@@ -206,7 +212,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
 - Controllers: `@WebMvcTest` + `@AutoConfigureMockMvc(addFilters = false)` + `MockMvc`. Os filtros de segurança ficam fora: quem testa o token é o `AccessTokenIntegrationTest`. Com `@ExtendWith(LoggedInCustomer.class)`, o teste roda como se o cliente `LoggedInCustomer.ID` estivesse logado.
 - Chamada HTTP em teste de integração: `loggedInAs(customerId)` devolve um cliente que já envia o token.
-- Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL e RabbitMQ do Testcontainers; nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
+- Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL, RabbitMQ e Redis do Testcontainers (o cache é limpo antes de cada teste); nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
 - Job do Spring Batch: os testes de integração disparam o dia que quiserem (`SavingsYieldJobLauncher.launch(dia)`; o agendador fica desligado) e simulam falha no meio com um *trigger* no banco, para provar o reinício.
 - Nome: `<Classe>Test`, métodos `should<Resultado>When<Condicao>`; estrutura given / when / then.
