@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InvalidCursorException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
@@ -119,6 +120,15 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(InvalidCursorException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCursorException(InvalidCursorException e) {
+        return ResponseEntity.badRequest().body(new ErrorResponse(
+                HttpStatus.BAD_REQUEST.value(),
+                e.getMessage(),
+                Collections.emptyList()
+        ));
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)

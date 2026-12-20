@@ -1,6 +1,6 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -14,8 +14,14 @@ public interface TransactionRepository {
     boolean existsYieldByAccountIdAndYieldDate(UUID accountId, LocalDate yieldDate);
 
     /**
-     * One page of the account's history (the statement), newest first.
+     * The first page of the account's history (the statement), newest first.
      * Transactions with the same timestamp are ordered by id, so pages never repeat or skip rows.
      */
-    PageResult<Transaction> findByAccountId(UUID accountId, int page, int size);
+    CursorPage<Transaction> findByAccountId(UUID accountId, int size);
+
+    /**
+     * The page of the statement that comes after the cursor: the transactions older than it.
+     * As fast for the thousandth page as for the first, since the database starts reading right at the cursor.
+     */
+    CursorPage<Transaction> findByAccountIdAfter(UUID accountId, TransactionCursor after, int size);
 }

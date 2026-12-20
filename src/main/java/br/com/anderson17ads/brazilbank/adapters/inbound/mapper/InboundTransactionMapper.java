@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.CursorPageResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.DepositRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.WithdrawalRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.transaction.TransactionResponse;
@@ -7,7 +8,9 @@ import br.com.anderson17ads.brazilbank.application.command.account.DepositAccoun
 import br.com.anderson17ads.brazilbank.application.command.account.WithdrawAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.transaction.FindByIdTransactionCommand;
 import br.com.anderson17ads.brazilbank.application.command.transaction.ListTransactionCommand;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 
 import java.util.UUID;
 
@@ -34,8 +37,22 @@ public class InboundTransactionMapper {
         return new FindByIdTransactionCommand(customerId, accountId, transactionId);
     }
 
-    public static ListTransactionCommand toListCommand(UUID customerId, UUID accountId, int page, int size) {
-        return new ListTransactionCommand(customerId, accountId, page, size);
+    /**
+     * @param cursor the next_cursor of the previous page; null or empty for the first page
+     */
+    public static ListTransactionCommand toListCommand(UUID customerId, UUID accountId, String cursor, int size) {
+        TransactionCursor after = cursor == null || cursor.trim().isEmpty() ? null : TransactionCursorCodec.decode(cursor);
+        return new ListTransactionCommand(customerId, accountId, after, size);
+    }
+
+    public static CursorPageResponse<TransactionResponse> toPageResponse(CursorPage<Transaction> page, int size) {
+        CursorPageResponse<TransactionResponse> response = new CursorPageResponse<>();
+        response.setContent(page.map(InboundTransactionMapper::toResponse).getContent());
+        response.setSize(size);
+        response.setNextCursor(page.getLastIfHasNext()
+                .map(last -> TransactionCursorCodec.encode(TransactionCursor.after(last)))
+                .orElse(null));
+        return response;
     }
 
     public static TransactionResponse toResponse(Transaction transaction) {

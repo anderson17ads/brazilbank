@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.CursorPageResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageDefaults;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.PageResponse;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.account.AccountRequest;
@@ -21,9 +22,11 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.With
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.Account;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -145,24 +148,27 @@ public class AccountController {
                 .body(InboundTransactionMapper.toResponse(transaction));
     }
 
-    @Operation(summary = "Account statement, newest first")
+    @Operation(summary = "Account statement, newest first",
+            description = "Paged by cursor: the first request has no `cursor`; to get the next page, send the `next_cursor` "
+                    + "of the response as `cursor`. It is null on the last page. A transaction made while paging never "
+                    + "makes a page repeat or skip rows.")
     @ApiResponse(responseCode = "200", description = "Page of transactions", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "404", description = "Account not found")
     @GetMapping(ApiPaths.ACCOUNT_TRANSACTIONS)
-    public ResponseEntity<PageResponse<TransactionResponse>> listTransactions(
+    public ResponseEntity<CursorPageResponse<TransactionResponse>> listTransactions(
             @LoggedInCustomerId UUID customerId,
             @PathVariable UUID id,
-            @RequestParam(defaultValue = PageDefaults.FIRST_PAGE)
-            @Min(value = 0, message = PageDefaults.PAGE_MESSAGE) int page,
+            @Parameter(description = "The `next_cursor` of the previous page. Empty for the first page.")
+            @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = PageDefaults.DEFAULT_SIZE)
             @Min(value = PageDefaults.MIN_SIZE, message = PageDefaults.MIN_SIZE_MESSAGE)
             @Max(value = PageDefaults.MAX_SIZE, message = PageDefaults.MAX_SIZE_MESSAGE) int size
     ) {
-        PageResult<Transaction> transactions = listTransactionUseCase.execute(
-                InboundTransactionMapper.toListCommand(customerId, id, page, size)
+        CursorPage<Transaction> transactions = listTransactionUseCase.execute(
+                InboundTransactionMapper.toListCommand(customerId, id, cursor, size)
         );
 
-        return ResponseEntity.ok(InboundPageMapper.toResponse(transactions, InboundTransactionMapper::toResponse));
+        return ResponseEntity.ok(InboundTransactionMapper.toPageResponse(transactions, size));
     }
 
     @Operation(summary = "Find a transaction of an account")

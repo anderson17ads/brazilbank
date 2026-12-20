@@ -24,9 +24,12 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBala
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.TransactionCursorCodec;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -50,6 +53,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -407,7 +411,7 @@ class AccountControllerTest {
     }
 
     @Test
-    void shouldReturnStatementPageWithDefaultPaginationWhenNoParamsAreGiven() throws Exception {
+    void shouldReturnTheFirstStatementPageWithTheCursorOfTheNextWhenNoParamsAreGiven() throws Exception {
         // given
         Transaction newest = new Transaction(
                 UUID.randomUUID(), ACCOUNT_ID, TransactionType.WITHDRAWAL, Money.of("30.00"),
@@ -418,7 +422,7 @@ class AccountControllerTest {
                 Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null, KEY, null
         );
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
-                .thenReturn(new PageResult<>(Arrays.asList(newest, oldest), 0, 20, 2));
+                .thenReturn(new CursorPage<>(Arrays.asList(newest, oldest), true));
 
         // when / then
         mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID))
@@ -426,34 +430,47 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.content", hasSize(2)))
                 .andExpect(jsonPath("$.content[0].type").value("WITHDRAWAL"))
                 .andExpect(jsonPath("$.content[1].type").value("DEPOSIT"))
-                .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(20))
-                .andExpect(jsonPath("$.total_elements").value(2))
-                .andExpect(jsonPath("$.total_pages").value(1));
+                .andExpect(jsonPath("$.next_cursor").value(TransactionCursorCodec.encode(TransactionCursor.after(oldest))))
+                .andExpect(jsonPath("$.page").doesNotExist())
+                .andExpect(jsonPath("$.total_elements").doesNotExist());
 
         ArgumentCaptor<ListTransactionCommand> command = ArgumentCaptor.forClass(ListTransactionCommand.class);
         verify(listTransactionUseCase).execute(command.capture());
         assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
-        assertThat(command.getValue().getPage()).isZero();
+        assertThat(command.getValue().getAfter()).isEmpty();
         assertThat(command.getValue().getSize()).isEqualTo(20);
     }
 
     @Test
-    void shouldPassRequestedPaginationWhenParamsAreGiven() throws Exception {
+    void shouldReadAfterTheCursorWhenOneIsGiven() throws Exception {
         // given
+        TransactionCursor cursor = TransactionCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0, 0, 123456000), UUID.randomUUID());
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
-                .thenReturn(new PageResult<>(Collections.<Transaction>emptyList(), 3, 50, 120));
+                .thenReturn(new CursorPage<>(Collections.<Transaction>emptyList(), false));
 
-        // when / then
-        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("page", "3").param("size", "50"))
+        // when / then: the last page has no next cursor
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID)
+                        .param("cursor", TransactionCursorCodec.encode(cursor)).param("size", "50"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total_pages").value(3));
+                .andExpect(jsonPath("$.next_cursor").value(nullValue()));
 
         ArgumentCaptor<ListTransactionCommand> command = ArgumentCaptor.forClass(ListTransactionCommand.class);
         verify(listTransactionUseCase).execute(command.capture());
-        assertThat(command.getValue().getPage()).isEqualTo(3);
+        assertThat(command.getValue().getAfter()).contains(cursor);
         assertThat(command.getValue().getSize()).isEqualTo(50);
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenTheCursorWasNotMadeByTheApi() throws Exception {
+        // when / then
+        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("cursor", "made-up"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Invalid cursor: send back the next_cursor of the previous page, unchanged."));
+
+        verify(listTransactionUseCase, never()).execute(any());
     }
 
     @Test
@@ -463,16 +480,6 @@ class AccountControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("size"))
                 .andExpect(jsonPath("$.errors[0].message").value("Size must be at most 100"));
-
-        verify(listTransactionUseCase, never()).execute(any());
-    }
-
-    @Test
-    void shouldReturnBadRequestWhenPageIsNegative() throws Exception {
-        // when / then
-        mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID).param("page", "-1"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("page"));
 
         verify(listTransactionUseCase, never()).execute(any());
     }

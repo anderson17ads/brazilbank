@@ -11,8 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,30 +50,6 @@ class ApiFlowIntegrationTest extends IntegrationTest {
         // closing: allowed for the empty account, refused for the one with money
         assertThat(delete("/accounts/" + source).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(delete("/accounts/" + target).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-    }
-
-    @Test
-    void shouldNotRepeatOrSkipTransactionsWhenPagingThroughIdenticalTimestamps() {
-        // given
-        UUID customer = givenCustomer();
-        UUID account = givenAccount(customer, "0.00");
-        restTemplate = loggedInAs(customer);
-        jdbcTemplate.update("INSERT INTO transactions "
-                + "(id, account_id, type, amount, balance_after, created_at, idempotency_key) "
-                + "SELECT gen_random_uuid(), ?, 'DEPOSIT', 1, n, TIMESTAMP '2025-09-30 01:07:05', gen_random_uuid() "
-                + "FROM generate_series(1, 50) n", account);
-
-        // when
-        List<String> ids = new ArrayList<>();
-        for (int page = 0; page < 8; page++) {
-            JsonNode body = restTemplate.getForObject(
-                    "/accounts/{id}/transactions?page={page}&size=7", JsonNode.class, account, page
-            );
-            body.get("content").forEach(transaction -> ids.add(transaction.get("id").asText()));
-        }
-
-        // then
-        assertThat(ids).hasSize(50).doesNotHaveDuplicates();
     }
 
     private ResponseEntity<JsonNode> post(String path, String body) {

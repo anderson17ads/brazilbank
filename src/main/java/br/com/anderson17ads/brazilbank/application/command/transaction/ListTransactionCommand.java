@@ -1,17 +1,23 @@
 package br.com.anderson17ads.brazilbank.application.command.transaction;
 
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
+
+import java.util.Optional;
 import java.util.UUID;
 
 public class ListTransactionCommand {
     private final UUID customerId;
     private final UUID accountId;
-    private final int page;
+    private final TransactionCursor after;
     private final int size;
 
-    public ListTransactionCommand(UUID customerId, UUID accountId, int page, int size) {
+    /**
+     * @param after where the previous page ended; null for the first page
+     */
+    public ListTransactionCommand(UUID customerId, UUID accountId, TransactionCursor after, int size) {
         this.customerId = customerId;
         this.accountId = accountId;
-        this.page = page;
+        this.after = after;
         this.size = size;
     }
 
@@ -23,8 +29,8 @@ public class ListTransactionCommand {
         return accountId;
     }
 
-    public int getPage() {
-        return page;
+    public Optional<TransactionCursor> getAfter() {
+        return Optional.ofNullable(after);
     }
 
     public int getSize() {

@@ -2,12 +2,10 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.transacti
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransactionEntity;
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundTransactionMapper;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
+import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 
 import java.util.List;
 import java.time.LocalDate;
@@ -16,8 +14,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class JpaTransactionRepositoryAdapter implements TransactionRepository {
-    static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-
     private final JpaTransactionRepository jpaTransactionRepository;
 
     public JpaTransactionRepositoryAdapter(JpaTransactionRepository jpaTransactionRepository) {
@@ -31,18 +27,25 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     }
 
     @Override
-    public PageResult<Transaction> findByAccountId(UUID accountId, int page, int size) {
-        Page<JpaTransactionEntity> result = jpaTransactionRepository.findByAccountId(
-                accountId,
-                PageRequest.of(page, size, NEWEST_FIRST)
-        );
+    public CursorPage<Transaction> findByAccountId(UUID accountId, int size) {
+        return toPage(jpaTransactionRepository.findNewest(accountId.toString(), size + 1), size);
+    }
 
-        List<Transaction> content = result.getContent()
-                .stream()
+    @Override
+    public CursorPage<Transaction> findByAccountIdAfter(UUID accountId, TransactionCursor after, int size) {
+        return toPage(jpaTransactionRepository.findOlderThan(
+                accountId.toString(), after.getCreatedAt(), after.getId().toString(), size + 1
+        ), size);
+    }
+
+    /**
+     * Asks for one row more than the page: if it comes, there is a next page.
+     */
+    private static CursorPage<Transaction> toPage(List<JpaTransactionEntity> rows, int size) {
+        List<Transaction> transactions = rows.stream()
                 .map(OutboundTransactionMapper::toDomain)
                 .collect(Collectors.toList());
-
-        return new PageResult<>(content, page, size, result.getTotalElements());
+        return CursorPage.fromOneMoreThan(transactions, size);
     }
 
     @Override
