@@ -29,6 +29,7 @@ public class CleanupScheduler {
             cleanupJobLauncher.launch(LocalDate.now());
         } catch (RuntimeException e) {
             LOGGER.error("Could not run the cleanup job, will retry tomorrow", e);
+            RunFailure.markInTrace(e);
         }
     }
 }

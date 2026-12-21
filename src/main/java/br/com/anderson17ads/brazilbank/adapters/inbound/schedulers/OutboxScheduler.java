@@ -31,6 +31,7 @@ public class OutboxScheduler {
             } while (published > 0);
         } catch (RuntimeException e) {
             LOGGER.warn("Could not publish outbox events, will retry: {}", e.getMessage());
+            RunFailure.markInTrace(e);
         }
     }
 }

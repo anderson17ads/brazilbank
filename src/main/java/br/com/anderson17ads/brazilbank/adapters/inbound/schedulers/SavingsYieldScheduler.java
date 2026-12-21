@@ -30,6 +30,7 @@ public class SavingsYieldScheduler {
             savingsYieldJobLauncher.launchPending(LocalDate.now());
         } catch (RuntimeException e) {
             LOGGER.error("Could not pay the savings yield, will retry", e);
+            RunFailure.markInTrace(e);
         }
     }
 }

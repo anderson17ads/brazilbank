@@ -29,6 +29,7 @@ public class InterruptedJobScheduler {
             interruptedJobRecovery.markInterruptedRunsAsFailed();
         } catch (RuntimeException e) {
             LOGGER.error("Could not look for interrupted job runs, will retry", e);
+            RunFailure.markInTrace(e);
         }
     }
 }

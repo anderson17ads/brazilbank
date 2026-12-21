@@ -33,7 +33,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança |
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
 | Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). O Mailpit é um servidor de e-mail falso: as mensagens ficam em `localhost:8025` |
-| Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
+| Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Collector 0.167 + Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`, ao Collector, que decide quais vão ao Jaeger (`monitoring/otel-collector`). Os dois no profile `monitoring` |
 | Logs | Logback 1.6 + logstash-logback-encoder **9.0** (a do Jackson 3) | `logback-spring.xml` inclui `logging/<LOG_FORMAT>.xml`: `text` (padrão) ou `json` (imagem Docker). No contêiner, toda linha é JSON desde a primeira |
 | Docker | imagem `eclipse-temurin:25` (Ubuntu `noble`) | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests; o job `dependencies` (OSV-Scanner) procura vulnerabilidades no `gradle.lockfile` também toda semana |
@@ -44,8 +44,8 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 docker-compose up -d          # sobe o PostgreSQL, o RabbitMQ e o Redis
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
-docker-compose --profile monitoring up -d    # Prometheus (9090), Grafana (3000), Alertmanager (9093), Mailpit (8025) e Jaeger (16686), em localhost
-OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao Jaeger
+docker-compose --profile monitoring up -d    # Prometheus (9090), Grafana (3000), Alertmanager (9093), Mailpit (8025), Collector (4318) e Jaeger (16686), em localhost
+OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao Collector (e dele ao Jaeger)
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
@@ -191,6 +191,7 @@ Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca
 - Valor que alguém vai querer filtrar vai como campo (`kv("status", 201)` do `StructuredArguments`), não só no texto. Contexto que vale para várias linhas (ex.: `request_id`, `transfer_id`) vai no `MDC`, sempre removido num `finally`.
 - Nunca logar corpo de requisição, query string, token, senha, e-mail ou CPF completo.
 - *Tracing* é do agente do OpenTelemetry: HTTP, banco e RabbitMQ já aparecem sem código. A API do OpenTelemetry só entra nos adaptadores, onde o agente não enxerga (ex.: o evento do outbox guarda o `traceparent` e o envio continua o mesmo *trace*), nunca em `domain`/`application`. Trabalho assíncrono novo (outra tabela de pendências, outro agendador) precisa levar o *trace* do mesmo jeito.
+- O Collector guarda todo *trace* com erro ou lento e uma amostra dos outros (*tail sampling*). Por isso, falha capturada sem relançar (ex.: o agendador que tenta de novo na próxima vez) marca o *span* como erro (`RunFailure.markInTrace`): senão o *trace* parece um sucesso e pode ser descartado. Regra nova de amostragem: conferir com `monitoring/otel-collector/check-config.sh`, que o CI roda.
 - Cache é um **decorador da porta de saída** (ex.: `CachingCustomerRepository implements CustomerRepository`, em `adapters/outbound/cache`), montado no `infrastructure/config`: o use case não sabe que ele existe. Nada de `@Cacheable` em `domain`/`application`.
 - Só vai para o cache o que pode ficar um pouco velho sem dar resposta errada (ex.: dados do cliente). Saldo, extrato, verificação de existência ou de limite e o que é lido dentro de um lock vêm **sempre** do banco.
 - O cache nunca é necessário: toda falha dele (Redis fora, valor ilegível) é tratada como "não está no cache" e a leitura vai ao banco. Por isso o `spring.redis.timeout` é curto e o *readiness* não depende do Redis.

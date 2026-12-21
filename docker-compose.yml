@@ -79,10 +79,10 @@ services:
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       SERVER_PORT: 8080
-      # Traces go to Jaeger (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without Jaeger
+      # Traces go to the collector (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without it
       # running, the agent would log an error every few seconds.
       OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-none}
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://brazilbank-jaeger:4318
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://brazilbank-otel-collector:4318
     ports:
       - "${SERVER_PORT:-8080}:8080"
 
@@ -156,7 +156,26 @@ services:
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
 
-  # Traces: receives them from the API (OTLP, port 4318) and shows them at http://localhost:16686.
+  # Receives the traces of the API (OTLP, port 4318) and passes to Jaeger only the ones worth keeping: all with an
+  # error or slow, and a share of the others (TRACES_SAMPLE_PERCENTAGE, 100 by default), never the outbox polling.
+  # Rules in monitoring/otel-collector/otel-collector.yml.
+  brazilbank-otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    container_name: brazilbank-otel-collector
+    profiles: ["monitoring"]
+    depends_on:
+      - brazilbank-jaeger
+    command: ["--config=/etc/otelcol/otel-collector.yml"]
+    environment:
+      TRACES_SAMPLE_PERCENTAGE: ${TRACES_SAMPLE_PERCENTAGE:-100}
+      TRACES_SLOW_MS: ${TRACES_SLOW_MS:-1000}
+    volumes:
+      - ./monitoring/otel-collector:/etc/otelcol:ro
+    ports:
+      # For the API started with ./gradlew bootRun, outside Docker
+      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
+
+  # Traces: shows at http://localhost:16686 the ones the collector kept.
   # Keeps them in memory: they are gone when the container stops.
   brazilbank-jaeger:
     image: jaegertracing/jaeger:2.23.0
@@ -164,8 +183,6 @@ services:
     profiles: ["monitoring"]
     ports:
       - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
-      # For the API started with ./gradlew bootRun, outside Docker
-      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
 
 volumes:
   brazilbank_data:

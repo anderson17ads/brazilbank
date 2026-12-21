@@ -1,0 +1,64 @@
+# OpenTelemetry Collector: receives the traces of the API and decides which ones Jaeger keeps.
+#
+# The decision is made per trace, after it ends (tail sampling): a trace with an error or a slow one is always kept,
+# whatever its other spans say. Deciding at the start, in the API (head sampling), would throw away a trace before
+# anyone knows it was going to fail.
+#
+#   API ──OTLP/HTTP :4318──► collector ──OTLP/gRPC :4317──► Jaeger
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  tail_sampling:
+    # A transfer and its notification form one trace, but the notification spans arrive later: the outbox sends
+    # the event within 5 s, and the consumer handles it right after. 30 s covers that with room to spare.
+    decision_wait: 30s
+    # A span that arrives after the decision follows it, instead of being decided again on its own.
+    decision_cache:
+      sampled_cache_size: 100000
+      non_sampled_cache_size: 100000
+    # A trace is kept when any policy keeps it.
+    policies:
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: slow
+        type: latency
+        latency:
+          threshold_ms: ${env:TRACES_SLOW_MS:-1000}
+      # The others: a share of them (100% by default; e.g. 10 in production), but never the noise:
+      #   - the outbox polling: every 5 seconds the scheduler starts a trace to look for events. The events it sends
+      #     continue the trace of the operation that saved them (OutboxTracing): the polling trace only says "looked";
+      #   - a call to the database or to RabbitMQ with no operation around it (span kind CLIENT at the root), like the
+      #     hundreds of statements of Flyway and of the connection pool while the application starts.
+      - name: sample-of-the-others
+        type: and
+        and:
+          and_sub_policy:
+            - name: not-noise
+              type: ottl_condition
+              ottl_condition:
+                error_mode: ignore
+                span:
+                  - IsRootSpan() and kind != SPAN_KIND_CLIENT and name != "OutboxScheduler.publishPending"
+            - name: share
+              type: probabilistic
+              probabilistic:
+                sampling_percentage: ${env:TRACES_SAMPLE_PERCENTAGE:-100}
+
+exporters:
+  otlp_grpc/jaeger:
+    endpoint: brazilbank-jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [tail_sampling]
+      exporters: [otlp_grpc/jaeger]

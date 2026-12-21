@@ -220,6 +220,16 @@ The agent alone would show two unrelated traces: it cannot know that a row writt
 by the scheduler. So the event keeps the `traceparent` of the request that recorded it, and the sending continues
 that trace (`OutboxTracing`).
 
+The traces go first to an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/), which decides which
+ones Jaeger keeps once each trace ends (*tail sampling*, rules in `monitoring/otel-collector/otel-collector.yml`):
+
+| Kept | Why |
+|---|---|
+| Every trace with an error | A failure is what someone will look for. A scheduler that catches a failure to try again later still marks its span as an error |
+| Every slow trace (over 1 s, `TRACES_SLOW_MS`) | The question "why was this slow?" needs the trace |
+| A share of the others (`TRACES_SAMPLE_PERCENTAGE`, 100% locally) | In production, e.g. 10%: enough to see how things usually go, at a tenth of the storage |
+| Never: the outbox polling and database calls with no operation around them | Every 5 s the outbox scheduler looks for events, and each start runs hundreds of statements (Flyway, connection pool). Before the collector, they were almost all of the traces |
+
 ### API documentation
 With the application running, open <http://localhost:8080/swagger-ui.html> to read and try every endpoint in the browser.
 The OpenAPI specification is at `/v3/api-docs`.
