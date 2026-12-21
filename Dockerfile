@@ -6,7 +6,7 @@
 #
 # The tests are not run here: the CI runs them on every push, with Docker available for the Testcontainers.
 
-FROM eclipse-temurin:8-jdk-jammy AS build
+FROM eclipse-temurin:17-jdk-jammy AS build
 WORKDIR /workspace
 
 # Dependencies first: this layer is reused while build.gradle does not change, so editing the code
@@ -22,7 +22,7 @@ RUN ./gradlew --no-daemon bootJar copyOtelAgent
 RUN java -Djarmode=layertools -jar build/libs/*.jar extract --destination extracted
 
 
-FROM eclipse-temurin:8-jre-jammy AS runtime
+FROM eclipse-temurin:17-jre-jammy AS runtime
 
 # The application does not need to be root: if someone takes control of it, they get a user without privileges.
 RUN groupadd --system brazilbank && useradd --system --gid brazilbank --no-create-home brazilbank

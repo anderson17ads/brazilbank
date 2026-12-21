@@ -15,7 +15,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 
 | Tecnologia | Versão | Observação |
 |---|---|---|
-| Java | **8** (toolchain Gradle) | Regra rígida — ver "Restrições do Java 8" |
+| Java | **17** (toolchain Gradle; o próprio Gradle também roda em 17: `gradle/gradle-daemon-jvm.properties`) | Em migração para o 25 (`docs/migration/`). O código continua no estilo do Java 8 — ver "Restrições do Java 8" |
 | Spring Boot | 2.7.18 | Última linha compatível com Java 8. Usa `javax.*`, **não** `jakarta.*` |
 | Spring Data JPA / Hibernate | via Boot | Somente na camada `adapters/outbound` |
 | Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
@@ -35,7 +35,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). O Mailpit é um servidor de e-mail falso: as mensagens ficam em `localhost:8025` |
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
 | Logs | Logback 1.2 + logstash-logback-encoder **7.2** | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker). Não subir para a 7.3+: exige Logback 1.3 |
-| Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
+| Docker | imagem `eclipse-temurin:17` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests; o job `dependencies` (OSV-Scanner) procura vulnerabilidades no `gradle.lockfile` também toda semana |
 
 ## Comandos
@@ -139,9 +139,9 @@ HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(com
 - JSON da API em **snake_case** via `@JsonProperty` (ex.: `birth_date`, `customer_id`).
 - Commits curtos no imperativo/gerúndio em inglês, seguindo o histórico (`Creating ...`, `Adding ...`).
 
-## Restrições do Java 8 (o build falha se violar)
+## Restrições do Java 8 (por convenção, durante a migração)
 
-> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). Até a etapa do Java 25, estas regras continuam valendo. Cada etapa atualiza este arquivo no próprio commit.
+> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). O código compila em Java 17 desde a etapa 1, então o compilador **não barra mais** estes recursos: até a etapa 4, quando estas regras viram as do Java 25, elas valem por convenção e na revisão (`/review-architecture`). Misturar estilos no meio da migração dificultaria a revisão. Cada etapa atualiza este arquivo no próprio commit.
 
 Não usar: `var`, `record`, text blocks (`"""`), switch expressions, `instanceof` com pattern,
 `List.of`/`Set.of`/`Map.of`, `Stream.toList()`, `Optional.isEmpty()`, `Optional.orElseThrow()` sem argumento,
@@ -207,8 +207,8 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 - Toda versão resolvida (inclusive as que vêm junto com outras) fica no `gradle.lockfile`, versionado. O build falha se ele estiver desatualizado: depois de mudar uma dependência, `./gradlew dependencies --write-locks`, no mesmo commit.
 - O CI procura cada versão do `gradle.lockfile` na base do OSV e falha em vulnerabilidade conhecida que não esteja no `osv-scanner.toml`.
-- Biblioteca com vulnerabilidade sobe pela propriedade de versão do Spring Boot (`ext['tomcat.version']`), ou, se o Boot não a gerencia, pelo `dependencyManagement` do `build.gradle`; nunca por `implementation` com versão solta. A versão nova precisa rodar em Java 8 (bytecode 52).
-- Só entra no `osv-scanner.toml` o que não tem correção para Java 8, com o motivo: por que a falha não alcança esta aplicação (o recurso não é usado) ou por que o risco é aceito. Desligar o recurso que não usamos (ex.: `spring.servlet.multipart.enabled: false`) é melhor do que só anotar. Nunca aceitar sem ler o alerta, e tirar do arquivo o que deixar de aparecer.
+- Biblioteca com vulnerabilidade sobe pela propriedade de versão do Spring Boot (`ext['tomcat.version']`), ou, se o Boot não a gerencia, pelo `dependencyManagement` do `build.gradle`; nunca por `implementation` com versão solta. A versão nova precisa rodar em Java 17 (bytecode 61) e funcionar com o Spring Boot 2.7.
+- Só entra no `osv-scanner.toml` o que não tem correção compatível com o Spring Boot 2.7, com o motivo: por que a falha não alcança esta aplicação (o recurso não é usado) ou por que o risco é aceito. Desligar o recurso que não usamos (ex.: `spring.servlet.multipart.enabled: false`) é melhor do que só anotar. Nunca aceitar sem ler o alerta, e tirar do arquivo o que deixar de aparecer.
 
 ## Banco de dados e migrations
 
@@ -241,7 +241,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 ## Ao finalizar uma mudança
 
-1. `./gradlew build` passa (compilação Java 8 + testes).
+1. `./gradlew build` passa (compilação + testes). Mudança de JVM, framework ou imagem: também o `docs/migration/smoke-test.sh` contra a aplicação no container.
 2. Nenhum import proibido em `domain`/`application`.
 3. Novo endpoint documentado no `README.md` (seção "Example Endpoints") e no Swagger: `@Operation` e um `@ApiResponse` para o sucesso e para cada erro próprio. O 400, o 401 e o formato do erro vêm do `OpenApiConfig`; o `ApiDocumentationIntegrationTest` falha se faltar a descrição.
 4. Débitos técnicos encontrados e não resolvidos anotados em `docs/project-context.md`.

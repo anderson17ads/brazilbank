@@ -24,7 +24,7 @@ legados precisam fazer, e um registro honesto do caminho vale tanto quanto o có
 |---|---|---|---|
 | Java | 8 | **25** | Último LTS (setembro de 2025), suporte até 2033. O 21 também é LTS, mas já está uma versão atrás; o 26 e o 27 não são LTS (6 meses de correções cada) |
 | Spring Boot | 2.7.18 | **4.2** | Correções gratuitas até dezembro de 2027. O 3.5 é só caminho: as correções gratuitas dele acabaram em junho de 2026 |
-| Gradle | 8.14 | 9.x | O Gradle 9 exige Java 17 para rodar e é o que suporta o Java 25 |
+| Gradle | 8.14 | 9.x | O Gradle 9 é o que suporta o Java 25. Não roda com o plugin do Spring Boot 2.7 (ver etapa 1) |
 
 Datas de suporte conferidas em <https://endoflife.date> em 21/12/2026.
 
@@ -63,9 +63,9 @@ produção, ela é desfeita sozinha (`git revert`), sem levar as outras.
 | # | Etapa | Capítulo | Estado |
 |---|---|---|---|
 | 0 | Plano, ponto de partida e decisão registrada | este arquivo | Feito |
-| 1 | **Java 17 no Spring Boot 2.7**: troca só a JVM (e o Gradle 9). Se algo quebrar, a culpa é da JVM | `01-java-17.md` | |
+| 1 | **Java 17 no Spring Boot 2.7**: troca só a JVM. Se algo quebrar, a culpa é da JVM | [`01-java-17.md`](01-java-17.md) | Feito |
 | 2 | **Spring Boot 3.5**: `jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5, springdoc 2. O passo grande | `02-spring-boot-3.md` | |
-| 3 | **Spring Boot 4.2 + Java 25**: Spring Framework 7, Hibernate 7, Jackson 3, Testcontainers 2, JUnit 6 | `03-spring-boot-4-java-25.md` | |
+| 3 | **Spring Boot 4.2 + Java 25**: Spring Framework 7, Hibernate 7, Jackson 3, Testcontainers 2, JUnit 6, Gradle 9 | `03-spring-boot-4-java-25.md` | |
 | 4 | **Fechamento**: `osv-scanner.toml` revisado, regras do `CLAUDE.md` para Java 25, onde (e onde não) usar `record`, painel e alertas conferidos | `04-fechamento.md` | |
 
 Por que não pular direto para o 4.2: o guia oficial do Spring recomenda passar pela última 3.x antes. Cada salto tem
@@ -79,8 +79,8 @@ problemas da JVM (módulos, reflexão, Lombok, o agente do OpenTelemetry) dos pr
 1. `./gradlew build`: os testes atuais passam **sem serem enfraquecidos**. Teste alterado só por mudança de API, e o
    capítulo diz qual e por quê.
 2. `docker build` e a aplicação no container (`--profile app`): sobe, *readiness* `UP`, Swagger UI abre.
-3. Fluxo de ponta a ponta à mão: cadastro, login, depósito, transferência, notificação chegando pelo RabbitMQ, extrato
-   pelo cursor, um job pelo `/actuator/jobs`.
+3. Fluxo de ponta a ponta com o [`smoke-test.sh`](smoke-test.sh): cadastro, login, depósito, transferência,
+   notificação chegando pelo RabbitMQ, extrato pelo cursor, um job pelo `/actuator/jobs` e as métricas.
 4. Monitoramento: o Prometheus coleta, o painel do Grafana mostra dados e os alertas continuam com teste
    (`promtool test rules`).
 5. OSV-Scanner: entradas do `osv-scanner.toml` que deixaram de aparecer são removidas.

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml/badge.svg)](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml)
 
-**Brazil Bank** is a banking application built with **Java 8** and **Spring Boot**, following the **Hexagonal Architecture (Ports and Adapters)** approach.  
+**Brazil Bank** is a banking application built with **Java 17** and **Spring Boot**, following the **Hexagonal Architecture (Ports and Adapters)** approach.  
 The goal of this project is to provide a clean, maintainable, and scalable design where business rules are completely decoupled from frameworks and external dependencies.
 
 ---
@@ -26,7 +26,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 ---
 
 ## 🛠 Tech Stack
-- **Java 8**
+- **Java 17** (moving to Java 25)
 - **Spring Boot 2.7.x**, being migrated to Java 25 + Spring Boot 4.2, step by step: see [the migration log](docs/migration/README.md)
 - **Spring Data JPA**
 - **PostgreSQL**

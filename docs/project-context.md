@@ -4,7 +4,7 @@
 
 O **Brazil Bank** simula o back-end de um banco digital. Ele tem três objetivos, nesta ordem:
 
-1. **Aprendizado** — praticar Java 8, Spring Boot, arquitetura hexagonal, SOLID e Clean Code.
+1. **Aprendizado** — praticar Java (do 8 ao 25, com a migração registrada em `docs/migration/`), Spring Boot, arquitetura hexagonal, SOLID e Clean Code.
 2. **Portfólio** — demonstrar, para processos seletivos, capacidade de estruturar um sistema de forma profissional.
 3. **Comunidade** — servir de referência para outros devs que estudam arquitetura em Java.
 
@@ -221,9 +221,9 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Verificação de vulnerabilidades conhecidas nas dependências, no CI.~~ Feito (OSV-Scanner sobre o `gradle.lockfile`).
 5. **Migração para Java 25 + Spring Boot 4.2** (plano e registro em `docs/migration/`)
    - ~~Etapa 0: plano, ponto de partida e decisão registrada.~~ Feito.
-   - Etapa 1: Java 17 no Spring Boot 2.7 (e Gradle 9).
+   - ~~Etapa 1: Java 17 no Spring Boot 2.7.~~ Feito.
    - Etapa 2: Spring Boot 3.5 (`jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5).
-   - Etapa 3: Spring Boot 4.2 + Java 25 (Spring Framework 7, Hibernate 7, Jackson 3).
+   - Etapa 3: Spring Boot 4.2 + Java 25 (Spring Framework 7, Hibernate 7, Jackson 3, Gradle 9).
    - Etapa 4: fechamento (vulnerabilidades aceitas, regras do `CLAUDE.md`, monitoramento).
 
 ## Débitos técnicos conhecidos

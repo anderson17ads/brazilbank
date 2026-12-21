@@ -10,7 +10,7 @@ description = 'Brazil Bank'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(8)
+        languageVersion = JavaLanguageVersion.of(17)
     }
 }
 
@@ -24,8 +24,8 @@ configurations {
 }
 
 // Libraries with known vulnerabilities (CVEs) in the versions chosen by Spring Boot 2.7, moved forward by Spring Boot's
-// own version properties to the newest release that still runs on Java 8 and fixes them. The ones without a fix for
-// Java 8 are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
+// own version properties to the newest release that still works with it and fixes them. The ones without such a fix
+// are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
 ext['postgresql.version'] = '42.7.15'
 ext['tomcat.version'] = '9.0.125'
 ext['jackson-bom.version'] = '2.18.13'

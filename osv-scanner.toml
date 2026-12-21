@@ -1,14 +1,15 @@
 # Known vulnerabilities that the CI accepts on purpose (osv-scanner, over gradle.lockfile).
 #
-# Every library with a fixed version that still runs on Java 8 was moved forward in build.gradle. What is left here has
-# no fix for Spring Boot 2.7 / Java 8: the fixed versions exist only in Spring Boot 3 (Java 17) or in paid support.
+# Every library with a fixed version that still works with Spring Boot 2.7 was moved forward in build.gradle. What is
+# left here has no such fix: the fixed versions exist only in Spring Boot 3+ or in paid support. The migration to
+# Spring Boot 4.2 (docs/migration/) is meant to empty this list.
 # Each entry says why it does not reach this application, or why the risk is accepted until the move to Spring Boot 3.
 #
 # A new vulnerability is not on this list, so it fails the build: someone must decide (upgrade, change the code or add
 # it here with a reason). Never add an entry without reading the advisory.
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Accepted risk: the feature is used, there is no fix for Java 8
+# Accepted risk: the feature is used, there is no fix for Spring Boot 2.7
 # ---------------------------------------------------------------------------------------------------------------------
 
 [[IgnoredVulns]]

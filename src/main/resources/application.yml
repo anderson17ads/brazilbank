@@ -53,7 +53,7 @@ spring:
       initialize-schema: never
 
   # The API only receives JSON and has no files of its own to serve. Turning off what it does not use closes the doors of
-  # known vulnerabilities in Spring Framework 5.3 that have no fix for Java 8 (see osv-scanner.toml): file upload
+  # known vulnerabilities in Spring Framework 5.3 that have no fix for Spring Boot 2.7 (see osv-scanner.toml): file upload
   # (multipart) and the default static resource folders. The Swagger UI keeps working: springdoc serves it by itself.
   servlet:
     multipart:

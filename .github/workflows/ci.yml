@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 8
+          java-version: 17
 
       # restore-keys: quando o build.gradle muda, aproveita o cache anterior e baixa só as dependências novas.
       # O "cache: gradle" do setup-java baixaria tudo de novo, com risco de o Maven Central recusar (erro 429).
