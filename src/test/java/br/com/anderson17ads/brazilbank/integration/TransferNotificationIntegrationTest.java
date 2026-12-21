@@ -220,7 +220,7 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
 
     private List<String> notificationsSeenBy(UUID customerId) {
         JsonNode page = loggedInAs(customerId)
-                .getForObject("/customers/{id}/notifications", JsonNode.class, customerId);
+                .get().uri("/customers/{id}/notifications", customerId).exchange().returnResult(JsonNode.class).getResponseBody();
         return page.get("content").findValuesAsString("message");
     }
 

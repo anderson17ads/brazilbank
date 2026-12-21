@@ -7,11 +7,9 @@ import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentP
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpMethod;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.sql.Timestamp;
 import java.util.HashMap;
@@ -28,7 +26,7 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
     private static final String CHANGED = "changed";
 
     @Autowired
-    private TestRestTemplate http;
+    private RestTestClient http;
 
     @Autowired
     private ChangePasswordUseCase changePasswordUseCase;
@@ -43,12 +41,12 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
     @Test
     void shouldLoginOnlyWithTheNewPasswordAfterTheChange() {
         // when
-        ResponseEntity<String> response = changePassword(PASSWORD, NEW_PASSWORD);
+        EntityExchangeResult<String> response = changePassword(PASSWORD, NEW_PASSWORD);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(login(PASSWORD).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(login(NEW_PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(login(PASSWORD).getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(login(NEW_PASSWORD).getStatus()).isEqualTo(HttpStatus.OK);
         Map<String, Object> row = jdbcTemplate.queryForMap("SELECT password_hash, updated_at FROM credentials");
         assertThat((String) row.get("password_hash")).startsWith("{bcrypt}").doesNotContain(NEW_PASSWORD);
         assertThat((Timestamp) row.get("updated_at")).isNotNull();
@@ -58,41 +56,42 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
     void shouldLockTheEmailWhenTheCurrentPasswordIsGuessedTooManyTimes() {
         // given: a stolen token is not enough to guess the password without limit
         for (int i = 0; i < LoginAttempts.MAX_FAILURES; i++) {
-            assertThat(changePassword("wrong-password", NEW_PASSWORD).getStatusCode())
+            assertThat(changePassword("wrong-password", NEW_PASSWORD).getStatus())
                     .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         }
 
         // when
-        ResponseEntity<String> change = changePassword(PASSWORD, NEW_PASSWORD);
+        EntityExchangeResult<String> change = changePassword(PASSWORD, NEW_PASSWORD);
 
         // then: the same lock as the login, for both
-        assertThat(change.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(change.getHeaders().getFirst("Retry-After")).isNotNull();
-        assertThat(login(PASSWORD).getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(change.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(change.getResponseHeaders().getFirst("Retry-After")).isNotNull();
+        assertThat(login(PASSWORD).getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test
     void shouldKeepThePasswordWhenTheNewOneIsInvalidOrTheSame() {
         // when
-        ResponseEntity<String> tooShort = changePassword(PASSWORD, "short");
-        ResponseEntity<String> same = changePassword(PASSWORD, PASSWORD);
+        EntityExchangeResult<String> tooShort = changePassword(PASSWORD, "short");
+        EntityExchangeResult<String> same = changePassword(PASSWORD, PASSWORD);
 
         // then
-        assertThat(tooShort.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
-        assertThat(same.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
-        assertThat(same.getBody()).contains("New password must be different from the current one");
-        assertThat(login(PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(tooShort.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(same.getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(same.getResponseBody()).contains("New password must be different from the current one");
+        assertThat(login(PASSWORD).getStatus()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
     void shouldRequireToken() {
         // when
-        ResponseEntity<String> response = http.exchange(
-                "/auth/password", HttpMethod.PUT, new HttpEntity<>(body(PASSWORD, NEW_PASSWORD)), String.class
-        );
+        EntityExchangeResult<String> response = http.put().uri("/auth/password")
+                .body(body(PASSWORD, NEW_PASSWORD))
+                .exchange()
+                .returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test
@@ -107,13 +106,14 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
         assertThat(results).filteredOn(CHANGED::equals).hasSize(1);
         assertThat(results).filteredOn(WrongCurrentPasswordException.class::isInstance).hasSize(4);
         int winner = results.indexOf(CHANGED);
-        assertThat(login(NEW_PASSWORD + winner).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login(NEW_PASSWORD + winner).getStatus()).isEqualTo(HttpStatus.OK);
     }
 
-    private ResponseEntity<String> changePassword(String current, String newPassword) {
-        return loggedInAs(customerId).exchange(
-                "/auth/password", HttpMethod.PUT, new HttpEntity<>(body(current, newPassword)), String.class
-        );
+    private EntityExchangeResult<String> changePassword(String current, String newPassword) {
+        return loggedInAs(customerId).put().uri("/auth/password")
+                .body(body(current, newPassword))
+                .exchange()
+                .returnResult(String.class);
     }
 
     private static Map<String, String> body(String current, String newPassword) {
@@ -123,10 +123,10 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
         return body;
     }
 
-    private ResponseEntity<String> login(String password) {
+    private EntityExchangeResult<String> login(String password) {
         Map<String, String> body = new HashMap<>();
         body.put("email", EMAIL);
         body.put("password", password);
-        return http.postForEntity("/auth/login", body, String.class);
+        return http.post().uri("/auth/login").body(body).exchange().returnResult(String.class);
     }
 }

@@ -3,11 +3,11 @@ package br.com.anderson17ads.brazilbank.integration;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -24,7 +24,7 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
     private StringRedisTemplate redis;
 
     @Autowired
-    private TestRestTemplate publicPort;
+    private RestTestClient publicPort;
 
     @LocalManagementPort
     private int managementPort;
@@ -39,11 +39,11 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         jdbcTemplate.update("UPDATE customers SET name = 'Changed In The Database' WHERE id = ?", customerId);
 
         // when
-        ResponseEntity<JsonNode> response = getCustomer(customerId);
+        EntityExchangeResult<JsonNode> response = getCustomer(customerId);
 
         // then the answer comes from the cache, which still has the version it read
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("name").asString()).isEqualTo("Maria Silva");
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getResponseBody().path("name").asString()).isEqualTo("Maria Silva");
     }
 
     @Test
@@ -89,24 +89,24 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         try {
             // when
             long start = System.nanoTime();
-            ResponseEntity<JsonNode> response = getCustomer(customerId);
+            EntityExchangeResult<JsonNode> response = getCustomer(customerId);
             long elapsedMillis = (System.nanoTime() - start) / 1_000_000;
 
             // then: answered from the database, after waiting only the short Redis timeout
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(response.getBody().path("name").asString()).isEqualTo("Maria Silva");
+            assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getResponseBody().path("name").asString()).isEqualTo("Maria Silva");
             assertThat(elapsedMillis).isLessThan(3_000);
         } finally {
             RedisContainer.getInstance().getDockerClient().unpauseContainerCmd(containerId).exec();
         }
     }
 
-    private ResponseEntity<JsonNode> getCustomer(UUID customerId) {
-        return loggedInAs(customerId).getForEntity("/customers/" + customerId, JsonNode.class);
+    private EntityExchangeResult<JsonNode> getCustomer(UUID customerId) {
+        return loggedInAs(customerId).get().uri("/customers/" + customerId).exchange().returnResult(JsonNode.class);
     }
 
     private double cacheGets(String result) {
-        String metrics = publicPort.getForObject("http://localhost:" + managementPort + "/actuator/prometheus", String.class);
+        String metrics = publicPort.get().uri("http://localhost:" + managementPort + "/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
         Matcher matcher = Pattern
                 .compile("(?m)^cache_gets_total\\{(?=[^}]*cache=\"customers\")(?=[^}]*result=\"" + result + "\")[^}]*} (\\S+)$")
                 .matcher(metrics);

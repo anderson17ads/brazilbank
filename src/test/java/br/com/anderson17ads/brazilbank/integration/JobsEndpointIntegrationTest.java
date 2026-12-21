@@ -5,10 +5,10 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLau
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -34,7 +34,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
     @Autowired
-    private TestRestTemplate http;
+    private RestTestClient http;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -48,10 +48,10 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         UUID savings = givenSavingsAccount();
 
         // when
-        ResponseEntity<JsonNode> response = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
+        EntityExchangeResult<JsonNode> response = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
 
         // then the run is accepted, and its id tells how it ended
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.ACCEPTED);
         JsonNode run = awaitEnd(SavingsYieldJobLauncher.NAME, executionIdOf(response));
         assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
         assertThat(run.path("date").asString()).isEqualTo(TEN_DAYS_AGO.toString());
@@ -70,12 +70,12 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
             jdbcTemplate.queryForObject("SELECT id FROM accounts WHERE id = ? FOR UPDATE", UUID.class, savings);
 
             // when: if the call waited for the job, it would wait for this lock and never answer
-            ResponseEntity<JsonNode> response = answerWithin(() ->
+            EntityExchangeResult<JsonNode> response = answerWithin(() ->
                     runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString()));
 
             // then the answer comes while the job is still running
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-            JsonNode run = findRun(SavingsYieldJobLauncher.NAME, executionIdOf(response)).getBody();
+            assertThat(response.getStatus()).isEqualTo(HttpStatus.ACCEPTED);
+            JsonNode run = findRun(SavingsYieldJobLauncher.NAME, executionIdOf(response)).getResponseBody();
             assertThat(yieldDatesOf(savings)).isEmpty();
             return run;
         });
@@ -96,12 +96,12 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
                 executionIdOf(runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString())));
 
         // when
-        ResponseEntity<JsonNode> again = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
+        EntityExchangeResult<JsonNode> again = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
 
         // then Spring Batch says the day is done, without creating another run
-        assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(again.getBody().path("status").asString()).isEqualTo("COMPLETED");
-        assertThat(again.getBody().has("execution_id")).isFalse();
+        assertThat(again.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(again.getResponseBody().path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(again.getResponseBody().has("execution_id")).isFalse();
         assertThat(yieldDatesOf(savings)).hasSize(1);
     }
 
@@ -113,11 +113,11 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
                 + " VALUES (?, 'transfer.completed', '{}', ?, ?)", UUID.randomUUID(), longAgo, longAgo);
 
         // when
-        ResponseEntity<JsonNode> response = runJob(CleanupJobLauncher.NAME, null);
+        EntityExchangeResult<JsonNode> response = runJob(CleanupJobLauncher.NAME, null);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        assertThat(response.getBody().path("date").asString()).isEqualTo(LocalDate.now().toString());
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(response.getResponseBody().path("date").asString()).isEqualTo(LocalDate.now().toString());
         JsonNode run = awaitEnd(CleanupJobLauncher.NAME, executionIdOf(response));
         assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
         assertThat(count("outbox_events")).isZero();
@@ -130,12 +130,12 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         awaitEnd(CleanupJobLauncher.NAME, cleanupRun);
 
         // when
-        ResponseEntity<JsonNode> otherJob = findRun(SavingsYieldJobLauncher.NAME, cleanupRun);
-        ResponseEntity<JsonNode> missing = findRun(CleanupJobLauncher.NAME, cleanupRun + 1000);
+        EntityExchangeResult<JsonNode> otherJob = findRun(SavingsYieldJobLauncher.NAME, cleanupRun);
+        EntityExchangeResult<JsonNode> missing = findRun(CleanupJobLauncher.NAME, cleanupRun + 1000);
 
         // then
-        assertThat(otherJob.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(otherJob.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missing.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -144,41 +144,41 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         UUID savings = givenSavingsAccount();
 
         // when
-        ResponseEntity<JsonNode> response = runJob(SavingsYieldJobLauncher.NAME, LocalDate.now().toString());
+        EntityExchangeResult<JsonNode> response = runJob(SavingsYieldJobLauncher.NAME, LocalDate.now().toString());
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().path("message").asString()).contains("date must be before");
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getResponseBody().path("message").asString()).contains("date must be before");
         assertThat(yieldDatesOf(savings)).isEmpty();
     }
 
     @Test
     void shouldAnswerNotFoundForAnUnknownJob() {
         // when
-        ResponseEntity<JsonNode> response = runJob("dropEverythingJob", null);
+        EntityExchangeResult<JsonNode> response = runJob("dropEverythingJob", null);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
     void shouldNotAnswerOnThePublicPort() {
         // when: even with a valid token
-        ResponseEntity<String> response = loggedInAs(givenCustomer())
-                .postForEntity("/actuator/jobs/" + CleanupJobLauncher.NAME, Collections.emptyMap(), String.class);
+        EntityExchangeResult<String> response = loggedInAs(givenCustomer())
+                .post().uri("/actuator/jobs/" + CleanupJobLauncher.NAME).body(Collections.emptyMap()).exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
     }
 
-    private ResponseEntity<JsonNode> runJob(String name, String date) {
+    private EntityExchangeResult<JsonNode> runJob(String name, String date) {
         Object body = date == null ? Collections.emptyMap() : Collections.singletonMap("date", date);
-        return http.postForEntity(jobsUrl() + name, body, JsonNode.class);
+        return http.post().uri(jobsUrl() + name).body(body).exchange().returnResult(JsonNode.class);
     }
 
-    private ResponseEntity<JsonNode> findRun(String name, long executionId) {
-        return http.getForEntity(jobsUrl() + name + "/" + executionId, JsonNode.class);
+    private EntityExchangeResult<JsonNode> findRun(String name, long executionId) {
+        return http.get().uri(jobsUrl() + name + "/" + executionId).exchange().returnResult(JsonNode.class);
     }
 
     /**
@@ -186,13 +186,13 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
      */
     private JsonNode awaitEnd(String name, long executionId) {
         return await().atMost(TIMEOUT).until(
-                () -> findRun(name, executionId).getBody(),
+                () -> findRun(name, executionId).getResponseBody(),
                 run -> !run.path("status").asString().matches("STARTING|STARTED"));
     }
 
-    private static long executionIdOf(ResponseEntity<JsonNode> response) {
-        assertThat(response.getBody().path("execution_id").isNumber()).as("execution_id in %s", response.getBody()).isTrue();
-        return response.getBody().path("execution_id").asLong();
+    private static long executionIdOf(EntityExchangeResult<JsonNode> response) {
+        assertThat(response.getResponseBody().path("execution_id").isNumber()).as("execution_id in %s", response.getResponseBody()).isTrue();
+        return response.getResponseBody().path("execution_id").asLong();
     }
 
     private static <T> T answerWithin(Supplier<T> call) {

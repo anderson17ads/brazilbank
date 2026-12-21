@@ -10,13 +10,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -84,7 +83,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
                 for (String path : mapping.getPatternValues()) {
                     if (path.contains("{")) {
                         HttpStatusCode status = call(intruder, method.name(), withIdsOfMaria(path), "{\"amount\": 1.00}")
-                                .getStatusCode();
+                                .getStatus();
                         (HttpStatus.NOT_FOUND.equals(status) ? refused : leaked).add(method + " " + path + " " + status);
                     }
                 }
@@ -105,19 +104,19 @@ class OwnershipIntegrationTest extends IntegrationTest {
         UUID unknown = UUID.randomUUID();
 
         // when
-        ResponseEntity<JsonNode> ofMaria = call(intruder, "GET", "/accounts/" + account + "/transactions", null);
-        ResponseEntity<JsonNode> missing = call(intruder, "GET", "/accounts/" + unknown + "/transactions", null);
+        EntityExchangeResult<JsonNode> ofMaria = call(intruder, "GET", "/accounts/" + account + "/transactions", null);
+        EntityExchangeResult<JsonNode> missing = call(intruder, "GET", "/accounts/" + unknown + "/transactions", null);
 
         // then
-        assertThat(ofMaria.getStatusCode()).isEqualTo(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(ofMaria.getBody().get("message").asString().replace(account.toString(), "?"))
-                .isEqualTo(missing.getBody().get("message").asString().replace(unknown.toString(), "?"));
+        assertThat(ofMaria.getStatus()).isEqualTo(missing.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(ofMaria.getResponseBody().get("message").asString().replace(account.toString(), "?"))
+                .isEqualTo(missing.getResponseBody().get("message").asString().replace(unknown.toString(), "?"));
     }
 
     @Test
     void shouldNotTakeMoneyFromTheAccountOfSomeoneElse() {
         // when
-        HttpStatusCode stealing = transfer(intruder, account, intruderAccount).getStatusCode();
+        HttpStatusCode stealing = transfer(intruder, account, intruderAccount).getStatus();
 
         // then
         assertThat(stealing).isEqualTo(HttpStatus.NOT_FOUND);
@@ -128,30 +127,30 @@ class OwnershipIntegrationTest extends IntegrationTest {
     @Test
     void shouldSendMoneyToSomeoneElseAndLetBothSidesSeeTheTransfer() {
         // when
-        ResponseEntity<JsonNode> response = transfer(intruder, intruderAccount, account);
+        EntityExchangeResult<JsonNode> response = transfer(intruder, intruderAccount, account);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        String location = response.getHeaders().getLocation().toString();
-        assertThat(call(intruder, "GET", location, null).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(call(maria, "GET", location, null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.CREATED);
+        String location = response.getResponseHeaders().getLocation().toString();
+        assertThat(call(intruder, "GET", location, null).getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(call(maria, "GET", location, null).getStatus()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
     void shouldOpenAndListOnlyTheAccountsOfWhoIsLoggedIn() {
         // when: the owner comes from the token, whatever the body says
-        ResponseEntity<JsonNode> opened = call(intruder, "POST", "/accounts", String.format(
+        EntityExchangeResult<JsonNode> opened = call(intruder, "POST", "/accounts", String.format(
                 "{\"balance\": 0, \"type\": \"SAVINGS\", \"customer_id\": \"%s\"}", maria
         ));
 
         // then
-        assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(opened.getBody().get("customer_id").asString()).isEqualTo(intruder.toString());
+        assertThat(opened.getStatus()).isEqualTo(HttpStatus.CREATED);
+        assertThat(opened.getResponseBody().get("customer_id").asString()).isEqualTo(intruder.toString());
 
-        JsonNode accounts = call(intruder, "GET", "/accounts", null).getBody();
+        JsonNode accounts = call(intruder, "GET", "/accounts", null).getResponseBody();
         assertThat(accounts.get("total_elements").asInt()).isEqualTo(2);
         assertThat(accounts.get("content").findValuesAsString("id"))
-                .containsExactly(opened.getBody().get("id").asString(), intruderAccount.toString());
+                .containsExactly(opened.getResponseBody().get("id").asString(), intruderAccount.toString());
     }
 
     private String withIdsOfMaria(String path) {
@@ -168,18 +167,17 @@ class OwnershipIntegrationTest extends IntegrationTest {
         return path.replace("{id}", id.toString()).replace("{transactionId}", transaction.toString());
     }
 
-    private ResponseEntity<JsonNode> transfer(UUID customerId, UUID source, UUID target) {
+    private EntityExchangeResult<JsonNode> transfer(UUID customerId, UUID source, UUID target) {
         return call(customerId, "POST", "/transfers", String.format(
                 "{\"source_account_id\": \"%s\", \"target_account_id\": \"%s\", \"amount\": 1.00}", source, target
         ));
     }
 
-    private ResponseEntity<JsonNode> call(UUID customerId, String method, String path, String body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("Idempotency-Key", UUID.randomUUID().toString());
-        return loggedInAs(customerId).exchange(
-                path, HttpMethod.valueOf(method), new HttpEntity<>(body, headers), JsonNode.class
-        );
+    private EntityExchangeResult<JsonNode> call(UUID customerId, String method, String path, String body) {
+        RestTestClient.RequestBodySpec request = loggedInAs(customerId).method(HttpMethod.valueOf(method)).uri(path)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Idempotency-Key", UUID.randomUUID().toString());
+        RestTestClient.RequestHeadersSpec<?> withBody = body == null ? request : request.body(body);
+        return withBody.exchange().returnResult(JsonNode.class);
     }
 }

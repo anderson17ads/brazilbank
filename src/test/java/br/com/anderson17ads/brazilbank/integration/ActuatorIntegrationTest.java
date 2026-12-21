@@ -7,10 +7,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ActuatorIntegrationTest extends IntegrationTest {
 
     @Autowired
-    private TestRestTemplate publicPort;
+    private RestTestClient publicPort;
 
     @LocalManagementPort
     private int managementPort;
@@ -40,11 +40,11 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @Test
     void shouldReportEachComponentWithoutItsDetails() {
         // when
-        ResponseEntity<JsonNode> response = publicPort.getForEntity(management("/actuator/health"), JsonNode.class);
+        EntityExchangeResult<JsonNode> response = publicPort.get().uri(management("/actuator/health")).exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode body = response.getBody();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        JsonNode body = response.getResponseBody();
         assertThat(body.path("status").asString()).isEqualTo("UP");
         assertThat(body.path("components").path("db").path("status").asString()).isEqualTo("UP");
         assertThat(body.path("components").path("rabbit").path("status").asString()).isEqualTo("UP");
@@ -55,35 +55,35 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @ValueSource(strings = {"/actuator/health/liveness", "/actuator/health/readiness"})
     void shouldAnswerTheProbesOfTheOrchestrator(String probe) {
         // when
-        ResponseEntity<JsonNode> response = publicPort.getForEntity(management(probe), JsonNode.class);
+        EntityExchangeResult<JsonNode> response = publicPort.get().uri(management(probe)).exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("status").asString()).isEqualTo("UP");
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getResponseBody().path("status").asString()).isEqualTo("UP");
     }
 
     @Test
     void shouldNotMakeReadinessDependOnRabbitMq() {
         // when
-        ResponseEntity<JsonNode> response =
-                publicPort.getForEntity(management("/actuator/health/readiness"), JsonNode.class);
+        EntityExchangeResult<JsonNode> response =
+                publicPort.get().uri(management("/actuator/health/readiness")).exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getBody().path("components").has("db")).isTrue();
-        assertThat(response.getBody().path("components").has("rabbit")).isFalse();
+        assertThat(response.getResponseBody().path("components").has("db")).isTrue();
+        assertThat(response.getResponseBody().path("components").has("rabbit")).isFalse();
     }
 
     @Test
     void shouldExposeMetricsInPrometheusFormat() {
         // given
-        publicPort.getForEntity("/accounts", String.class);
+        publicPort.get().uri("/accounts").exchange().returnResult(String.class);
 
         // when
-        ResponseEntity<String> response = publicPort.getForEntity(management("/actuator/prometheus"), String.class);
+        EntityExchangeResult<String> response = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody())
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getResponseBody())
                 .contains("http_server_requests_seconds_count")
                 .contains("hikaricp_connections_active")
                 .contains("application=\"brazilbank\"");
@@ -98,7 +98,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         givenOutboxEvent(LocalDateTime.now().minusHours(1), LocalDateTime.now().minusHours(1));
 
         // when
-        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
 
         // then
         assertThat(metricValue(metrics, "brazilbank_outbox_events_pending")).isEqualTo(2.0);
@@ -111,7 +111,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         savingsYieldJobLauncher.launch(LocalDate.now().minusDays(3));
 
         // when
-        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
 
         // then two days are owed: the day before yesterday and yesterday
         assertThat(metricValue(metrics, "brazilbank_savings_yield_behind_days")).isEqualTo(2.0);
@@ -123,7 +123,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         cleanupJobLauncher.launch(LocalDate.now().minusDays(3));
 
         // when
-        String metrics = publicPort.getForObject(management("/actuator/prometheus"), String.class);
+        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
 
         // then
         assertThat(metricValue(metrics, "brazilbank_cleanup_last_run_age_days")).isEqualTo(3.0);
@@ -133,20 +133,20 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @ValueSource(strings = {"/actuator/env", "/actuator/heapdump", "/actuator/beans", "/actuator/configprops"})
     void shouldNotExposeEndpointsThatRevealSecretsOrMemory(String endpoint) {
         // when
-        ResponseEntity<String> response = publicPort.getForEntity(management(endpoint), String.class);
+        EntityExchangeResult<String> response = publicPort.get().uri(management(endpoint)).exchange().returnResult(String.class);
 
         // then: not exposed, so not even released by the SecurityConfig
-        assertThat(response.getStatusCode().is2xxSuccessful()).isFalse();
+        assertThat(response.getStatus().is2xxSuccessful()).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"/actuator/health", "/actuator/prometheus"})
     void shouldNotAnswerHealthAndMetricsOnThePublicPort(String endpoint) {
         // when
-        ResponseEntity<String> response = loggedInAs(givenCustomer()).getForEntity(endpoint, String.class);
+        EntityExchangeResult<String> response = loggedInAs(givenCustomer()).get().uri(endpoint).exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     private String management(String path) {

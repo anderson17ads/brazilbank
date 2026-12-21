@@ -6,13 +6,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -28,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class LoginIntegrationTest extends IntegrationTest {
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient http;
 
     @Autowired
     private SecretKey tokenSigningKey;
@@ -39,11 +37,11 @@ class LoginIntegrationTest extends IntegrationTest {
         UUID customerId = givenCustomer();
 
         // when
-        ResponseEntity<JsonNode> response = login("Maria.Silva@example.com", PASSWORD);
+        EntityExchangeResult<JsonNode> response = login("Maria.Silva@example.com", PASSWORD);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        String token = response.getBody().get("access_token").asString();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        String token = response.getResponseBody().get("access_token").asString();
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(tokenSigningKey).build();
         Jwt jwt = decoder.decode(token);
         assertThat(jwt.getSubject()).isEqualTo(customerId.toString());
@@ -62,13 +60,13 @@ class LoginIntegrationTest extends IntegrationTest {
         givenCustomer();
 
         // when
-        ResponseEntity<JsonNode> wrongPassword = login("maria.silva@example.com", "another-password");
-        ResponseEntity<JsonNode> unknownEmail = login("nobody@example.com", PASSWORD);
+        EntityExchangeResult<JsonNode> wrongPassword = login("maria.silva@example.com", "another-password");
+        EntityExchangeResult<JsonNode> unknownEmail = login("nobody@example.com", PASSWORD);
 
         // then
-        assertThat(wrongPassword.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(unknownEmail.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(wrongPassword.getBody().get("message")).isEqualTo(unknownEmail.getBody().get("message"));
+        assertThat(wrongPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(unknownEmail.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(wrongPassword.getResponseBody().get("message")).isEqualTo(unknownEmail.getResponseBody().get("message"));
     }
 
     @Test
@@ -97,10 +95,12 @@ class LoginIntegrationTest extends IntegrationTest {
         }
     }
 
-    private ResponseEntity<JsonNode> login(String email, String password) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
+    private EntityExchangeResult<JsonNode> login(String email, String password) {
         String body = String.format("{\"email\": \"%s\", \"password\": \"%s\"}", email, password);
-        return restTemplate.postForEntity("/auth/login", new HttpEntity<>(body, headers), JsonNode.class);
+        return http.post().uri("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .exchange()
+                .returnResult(JsonNode.class);
     }
 }

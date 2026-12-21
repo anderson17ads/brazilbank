@@ -2,9 +2,9 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +25,10 @@ class NotificationListingIntegrationTest extends IntegrationTest {
 
         // when
         List<String> ids = new ArrayList<>();
-        TestRestTemplate client = loggedInAs(customer);
+        RestTestClient client = loggedInAs(customer);
         String cursor = null;
         do {
-            JsonNode body = page(client, customer, cursor, 7).getBody();
+            JsonNode body = page(client, customer, cursor, 7).getResponseBody();
             body.get("content").forEach(notification -> ids.add(notification.get("id").asString()));
             cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asString();
         } while (cursor != null);
@@ -42,11 +42,11 @@ class NotificationListingIntegrationTest extends IntegrationTest {
         // given 5 notifications, one per minute (message "n" = the n-th oldest)
         UUID customer = givenCustomer();
         givenNotifications(customer, 5, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
-        TestRestTemplate client = loggedInAs(customer);
+        RestTestClient client = loggedInAs(customer);
 
         // when
-        JsonNode first = page(client, customer, null, 2).getBody();
-        JsonNode second = page(client, customer, first.get("next_cursor").asString(), 2).getBody();
+        JsonNode first = page(client, customer, null, 2).getResponseBody();
+        JsonNode second = page(client, customer, first.get("next_cursor").asString(), 2).getResponseBody();
 
         // then
         assertThat(first.get("content").findValuesAsString("message")).containsExactly("5", "4");
@@ -60,17 +60,17 @@ class NotificationListingIntegrationTest extends IntegrationTest {
         UUID customer = givenCustomer();
 
         // when
-        ResponseEntity<JsonNode> response = page(loggedInAs(customer), customer, "changed", 10);
+        EntityExchangeResult<JsonNode> response = page(loggedInAs(customer), customer, "changed", 10);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
-    private static ResponseEntity<JsonNode> page(TestRestTemplate client, UUID customer, String cursor, int size) {
+    private static EntityExchangeResult<JsonNode> page(RestTestClient client, UUID customer, String cursor, int size) {
         String path = cursor == null
                 ? "/customers/{id}/notifications?size={size}"
                 : "/customers/{id}/notifications?size={size}&cursor={cursor}";
-        return client.getForEntity(path, JsonNode.class, customer, size, cursor);
+        return client.get().uri(path, customer, size, cursor).exchange().returnResult(JsonNode.class);
     }
 
     /**

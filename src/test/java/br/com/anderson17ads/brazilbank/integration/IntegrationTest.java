@@ -10,18 +10,16 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -35,7 +33,7 @@ import java.util.UUID;
 @Tag("integration")
 // Spring Boot turns metrics export off in tests; these run the application as it runs in production.
 @AutoConfigureMetrics
-@AutoConfigureTestRestTemplate
+@AutoConfigureRestTestClient
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -61,7 +59,7 @@ abstract class IntegrationTest {
     private AccessTokenIssuer accessTokenIssuer;
 
     @Autowired
-    private Environment environment;
+    private RestTestClient restTestClient;
 
     @Autowired
     private CacheManager cacheManager;
@@ -112,14 +110,14 @@ abstract class IntegrationTest {
     /**
      * An HTTP client that sends the token of the customer in every request.
      */
-    protected TestRestTemplate loggedInAs(UUID customerId) {
+    protected RestTestClient loggedInAs(UUID customerId) {
         return clientWithToken(accessTokenIssuer.issue(customerId).value());
     }
 
-    protected TestRestTemplate clientWithToken(String token) {
-        return new TestRestTemplate(new RestTemplateBuilder()
-                .rootUri("http://localhost:" + environment.getProperty("local.server.port"))
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    protected RestTestClient clientWithToken(String token) {
+        return restTestClient.mutate()
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .build();
     }
 
     protected Money balanceOf(UUID accountId) {

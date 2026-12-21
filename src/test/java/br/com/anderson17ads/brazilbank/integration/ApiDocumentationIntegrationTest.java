@@ -4,9 +4,9 @@ import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 
@@ -21,13 +21,13 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
     private static final String ERROR_SCHEMA = "#/components/schemas/ErrorResponse";
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private RestTestClient http;
 
     private JsonNode documentation;
 
     @BeforeEach
     void setUp() {
-        documentation = restTemplate.getForObject("/v3/api-docs", JsonNode.class);
+        documentation = http.get().uri("/v3/api-docs").exchange().returnResult(JsonNode.class).getResponseBody();
     }
 
     @Test
@@ -81,10 +81,17 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldServeSwaggerUi() {
-        // The shortcut redirects to the page; the HTTP client of the tests follows redirects (Spring Boot 3)
-        ResponseEntity<String> page = restTemplate.getForEntity("/swagger-ui.html", String.class);
+        // given: the address in the README is a shortcut that redirects to the page
+        EntityExchangeResult<Void> shortcut = http.get().uri("/swagger-ui.html").exchange().returnResult(Void.class);
+        assertThat(shortcut.getStatus()).isEqualTo(HttpStatus.FOUND);
 
-        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(page.getBody()).contains("swagger-ui");
+        // when: the client of the tests does not follow redirects by itself
+        EntityExchangeResult<String> page = http.get().uri(shortcut.getResponseHeaders().getLocation())
+                .exchange()
+                .returnResult(String.class);
+
+        // then
+        assertThat(page.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getResponseBody()).contains("swagger-ui");
     }
 }

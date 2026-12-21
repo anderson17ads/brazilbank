@@ -7,13 +7,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.http.HttpEntity;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -41,7 +40,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
     private static final String API_PACKAGE = "br.com.anderson17ads.brazilbank";
 
     @Autowired
-    private TestRestTemplate withoutToken;
+    private RestTestClient withoutToken;
 
     @Autowired
     private JwtEncoder jwtEncoder;
@@ -69,9 +68,10 @@ class AccessTokenIntegrationTest extends IntegrationTest {
             for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
                 for (String path : mapping.getPatternValues()) {
                     String url = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
-                    HttpStatusCode status = withoutToken.exchange(
-                            url, HttpMethod.valueOf(method.name()), HttpEntity.EMPTY, String.class
-                    ).getStatusCode();
+                    HttpStatusCode status = withoutToken.method(HttpMethod.valueOf(method.name())).uri(url)
+                            .exchange()
+                            .returnResult(String.class)
+                            .getStatus();
                     (HttpStatus.UNAUTHORIZED.equals(status) ? closed : open).add(method + " " + path);
                 }
             }
@@ -85,55 +85,55 @@ class AccessTokenIntegrationTest extends IntegrationTest {
     @Test
     void shouldExplainTheRefusalInTheSameFormatAsTheOtherErrors() {
         // when
-        ResponseEntity<JsonNode> response = withoutToken.getForEntity("/accounts", JsonNode.class);
+        EntityExchangeResult<JsonNode> response = withoutToken.get().uri("/accounts").exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(response.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Bearer");
-        assertThat(response.getBody().get("status").asInt()).isEqualTo(401);
-        assertThat(response.getBody().get("message").asString()).isEqualTo("Missing, invalid or expired access token");
-        assertThat(response.getBody().get("errors")).isEmpty();
-        assertThat(response.getBody().has("timestamp")).isTrue();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getResponseHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Bearer");
+        assertThat(response.getResponseBody().get("status").asInt()).isEqualTo(401);
+        assertThat(response.getResponseBody().get("message").asString()).isEqualTo("Missing, invalid or expired access token");
+        assertThat(response.getResponseBody().get("errors")).isEmpty();
+        assertThat(response.getResponseBody().has("timestamp")).isTrue();
     }
 
     @Test
     void shouldAcceptValidTokenWithoutCreatingSession() {
         // when
-        ResponseEntity<JsonNode> response = loggedInAs(customerId)
-                .getForEntity("/customers/{id}", JsonNode.class, customerId);
+        EntityExchangeResult<JsonNode> response = loggedInAs(customerId)
+                .get().uri("/customers/{id}", customerId).exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().containsHeader(HttpHeaders.SET_COOKIE)).isFalse();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getResponseHeaders().containsHeader(HttpHeaders.SET_COOKIE)).isFalse();
     }
 
     @Test
     void shouldStillDescribeUnknownRoutesToWhoIsLoggedIn() {
         // when
-        ResponseEntity<JsonNode> response = loggedInAs(customerId).getForEntity("/unknown", JsonNode.class);
+        EntityExchangeResult<JsonNode> response = loggedInAs(customerId).get().uri("/unknown").exchange().returnResult(JsonNode.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody().get("message").asString()).isEqualTo("No endpoint GET /unknown.");
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getResponseBody().get("message").asString()).isEqualTo("No endpoint GET /unknown.");
     }
 
     @Test
     void shouldAnswerBadRequestWhenAddressIsSuspicious() {
         // when
-        ResponseEntity<String> response = loggedInAs(customerId).getForEntity("/accounts;x=1", String.class);
+        EntityExchangeResult<String> response = loggedInAs(customerId).get().uri("/accounts;x=1").exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void shouldAnswerMethodNotAllowedWhenRouteDoesNotAcceptTheMethod() {
         // when
-        ResponseEntity<String> response = loggedInAs(customerId).getForEntity("/customers", String.class);
+        EntityExchangeResult<String> response = loggedInAs(customerId).get().uri("/customers").exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
-        assertThat(response.getHeaders().getAllow()).containsExactly(HttpMethod.POST);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(response.getResponseHeaders().getAllow()).containsExactly(HttpMethod.POST);
     }
 
     @Test
@@ -166,10 +166,10 @@ class AccessTokenIntegrationTest extends IntegrationTest {
     }
 
     private void assertRefused(String token) {
-        ResponseEntity<JsonNode> response = clientWithToken(token)
-                .getForEntity("/customers/{id}", JsonNode.class, customerId);
+        EntityExchangeResult<JsonNode> response = clientWithToken(token)
+                .get().uri("/customers/{id}", customerId).exchange().returnResult(JsonNode.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     private String token(JwtEncoder encoder, String issuer, Instant issuedAt) {

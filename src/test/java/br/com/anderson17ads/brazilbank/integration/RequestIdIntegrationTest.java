@@ -3,12 +3,9 @@ package br.com.anderson17ads.brazilbank.integration;
 import br.com.anderson17ads.brazilbank.adapters.inbound.logging.RequestIdFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.UUID;
 
@@ -20,30 +17,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RequestIdIntegrationTest extends IntegrationTest {
 
     @Autowired
-    private TestRestTemplate withoutToken;
+    private RestTestClient withoutToken;
 
     @Test
     void shouldIdentifyEvenARequestRefusedForLackOfToken() {
         // when
-        ResponseEntity<String> response = withoutToken.getForEntity("/accounts", String.class);
+        EntityExchangeResult<String> response = withoutToken.get().uri("/accounts").exchange().returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
-        assertThat(UUID.fromString(response.getHeaders().getFirst(RequestIdFilter.HEADER))).isNotNull();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(UUID.fromString(response.getResponseHeaders().getFirst(RequestIdFilter.HEADER))).isNotNull();
     }
 
     @Test
     void shouldReturnTheIdSentByTheCaller() {
         // given
-        HttpHeaders headers = new HttpHeaders();
-        headers.set(RequestIdFilter.HEADER, "gateway-42");
+        String idOfTheCaller = "gateway-42";
 
         // when
-        ResponseEntity<String> response = loggedInAs(givenCustomer())
-                .exchange("/accounts", HttpMethod.GET, new HttpEntity<>(headers), String.class);
+        EntityExchangeResult<String> response = loggedInAs(givenCustomer()).get().uri("/accounts")
+                .header(RequestIdFilter.HEADER, idOfTheCaller)
+                .exchange()
+                .returnResult(String.class);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().getFirst(RequestIdFilter.HEADER)).isEqualTo("gateway-42");
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getResponseHeaders().getFirst(RequestIdFilter.HEADER)).isEqualTo(idOfTheCaller);
     }
 }

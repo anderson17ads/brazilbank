@@ -2,9 +2,9 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,12 +37,12 @@ class StatementIntegrationTest extends IntegrationTest {
         UUID customer = givenCustomer();
         UUID account = givenAccount(customer, "0.00");
         givenDeposits(account, 10, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
-        TestRestTemplate client = loggedInAs(customer);
-        JsonNode first = page(client, account, null, 4).getBody();
+        RestTestClient client = loggedInAs(customer);
+        JsonNode first = page(client, account, null, 4).getResponseBody();
 
         // when a deposit arrives before the next page is read
         givenDeposits(account, 1, "TIMESTAMP '2025-10-01 00:00:00'");
-        JsonNode second = page(client, account, first.get("next_cursor").asString(), 4).getBody();
+        JsonNode second = page(client, account, first.get("next_cursor").asString(), 4).getResponseBody();
 
         // then the second page continues where the first ended. With "skip 4", the new deposit would push the
         // 4th transaction to the 5th place, and it would show again on the second page.
@@ -58,11 +58,11 @@ class StatementIntegrationTest extends IntegrationTest {
         UUID customer = givenCustomer();
         UUID account = givenAccount(customer, "0.00");
         givenDeposits(account, 4, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
-        TestRestTemplate client = loggedInAs(customer);
+        RestTestClient client = loggedInAs(customer);
 
         // when
-        JsonNode first = page(client, account, null, 2).getBody();
-        JsonNode last = page(client, account, first.get("next_cursor").asString(), 2).getBody();
+        JsonNode first = page(client, account, null, 2).getResponseBody();
+        JsonNode last = page(client, account, first.get("next_cursor").asString(), 2).getResponseBody();
 
         // then
         assertThat(last.get("content")).hasSize(2);
@@ -77,11 +77,11 @@ class StatementIntegrationTest extends IntegrationTest {
         UUID other = givenAccount(customer, "0.00");
         givenDeposits(checking, 3, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
         givenDeposits(other, 3, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
-        TestRestTemplate client = loggedInAs(customer);
-        String cursorOfOther = page(client, other, null, 1).getBody().get("next_cursor").asString();
+        RestTestClient client = loggedInAs(customer);
+        String cursorOfOther = page(client, other, null, 1).getResponseBody().get("next_cursor").asString();
 
         // when
-        JsonNode body = page(client, checking, cursorOfOther, 10).getBody();
+        JsonNode body = page(client, checking, cursorOfOther, 10).getResponseBody();
 
         // then: the cursor only says where to start; the account is the one in the URL
         assertThat(body.get("content").findValuesAsString("account_id")).containsOnly(checking.toString());
@@ -94,28 +94,28 @@ class StatementIntegrationTest extends IntegrationTest {
         UUID account = givenAccount(customer, "0.00");
 
         // when
-        ResponseEntity<JsonNode> response = page(loggedInAs(customer), account, "changed", 10);
+        EntityExchangeResult<JsonNode> response = page(loggedInAs(customer), account, "changed", 10);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
-    private List<String> readWholeStatement(TestRestTemplate client, UUID account, int size) {
+    private List<String> readWholeStatement(RestTestClient client, UUID account, int size) {
         List<String> ids = new ArrayList<>();
         String cursor = null;
         do {
-            JsonNode body = page(client, account, cursor, size).getBody();
+            JsonNode body = page(client, account, cursor, size).getResponseBody();
             body.get("content").forEach(transaction -> ids.add(transaction.get("id").asString()));
             cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asString();
         } while (cursor != null);
         return ids;
     }
 
-    private static ResponseEntity<JsonNode> page(TestRestTemplate client, UUID account, String cursor, int size) {
+    private static EntityExchangeResult<JsonNode> page(RestTestClient client, UUID account, String cursor, int size) {
         String path = cursor == null
                 ? "/accounts/{id}/transactions?size={size}"
                 : "/accounts/{id}/transactions?size={size}&cursor={cursor}";
-        return client.getForEntity(path, JsonNode.class, account, size, cursor);
+        return client.get().uri(path, account, size, cursor).exchange().returnResult(JsonNode.class);
     }
 
     /**

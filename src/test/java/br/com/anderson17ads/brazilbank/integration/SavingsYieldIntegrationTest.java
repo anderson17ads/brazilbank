@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
 
 import java.math.BigDecimal;
 import java.sql.Date;
@@ -86,10 +86,10 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
         savingsYieldJobLauncher.launch(YESTERDAY);
 
         // then
-        ResponseEntity<JsonNode> response = loggedInAs(customerId)
-                .getForEntity("/accounts/{id}/transactions", JsonNode.class, savings);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        JsonNode yield = response.getBody().path("content").path(0);
+        EntityExchangeResult<JsonNode> response = loggedInAs(customerId)
+                .get().uri("/accounts/{id}/transactions", savings).exchange().returnResult(JsonNode.class);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+        JsonNode yield = response.getResponseBody().path("content").path(0);
         assertThat(yield.path("type").asString()).isEqualTo("YIELD");
         assertThat(yield.path("amount").decimalValue()).isEqualByComparingTo("0.16");
         assertThat(yield.path("balance_after").decimalValue()).isEqualByComparingTo("1000.16");

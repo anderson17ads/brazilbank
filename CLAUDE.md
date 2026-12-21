@@ -246,7 +246,7 @@ Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca
 - Pasta `src/test/java` espelhando o pacote de produção.
 - `domain` e `application`: testes unitários puros (JUnit 5 + Mockito), **sem** subir o Spring.
 - Controllers: `@WebMvcTest` + `@AutoConfigureMockMvc(addFilters = false)` + `MockMvc`. Os filtros de segurança ficam fora: quem testa o token é o `AccessTokenIntegrationTest`. Com `@ExtendWith(LoggedInCustomer.class)`, o teste roda como se o cliente `LoggedInCustomer.ID` estivesse logado.
-- Chamada HTTP em teste de integração: `loggedInAs(customerId)` devolve um cliente que já envia o token.
+- Chamada HTTP em teste de integração: `RestTestClient` (o `TestRestTemplate` está marcado para remoção). `loggedInAs(customerId)` devolve um que já envia o token. Ele não segue redirecionamentos: o teste confere o 302 e pede o `Location`.
 - Integração (`src/test/java/.../integration`): estende `IntegrationTest`, que sobe a aplicação inteira contra PostgreSQL, RabbitMQ e Redis do Testcontainers (o cache é limpo antes de cada teste); nome `<Assunto>IntegrationTest`. Só para o que mock não prova: locks, restrições do banco, queries, migrations e o fluxo HTTP completo.
 - Toda regra que depende de lock ou de `UNIQUE` tem teste de corrida com `Simultaneously.run(...)`.
 - Job do Spring Batch: os testes de integração disparam o dia que quiserem (`SavingsYieldJobLauncher.launch(dia)`; o agendador fica desligado) e simulam falha no meio com um *trigger* no banco, para provar o reinício.

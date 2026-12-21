@@ -246,7 +246,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 55 | Cache (Redis) | Com o Redis travado, toda leitura de cliente espera os 200 ms do *timeout* antes de ir ao banco | A API continua de pé, só mais lenta. Um *circuit breaker* (ex.: Resilience4j) pararia de tentar o Redis por alguns segundos depois de algumas falhas. E, durante a queda, cada requisição grava um aviso no log |
 | 56 | Cache (Redis) | Uma leitura que começa antes de uma alteração pode gravar no cache a versão antiga depois de a alteração removê-la | Hoje nenhum caso de uso altera o cliente, então não acontece. Quando houver alteração, a versão antiga fica no cache até o tempo de vida (10 minutos). É a corrida clássica do *cache-aside*; o tempo de vida curto é a rede de segurança |
 | 57 | Métricas | As métricas de latência dos comandos do Redis (Lettuce) estão desligadas | Ligadas, criam um ciclo na subida (registro de métricas → nossas métricas → JPA → `CacheManager` → Redis → registro de métricas). Para tê-las, as nossas métricas teriam de buscar o use case só quando o Prometheus coleta (`ObjectProvider`) |
-| 61 | Testes de integração | 13 classes usam o `TestRestTemplate`, marcado para remoção no Spring Boot 4.2 (o substituto é o `RestTestClient`) | Hoje funciona, só com avisos de compilação. Numa próxima versão do Spring Boot, os testes de integração deixariam de compilar. Reescrever junto com a migração misturaria duas mudanças (ver `docs/migration/03-spring-boot-4-java-25.md`) |
 
 ## Decisões de arquitetura (ADR resumido)
 

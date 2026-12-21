@@ -8,9 +8,9 @@ import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginA
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -32,7 +32,7 @@ class LoginAttemptsIntegrationTest extends IntegrationTest {
     private LoginUseCase loginUseCase;
 
     @Autowired
-    private TestRestTemplate http;
+    private RestTestClient http;
 
     @BeforeEach
     void setUp() {
@@ -45,11 +45,11 @@ class LoginAttemptsIntegrationTest extends IntegrationTest {
         failTimes(EMAIL, LoginAttempts.MAX_FAILURES);
 
         // when
-        ResponseEntity<String> response = login(EMAIL, PASSWORD);
+        EntityExchangeResult<String> response = login(EMAIL, PASSWORD);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        long retryAfter = Long.parseLong(response.getHeaders().getFirst("Retry-After"));
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        long retryAfter = Long.parseLong(response.getResponseHeaders().getFirst("Retry-After"));
         assertThat(retryAfter).isBetween(1L, LoginAttempts.LOCK_DURATION.getSeconds());
     }
 
@@ -59,23 +59,23 @@ class LoginAttemptsIntegrationTest extends IntegrationTest {
         failTimes(UNKNOWN_EMAIL, LoginAttempts.MAX_FAILURES);
 
         // when
-        ResponseEntity<String> response = login(UNKNOWN_EMAIL, PASSWORD);
+        EntityExchangeResult<String> response = login(UNKNOWN_EMAIL, PASSWORD);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
     @Test
     void shouldForgetTheFailuresAfterASuccessfulLogin() {
         // given
         failTimes(EMAIL, LoginAttempts.MAX_FAILURES - 1);
-        assertThat(login(EMAIL, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login(EMAIL, PASSWORD).getStatus()).isEqualTo(HttpStatus.OK);
 
         // when
         failTimes(EMAIL, LoginAttempts.MAX_FAILURES - 1);
 
         // then
-        assertThat(login(EMAIL, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login(EMAIL, PASSWORD).getStatus()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -85,7 +85,7 @@ class LoginAttemptsIntegrationTest extends IntegrationTest {
         jdbcTemplate.update("UPDATE login_attempts SET locked_until = ?", LocalDateTime.now().minusSeconds(1));
 
         // when / then
-        assertThat(login(EMAIL, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(login(EMAIL, PASSWORD).getStatus()).isEqualTo(HttpStatus.OK);
     }
 
     @Test
@@ -116,14 +116,14 @@ class LoginAttemptsIntegrationTest extends IntegrationTest {
 
     private void failTimes(String email, int times) {
         for (int i = 0; i < times; i++) {
-            assertThat(login(email, "wrong-password").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(login(email, "wrong-password").getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
         }
     }
 
-    private ResponseEntity<String> login(String email, String password) {
+    private EntityExchangeResult<String> login(String email, String password) {
         Map<String, String> body = new HashMap<>();
         body.put("email", email);
         body.put("password", password);
-        return http.postForEntity("/auth/login", body, String.class);
+        return http.post().uri("/auth/login").body(body).exchange().returnResult(String.class);
     }
 }
