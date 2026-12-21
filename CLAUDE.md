@@ -19,7 +19,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Spring Boot | 2.7.18 | Última linha compatível com Java 8. Usa `javax.*`, **não** `jakarta.*` |
 | Spring Data JPA / Hibernate | via Boot | Somente na camada `adapters/outbound` |
 | Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
-| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (`ext['postgresql.version']` no `build.gradle`): o 42.3.8 do Boot 2.7 tem CVEs. Biblioteca com CVE sobe pela propriedade de versão do Boot, não por `implementation` com versão solta |
+| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (`ext['postgresql.version']` no `build.gradle`): o 42.3.8 do Boot 2.7 tem CVEs |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
 | Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.redis`, `cache.*`) e em `infrastructure/config/cache` |
@@ -36,7 +36,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
 | Logs | Logback 1.2 + logstash-logback-encoder **7.2** | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker). Não subir para a 7.3+: exige Logback 1.3 |
 | Docker | imagem `eclipse-temurin:8` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
-| CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests |
+| CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests; o job `dependencies` (OSV-Scanner) procura vulnerabilidades no `gradle.lockfile` também toda semana |
 
 ## Comandos
 
@@ -50,6 +50,7 @@ OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao 
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
 ./gradlew test --tests "*CreateCustomerUseCaseAdapterTest"   # um teste
+./gradlew dependencies --write-locks   # atualiza o gradle.lockfile depois de mudar uma dependência
 ```
 
 No Windows/PowerShell use `.\gradlew.bat`.
@@ -198,6 +199,13 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
   - Lista pequena (ex.: as contas de um cliente): `page`/`size` com `PageResult` (o `Pageable` do Spring fica no adapter) e `PageResponse`.
 - Entidades têm dois construtores: o de **criação** valida as invariantes e marca `createdAt`; o de **reconstrução** (usado pelo mapper de persistência) só atribui. Datas mudam como efeito de comportamentos (ex.: `deposit` marca `updatedAt`), nunca por métodos públicos soltos.
 - Valores monetários de entrada: no máximo 2 casas (garantido pelo `Money`) e maiores que zero (regra de cada entidade, ex.: `deposit`, `Transfer`). O sinal é regra de contexto, por isso fica fora do `Money`.
+
+## Dependências
+
+- Toda versão resolvida (inclusive as que vêm junto com outras) fica no `gradle.lockfile`, versionado. O build falha se ele estiver desatualizado: depois de mudar uma dependência, `./gradlew dependencies --write-locks`, no mesmo commit.
+- O CI procura cada versão do `gradle.lockfile` na base do OSV e falha em vulnerabilidade conhecida que não esteja no `osv-scanner.toml`.
+- Biblioteca com vulnerabilidade sobe pela propriedade de versão do Spring Boot (`ext['tomcat.version']`), ou, se o Boot não a gerencia, pelo `dependencyManagement` do `build.gradle`; nunca por `implementation` com versão solta. A versão nova precisa rodar em Java 8 (bytecode 52).
+- Só entra no `osv-scanner.toml` o que não tem correção para Java 8, com o motivo: por que a falha não alcança esta aplicação (o recurso não é usado) ou por que o risco é aceito. Desligar o recurso que não usamos (ex.: `spring.servlet.multipart.enabled: false`) é melhor do que só anotar. Nunca aceitar sem ler o alerta, e tirar do arquivo o que deixar de aparecer.
 
 ## Banco de dados e migrations
 

@@ -11,7 +11,7 @@ WORKDIR /workspace
 
 # Dependencies first: this layer is reused while build.gradle does not change, so editing the code
 # does not download everything again.
-COPY gradlew settings.gradle build.gradle ./
+COPY gradlew settings.gradle build.gradle gradle.lockfile ./
 COPY gradle gradle
 RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
 

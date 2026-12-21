@@ -42,7 +42,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Logback** with **logstash-logback-encoder** (JSON logs)
 - **OpenTelemetry** Java agent and **Jaeger** (tracing)
 - **Docker** (image of the API)
-- **GitHub Actions** (CI)
+- **GitHub Actions** (CI) and **OSV-Scanner** (known vulnerabilities in the libraries)
 
 ---
 
@@ -231,6 +231,18 @@ click **Authorize** and paste it.
 Integration tests use [Testcontainers](https://testcontainers.com): they start disposable containers and never touch
 your development environment. They cover what mocks cannot prove, such as simultaneous transfers, database constraints and
 migrations over existing data.
+
+### Dependencies and known vulnerabilities
+
+Every library version, including the ones that come with others, is fixed in `gradle.lockfile`. The CI looks each one
+up in the [OSV](https://osv.dev) database of known vulnerabilities on every push and once a week, and fails on any
+vulnerability not listed in `osv-scanner.toml`, where each accepted one has its reason.
+
+After adding or upgrading a dependency, update the lock file (the build fails while it is out of date):
+
+```bash
+./gradlew dependencies --write-locks
+```
 
 ---
 

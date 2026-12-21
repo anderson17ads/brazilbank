@@ -1,0 +1,218 @@
+# Known vulnerabilities that the CI accepts on purpose (osv-scanner, over gradle.lockfile).
+#
+# Every library with a fixed version that still runs on Java 8 was moved forward in build.gradle. What is left here has
+# no fix for Spring Boot 2.7 / Java 8: the fixed versions exist only in Spring Boot 3 (Java 17) or in paid support.
+# Each entry says why it does not reach this application, or why the risk is accepted until the move to Spring Boot 3.
+#
+# A new vulnerability is not on this list, so it fails the build: someone must decide (upgrade, change the code or add
+# it here with a reason). Never add an entry without reading the advisory.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Accepted risk: the feature is used, there is no fix for Java 8
+# ---------------------------------------------------------------------------------------------------------------------
+
+[[IgnoredVulns]]
+id = "GHSA-mf92-479x-3373" # CVE-2026-22732, spring-security-web
+reason = "Security headers may not be written in some cases. Fixed only in Spring Security 6.5+. They protect browsers rendering HTML; this API returns JSON to clients that authenticate with a token, not cookies."
+
+[[IgnoredVulns]]
+id = "GHSA-g3pr-3p32-fp23" # CVE-2026-40984, micrometer-core
+reason = "Denial of service through the HTTP server metrics. Fixed only in Micrometer 1.15+, which Spring Boot 2.7 does not support. Accepted until the move to Spring Boot 3."
+
+[[IgnoredVulns]]
+id = "GHSA-72pg-x5f8-j25j" # CVE-2026-41843, spring-webmvc
+reason = "Path traversal when serving versioned static resources. Spring Boot's static folders are off (spring.web.resources.add-mappings=false); the only static files are the Swagger UI's, inside the jar, without resource versioning."
+
+[[IgnoredVulns]]
+id = "GHSA-x23c-287f-qqv5" # CVE-2026-41842, spring-webmvc
+reason = "Denial of service when serving versioned static resources. Same as CVE-2026-41843: only the Swagger UI, without resource versioning."
+
+[[IgnoredVulns]]
+id = "GHSA-mq64-j8f9-9gcj" # CVE-2026-41841, spring-webmvc
+reason = "Information disclosure through the static resource cache. Same as CVE-2026-41843: only the Swagger UI, and springdoc turns the resource cache off."
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Not reachable: the vulnerable feature is not used by this application
+# ---------------------------------------------------------------------------------------------------------------------
+
+# Logback 1.2 (1.3+ needs SLF4J 2, which Spring Boot 2.7 does not support)
+[[IgnoredVulns]]
+id = "GHSA-25qh-j22f-pwp8" # CVE-2025-11226
+reason = "Needs an attacker who can write the logback configuration file, and the Janino library, which is not on the classpath."
+
+[[IgnoredVulns]]
+id = "GHSA-pr98-23f8-jwxv" # CVE-2024-12798
+reason = "Needs an attacker who can write the logback configuration file (JaninoEventEvaluator); Janino is not on the classpath."
+
+[[IgnoredVulns]]
+id = "GHSA-6v67-2wr5-gvf4" # CVE-2024-12801
+reason = "Needs an attacker who can write the logback configuration file. It is inside the jar."
+
+[[IgnoredVulns]]
+id = "GHSA-qqpg-mvqg-649v" # CVE-2026-1225
+reason = "Needs an attacker who can write the logback configuration file. It is inside the jar."
+
+[[IgnoredVulns]]
+id = "GHSA-jhq6-gfmj-v8fx" # CVE-2026-10532
+reason = "Only in logback's SimpleSocketServer, which is not used: logs go to the console."
+
+[[IgnoredVulns]]
+id = "GHSA-p47f-322f-whfh" # CVE-2026-9828
+reason = "Only in logback's SimpleSocketServer, which is not used: logs go to the console."
+
+# Spring Boot 2.7
+[[IgnoredVulns]]
+id = "GHSA-mgvc-8q2h-5pgc" # CVE-2026-22733
+reason = "Only for the Cloud Foundry Actuator endpoints, which exist only when running on Cloud Foundry."
+
+[[IgnoredVulns]]
+id = "GHSA-rc42-6c7j-7h5r" # CVE-2025-22235
+reason = "Only with EndpointRequest.to(); SecurityConfig uses EndpointRequest.toAnyEndpoint(), on the management port."
+
+[[IgnoredVulns]]
+id = "GHSA-wwpq-f5c3-7hvx" # CVE-2026-40973
+reason = "Needs persistent HTTP sessions (server.servlet.session.persistent) and an attacker on the same host. The API keeps no session, and the container runs only the application."
+
+[[IgnoredVulns]]
+id = "GHSA-ggg2-9786-hwc8" # CVE-2026-41001
+reason = "Only for the embedded Artemis broker, which is not used (RabbitMQ is)."
+
+# Spring Framework 5.3 (5.3.39 is the last free release)
+[[IgnoredVulns]]
+id = "GHSA-4wrc-f8pq-fpqp" # CVE-2016-1000027
+reason = "Only for HttpInvoker (Java serialization over HTTP), which is not used."
+
+[[IgnoredVulns]]
+id = "GHSA-4gc7-5j7h-4qph" # CVE-2024-38820
+reason = "Only for DataBinder disallowedFields, which is not used: requests are JSON bodies read into DTOs."
+
+[[IgnoredVulns]]
+id = "GHSA-4wp7-92pw-q264" # CVE-2025-22233
+reason = "Only for DataBinder disallowedFields, which is not used."
+
+[[IgnoredVulns]]
+id = "GHSA-659m-px2c-25wj" # CVE-2026-41848
+reason = "Needs an attacker to choose the AntPathMatcher pattern; all patterns are written in the code."
+
+[[IgnoredVulns]]
+id = "GHSA-jmp9-x22r-554x" # CVE-2025-41249
+reason = "Only for security annotations on methods (@EnableMethodSecurity), which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-775g-4xr8-78h8" # CVE-2026-41849
+reason = "Needs SpEL expressions written by the user; the application never evaluates user input as SpEL."
+
+[[IgnoredVulns]]
+id = "GHSA-9f52-rjqv-25qv" # CVE-2026-41852
+reason = "Needs SpEL expressions written by the user; the application never evaluates user input as SpEL."
+
+[[IgnoredVulns]]
+id = "GHSA-r5w3-xv2f-j59q" # CVE-2026-41850
+reason = "Needs SpEL expressions written by the user; the application never evaluates user input as SpEL."
+
+[[IgnoredVulns]]
+id = "GHSA-wxpp-56q6-5pcg" # CVE-2026-41851
+reason = "Needs SpEL expressions written by the user; the application never evaluates user input as SpEL."
+
+[[IgnoredVulns]]
+id = "GHSA-549f-4rpc-3rw9" # CVE-2026-59281
+reason = "Only when rendering HTML with EscapedErrors; the API renders no HTML views."
+
+[[IgnoredVulns]]
+id = "GHSA-3chg-m5w7-qfv5" # CVE-2026-41845
+reason = "Only for JavaScriptUtils in server-rendered pages; the API renders no HTML views."
+
+[[IgnoredVulns]]
+id = "GHSA-957g-f97v-vppc" # CVE-2026-41846
+reason = "Only for JSP form tags; there are no JSPs."
+
+[[IgnoredVulns]]
+id = "GHSA-4773-3jfm-qmx3" # CVE-2026-22737
+reason = "Only for script template views (JRuby, Jython); there are no views."
+
+[[IgnoredVulns]]
+id = "GHSA-pc63-qcmh-9cmg" # CVE-2026-47884
+reason = "Only for XsltView with a view name taken from the URL; there are no views."
+
+[[IgnoredVulns]]
+id = "GHSA-h3qp-gqrc-q736" # CVE-2026-41844
+reason = "Only for a '/**' mapping that resolves views; controllers return JSON (@RestController)."
+
+[[IgnoredVulns]]
+id = "GHSA-6hcq-hmm3-jj3c" # CVE-2026-22735
+reason = "Only for Server-Sent Events, which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-cjpg-rgq5-fr37" # CVE-2026-41853
+reason = "Multipart request smuggling. Multipart is turned off (spring.servlet.multipart.enabled=false): no endpoint receives files."
+
+[[IgnoredVulns]]
+id = "GHSA-w3c8-7r8f-9jp8" # CVE-2024-38828
+reason = "Only for controller methods with an @RequestBody byte[] parameter; there are none."
+
+[[IgnoredVulns]]
+id = "GHSA-cx7f-g6mp-7hqm" # CVE-2024-38816
+reason = "Only for static resources served through RouterFunctions (WebMvc.fn), which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-g5vr-rgqm-vf78" # CVE-2024-38819
+reason = "Only for static resources served through RouterFunctions (WebMvc.fn), which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-r936-gwx5-v52f" # CVE-2025-41242
+reason = "Only on Servlet containers that accept suspicious path sequences; the embedded Tomcat rejects them."
+
+[[IgnoredVulns]]
+id = "GHSA-6p4f-wcwh-5vvm" # CVE-2026-22745
+reason = "Only for static resources served from the file system on Windows; the only static files are inside the jar, and the image runs on Linux."
+
+[[IgnoredVulns]]
+id = "GHSA-wg35-8jpf-2xv3" # CVE-2026-22741
+reason = "Only with the resource chain cache and encoded resources (gzip, brotli) configured; neither is."
+
+# Spring Security 5.7 (5.7.14 is the last free release)
+[[IgnoredVulns]]
+id = "GHSA-mg83-c7gq-rv5c" # CVE-2025-22228
+reason = "BCrypt accepts passwords longer than 72 bytes as equal. The Password value object already refuses them."
+
+[[IgnoredVulns]]
+id = "GHSA-vxf7-qj7q-83fh" # CVE-2026-22746
+reason = "Only for DaoAuthenticationProvider with disabled or locked UserDetails; login is our own use case."
+
+[[IgnoredVulns]]
+id = "GHSA-293q-567p-wmwq" # CVE-2026-47838
+reason = "Only for X.509 client certificate login, which is not used."
+
+[[IgnoredVulns]]
+id = "GHSA-x2r2-rvhq-2mqv" # CVE-2026-41706
+reason = "Only for CookieRequestCache (redirect after a login form); the API is stateless and has no login form."
+
+# Spring Data 2.7
+[[IgnoredVulns]]
+id = "GHSA-5m4m-73w9-8433" # CVE-2026-41721
+reason = "Only for controllers with @ProjectedPayload parameters, which are not used."
+
+[[IgnoredVulns]]
+id = "GHSA-5vpf-xvv7-c8vh" # CVE-2026-41711
+reason = "Only when parsing a Sort sent by the client; no endpoint accepts a sort parameter."
+
+[[IgnoredVulns]]
+id = "GHSA-9fw2-h3hf-293r" # CVE-2026-41716
+reason = "Needs property names sent by the client (e.g. a Sort parameter); every query and sort is written in the code."
+
+[[IgnoredVulns]]
+id = "GHSA-xg2j-3hj6-pc24" # CVE-2026-41719
+reason = "Only for Spring Data Redis/KeyValue repositories queried with a Sort from the client; Redis is used only as a cache."
+
+# Spring AMQP 2.4 and Spring Retry 1.3
+[[IgnoredVulns]]
+id = "GHSA-p5f7-rjhp-pxvc" # CVE-2026-41701
+reason = "Only for RabbitTemplate.sendAndReceive() (request/reply), which is not used."
+
+[[IgnoredVulns]]
+id = "GHSA-p8qj-fj6r-w7q9" # CVE-2026-41714
+reason = "Only for an amqps:// URI set in RabbitConnectionFactoryBean; the connection is configured by host and port."
+
+[[IgnoredVulns]]
+id = "GHSA-2827-2mxx-j8pv" # CVE-2026-41710
+reason = "Only for stateful retries; the RabbitMQ listener retries are stateless (Spring Boot's default)."

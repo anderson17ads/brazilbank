@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  schedule:
+    - cron: '0 9 * * 1' # toda segunda, 09:00 UTC: só a verificação das dependências
 
 # O workflow só lê o código: não precisa de permissão de escrita no repositório
 permissions:
@@ -11,6 +13,8 @@ permissions:
 
 jobs:
   build:
+    # Na execução semanal o código não mudou: só as dependências são verificadas de novo
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -29,7 +33,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle.lockfile', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
       # Compila e roda os testes unitários e de integração (o runner já tem Docker para o Testcontainers)
@@ -69,3 +73,21 @@ jobs:
         with:
           name: test-reports
           path: build/reports/tests
+
+  # Procura cada biblioteca do gradle.lockfile (versões exatas, inclusive as que vêm junto com outras) na base de
+  # vulnerabilidades conhecidas do OSV. Falha em qualquer uma que não esteja aceita, com o motivo, no osv-scanner.toml.
+  # Job separado: roda em paralelo com o build e falha sozinho, então a causa fica clara.
+  # Também roda toda semana: uma biblioteca segura ontem pode ganhar uma vulnerabilidade publicada hoje.
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Scan dependencies for known vulnerabilities
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
+        with:
+          scan-args: |-
+            --config=osv-scanner.toml
+            --lockfile=gradle.lockfile

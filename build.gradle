@@ -23,13 +23,39 @@ configurations {
     otelAgent
 }
 
-// The PostgreSQL driver chosen by Spring Boot 2.7 (42.3.8) has known vulnerabilities (CVE-2024-1597, CVE-2026-42198).
-// Spring Boot lets one library be moved forward by this property; the 42.7 line still runs on Java 8.
+// Libraries with known vulnerabilities (CVEs) in the versions chosen by Spring Boot 2.7, moved forward by Spring Boot's
+// own version properties to the newest release that still runs on Java 8 and fixes them. The ones without a fix for
+// Java 8 are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
 ext['postgresql.version'] = '42.7.15'
+ext['tomcat.version'] = '9.0.125'
+ext['jackson-bom.version'] = '2.18.13'
+ext['snakeyaml.version'] = '2.3'
+ext['netty.version'] = '4.1.142.Final'
+ext['logback.version'] = '1.2.13'
+ext['spring-framework.version'] = '5.3.39'
+ext['spring-security.version'] = '5.7.14'
+ext['rabbit-amqp-client.version'] = '5.39.0'
+ext['commons-lang3.version'] = '3.18.0'
+ext['log4j2.version'] = '2.25.6'
+ext['assertj.version'] = '3.27.7'
+ext['json-path.version'] = '2.9.0'
+ext['xmlunit2.version'] = '2.10.4'
+
+// Every resolved version is written to gradle.lockfile, the list the CI scans for vulnerabilities. A build that resolves
+// something different fails: after changing a dependency, run ./gradlew dependencies --write-locks.
+dependencyLocking {
+    lockAllConfigurations()
+}
 
 dependencyManagement {
     imports {
         mavenBom 'io.opentelemetry:opentelemetry-bom:1.69.1'
+    }
+    dependencies {
+        // Libraries Spring Boot does not manage (so they have no version property), moved forward for the same reason:
+        // the JWT library of Spring Security and a library of the Testcontainers.
+        dependency 'com.nimbusds:nimbus-jose-jwt:9.37.4'
+        dependency 'org.apache.commons:commons-compress:1.28.0'
     }
 }
 
