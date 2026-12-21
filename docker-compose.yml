@@ -137,6 +137,7 @@ services:
     profiles: ["monitoring"]
     depends_on:
       - brazilbank-mailpit
+      - brazilbank-dead-mans-switch
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
       - --storage.path=/alertmanager
@@ -155,6 +156,16 @@ services:
     profiles: ["monitoring"]
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  # Fake dead man's switch: receives the Watchdog alert every minute and logs it
+  # (docker logs brazilbank-dead-mans-switch).
+  # A real one runs outside this machine and warns someone when the signal stops (see alertmanager.yml).
+  brazilbank-dead-mans-switch:
+    image: nginx:1.30.9-alpine
+    container_name: brazilbank-dead-mans-switch
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/dead-mans-switch/nginx.conf:/etc/nginx/nginx.conf:ro
 
   # Receives the traces of the API (OTLP, port 4318) and passes to Jaeger only the ones worth keeping: all with an
   # error or slow, and a share of the others (TRACES_SAMPLE_PERCENTAGE, 100 by default), never the outbox polling.

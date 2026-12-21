@@ -162,6 +162,7 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
 | `SavingsYieldLate` | The savings yield of a past day is still not paid 2 hours later (the job keeps failing or is not running) |
 | `CleanupLate` | The nightly cleanup job missed a night (failed or the API was not running at 03:15) |
+| `Watchdog` | Always, on purpose: see below |
 
 The `severity` label decides who is told and how often (`monitoring/alertmanager/alertmanager.yml`):
 
@@ -170,13 +171,22 @@ The `severity` label decides who is told and how often (`monitoring/alertmanager
 | `critical` | `on-call@brazilbank.local` (someone must act now) | Every hour |
 | `warning` | `team@brazilbank.local` (look at it today) | Every 12 hours |
 
+**Who watches the watchers?** If Prometheus or Alertmanager stop, no alert fires, and the silence looks like
+"everything is fine". So the `Watchdog` alert fires all the time and goes, every minute, to a *dead man's switch*: an
+outside service that warns someone when the signal **stops** arriving. It never becomes an e-mail. Locally, a fake
+switch only logs each signal (`docker logs -f brazilbank-dead-mans-switch`). In production, put the secret ping URL
+of a real service (e.g. Healthchecks.io, period 1 minute, grace 5 minutes) in
+`monitoring/alertmanager/dead-mans-switch-url`. Measured: when Prometheus stops, the signals keep coming for about
+3 minutes (until the last alert it sent expires), so the warning would arrive about 10 minutes after the failure.
+
 For real e-mails, point `smtp_smarthost` at a mail server. For Slack, add a `slack_configs` receiver with
 `api_url_file` (the webhook URL is a secret: keep it in a file outside Git, never in the YAML).
 
 All of them are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. The CI checks the Prometheus and Alertmanager files
-(`promtool`, `amtool`), the routing of each severity and the alert rules against fake metric values
-(`monitoring/prometheus/alerts-test.yml`).
+(`promtool`, `amtool`), the routing of each severity and of the `Watchdog`, the alert rules against fake metric
+values (`monitoring/prometheus/alerts-test.yml`) and the collector configuration, by starting it
+(`monitoring/otel-collector/check-config.sh`).
 
 ### Logs
 Every request gets an id, returned in the `X-Request-Id` header and written in every log line of that request.

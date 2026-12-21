@@ -17,6 +17,17 @@ route:
   group_interval: 5m
   receiver: team
   routes:
+    # The Watchdog (always firing) goes only to the dead man's switch, every minute: as long as it arrives, Prometheus
+    # and Alertmanager are working. Matched first, so it never becomes an e-mail.
+    # A repeat is sent at the first tick of group_interval after repeat_interval has passed. With both at 1m, the tick
+    # falls a few milliseconds early and the signal waits for the next one (every 2 minutes, measured). A repeat
+    # interval a little shorter than the tick makes every tick send. Alertmanager warns about it when it starts
+    # ("repeat_interval is less than group_interval"): here that is the intended behavior.
+    - matchers: ['alertname="Watchdog"']
+      receiver: dead-mans-switch
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 50s
     # Critical: someone must act now (API down, money not paid). Repeats every hour until it is fixed.
     - matchers: ['severity="critical"']
       receiver: on-call
@@ -27,6 +38,14 @@ route:
       repeat_interval: 12h
 
 receivers:
+  # The address comes from a file: whoever has it can send the signal and hide an outage.
+  # Locally it points at a fake switch that only logs each signal (docker logs brazilbank-dead-mans-switch).
+  # In production, replace the file with the secret ping URL of a real service (e.g. Healthchecks.io, with a period
+  # of 1 minute and a grace time of 5): it warns someone, by its own means, when the signal stops.
+  - name: dead-mans-switch
+    webhook_configs:
+      - url_file: /etc/alertmanager/dead-mans-switch-url
+        send_resolved: false
   - name: on-call
     email_configs:
       - to: on-call@brazilbank.local

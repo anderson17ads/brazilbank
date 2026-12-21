@@ -66,6 +66,7 @@ jobs:
           $AMTOOL check-config /etc/alertmanager/alertmanager.yml
           $AMTOOL config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=on-call severity=critical
           $AMTOOL config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=team severity=warning
+          $AMTOOL config routes test --config.file=/etc/alertmanager/alertmanager.yml --verify.receivers=dead-mans-switch alertname=Watchdog severity=none
           monitoring/otel-collector/check-config.sh
 
       - name: Upload test reports

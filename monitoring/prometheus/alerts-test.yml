@@ -4,6 +4,22 @@ rule_files: [alerts.yml]
 evaluation_interval: 1m
 
 tests:
+  - name: Watchdog fires from the first evaluation and never stops
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 0m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: {severity: none}
+            exp_annotations:
+              summary: The alerting pipeline is working
+      - eval_time: 600m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: {severity: none}
+            exp_annotations:
+              summary: The alerting pipeline is working
+
   - name: CleanupLate fires only after a missed night, and only if it lasts an hour
     interval: 1m
     input_series:

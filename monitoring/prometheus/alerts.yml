@@ -5,6 +5,17 @@
 groups:
   - name: brazilbank
     rules:
+      # Fires all the time, on purpose: it proves the whole path works (Prometheus evaluates, Alertmanager sends).
+      # Alertmanager passes it to a dead man's switch outside, which warns someone when it STOPS arriving, the one
+      # failure no other alert can report: with Prometheus or Alertmanager down, nothing fires at all.
+      # severity "none": it is not a problem, and never reaches the team or the on-call (see alertmanager.yml).
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: The alerting pipeline is working
+
       - alert: ApiDown
         # max: either target (container or bootRun) being up is enough
         expr: 'max(up{job="brazilbank-api"}) == 0'
