@@ -43,10 +43,13 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
   - Conta encerrada não aceita depósito, saque, transferência (origem ou destino) nem novo encerramento (`AccountClosedException`, 422). O extrato continua disponível.
   - Trava a conta como as demais operações de saldo: encerramento e depósito simultâneos nunca deixam conta encerrada com saldo.
 - Rendimento da poupança (`SavingsYieldPolicy`, `account.earnsYieldOn(dia)`):
-  - Toda conta `SAVINGS` aberta rende por dia: saldo × taxa diária (`savings.yield.daily-rate`, cerca de 0,5% ao mês). A fração de centavo é descartada (arredonda para baixo): o banco nunca paga dinheiro que não existe. Saldo pequeno pode render zero, e aí nada é gravado.
-  - Só rende quem já existia no dia: uma conta aberta hoje não rende por ontem. Conta encerrada e conta de outro tipo não rendem.
+  - Toda conta `SAVINGS` aberta rende por dia: saldo do fim do dia × taxa diária (`savings.yield.daily-rate`, cerca de 0,5% ao mês). A fração de centavo é descartada (arredonda para baixo): o banco nunca paga dinheiro que não existe. Saldo pequeno pode render zero, e aí nada é gravado.
+  - Só rende quem já existia no dia: uma conta aberta hoje não rende por ontem. Conta encerrada e conta de outro tipo não rendem. Uma conta encerrada hoje também perde o rendimento de ontem, se ainda não tinha sido pago: pagá-lo deixaria saldo numa conta encerrada.
+  - Saldo do fim do dia (`EndOfDayBalancePolicy`): o saldo atual menos tudo o que conta para depois do dia (um depósito desta manhã é tirado, um saque é devolvido). Funciona para conta sem nenhuma transação, que ainda tem o saldo da abertura. É calculado depois do lock: um depósito no mesmo instante espera a vez.
+  - Data-valor (`transaction.getValueDate()`): uma transação conta no dia em que foi feita, menos o rendimento, que conta no dia a que se refere. Dois dias atrasados pagos juntos hoje: o rendimento do primeiro entra no saldo do fim do segundo, que rende sobre ele.
+  - Custo: lê as transações da conta feitas depois do dia (índice `account_id, created_at`). No dia a dia, só as de hoje; um dia antigo pago à mão lê todas desde então.
   - Pago como uma transação `YIELD` com o dia a que se refere (`yield_date`). Cada conta recebe no máximo um rendimento por dia: consulta depois do lock e `UNIQUE (account_id, yield_date)`.
-  - Simplificação: a poupança real paga uma vez por mês, no "aniversário" da conta, com TR. Aqui o rendimento é diário, sobre o saldo do momento do pagamento.
+  - Simplificação: a poupança real paga uma vez por mês, no "aniversário" da conta, com TR. Aqui o rendimento é diário, sobre o saldo do fim de cada dia.
   - Quem paga é o job `savingsYieldJob` (Spring Batch), não um cliente: por isso o comando não tem `customerId` nem passa pelo `CheckAccountOwnerPolicy`.
 - Job do rendimento (`savingsYieldJob`):
   - Um *run* por dia de rendimento; o dia é o parâmetro do job. O Spring Batch recusa rodar de novo um dia já concluído, e um dia que falhou recomeça do último bloco gravado.
@@ -161,6 +164,7 @@ Por isso, cada decisão deve ser **explicável**: se não dá para justificar um
 | Idempotência | Repetir a mesma requisição tem o mesmo efeito de fazê-la uma vez só |
 | Lock pessimista | Travar a linha no banco antes de alterá-la: quem chega depois espera a vez |
 | Balance after | Saldo da conta logo após uma transação |
+| Data-valor (value date) | Dia para o qual uma transação conta: o dia em que foi feita, ou, no rendimento, o dia a que se refere |
 | Extrato (statement) | Histórico paginado das transações de uma conta, do mais recente para o mais antigo |
 | Evento de domínio | Algo que já aconteceu e pode interessar a outros (ex.: `TransferCompletedEvent`); nome sempre no passado |
 | Outbox | Tabela onde o evento é gravado junto com a mudança, para ser enviado depois sem risco de se perder |
@@ -236,7 +240,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 39 | `Credential` | Não há recuperação de senha (só a troca, por quem está logado) | Quem esquece a senha, ou foi cadastrado antes dela existir, não consegue entrar. A recuperação exige enviar um código de uso único por e-mail, com validade curta |
 | 40 | Access token | Não dá para cancelar um token antes de vencer | Um token roubado vale até 1 hora, pois o servidor não guarda sessão, mesmo depois de o dono trocar a senha. Se for preciso, usar tokens mais curtos com *refresh token* |
 | 42 | Limite de tentativas de login | A trava é por e-mail, não por IP | Quem sabe o e-mail de alguém pode travá-lo de propósito (5 senhas erradas a cada 15 minutos). E um atacante pode testar 4 senhas em milhares de e-mails diferentes sem travar nenhum. Falta um limite por IP, normalmente no gateway ou com Bucket4j |
-| 44 | Rendimento da poupança | Calculado sobre o saldo do momento do pagamento, não sobre o saldo do fim do dia | Um depósito feito entre a meia-noite e o pagamento (ou num dia atrasado que só foi pago depois) rende como se estivesse lá no dia anterior. O certo seria o saldo do fim do dia, tirado do extrato (`balance_after` da última transação até 23:59:59) |
 | 48 | *Tracing* | O agendador do outbox gera um *trace* a cada 5 segundos, mesmo sem nada para enviar, e todos os *traces* são guardados (100%) | Com o Jaeger ligado, a busca fica cheia de `OutboxScheduler.publishPending`, e em produção isso seria custo de armazenamento. O caminho comum é um OpenTelemetry Collector entre a API e o Jaeger, com *tail sampling*: guardar todos os *traces* com erro ou lentos e só uma amostra dos demais |
 | 50 | Alertmanager | Ninguém fica sabendo se o próprio Prometheus ou o Alertmanager parar | Sem eles, nenhum alerta dispara, e o silêncio parece "está tudo bem". O caminho comum é um alerta que dispara **sempre** (*Watchdog*) e um serviço externo que avisa quando ele **para** de chegar (*dead man's switch*, ex.: Healthchecks.io) |
 | 51 | Alertmanager | Os e-mails vão para um servidor falso (Mailpit) e não há Slack | Em produção, `smtp_smarthost` aponta para um servidor de verdade, com a senha num arquivo (`smtp_auth_password_file`), e o Slack entra como outro receptor (`slack_configs` com `api_url_file`) |

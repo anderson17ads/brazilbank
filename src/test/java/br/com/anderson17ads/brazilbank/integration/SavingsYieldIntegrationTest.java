@@ -2,6 +2,8 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.InterruptedJobRecovery;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
+import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,9 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
     @Autowired
     private InterruptedJobRecovery interruptedJobRecovery;
 
+    @Autowired
+    private DepositAccountUseCase depositAccountUseCase;
+
     private UUID customerId;
 
     @BeforeEach
@@ -75,6 +80,21 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
         assertThat(balanceOf(openedToday).getAmount()).isEqualByComparingTo("1000.00");
         assertThat(yieldsOf(savings)).isEqualTo(1);
         assertThat(count("transactions")).isEqualTo(1);
+    }
+
+    @Test
+    void shouldEarnOnTheBalanceAtTheEndOfTheDayAndNotOnADepositMadeAfterIt() {
+        // given 1000.00 at the end of yesterday, and a deposit this morning, before the job ran
+        UUID savings = givenAccount("SAVINGS", "1000.00", THREE_DAYS_AGO);
+        depositAccountUseCase.execute(
+                new DepositAccountCommand(customerId, savings, new BigDecimal("9000.00"), UUID.randomUUID())
+        );
+
+        // when
+        savingsYieldJobLauncher.launch(YESTERDAY);
+
+        // then yesterday earned on 1000.00 (0.16), not on 10000.00 (1.66)
+        assertThat(balanceOf(savings).getAmount()).isEqualByComparingTo("10000.16");
     }
 
     @Test

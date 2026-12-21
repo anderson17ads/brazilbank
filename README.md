@@ -323,6 +323,8 @@ scheduler, every hour ──► which days are still owed? (up to yesterday, at 
                       writer: for each account, lock it and record a YIELD transaction
 ```
 
+- **On the balance at the end of the day:** a deposit made this morning, before the job ran, does not earn for
+  yesterday. A yield paid late counts for the day it refers to, so the next day earns on it.
 - **Fractions of a cent are dropped:** `1000.00` earns `0.16` a day; `10.00` earns nothing.
 - **Never paid twice:** a day is a job parameter, so Spring Batch refuses to run a finished day again; and each account
   accepts one yield per day (checked after the lock and guaranteed by `UNIQUE (account_id, yield_date)`).

@@ -13,6 +13,7 @@ import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
+import br.com.anderson17ads.brazilbank.domain.transaction.policy.EndOfDayBalancePolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -24,6 +25,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -69,6 +71,7 @@ class PayDailyYieldUseCaseAdapterTest {
                 transactionRepository,
                 new TransactionFactory(),
                 new SavingsYieldPolicy(new BigDecimal("0.0001663")),
+                new EndOfDayBalancePolicy(),
                 unitOfWork
         );
     }
@@ -98,6 +101,27 @@ class PayDailyYieldUseCaseAdapterTest {
         order.verify(transactionRepository).existsYieldByAccountIdAndYieldDate(ACCOUNT_ID, YIELD_DATE);
         order.verify(accountRepository).save(saved.capture());
         assertThat(saved.getValue().getBalance()).isEqualTo(Money.of("1000.16"));
+    }
+
+    @Test
+    void shouldEarnOnTheBalanceAtTheEndOfTheDayWhenMoneyCameInAfterIt() {
+        // given: 1000.00 at the end of the day, and a deposit of 500.00 the next morning, before the job ran
+        when(accountRepository.findByIdWithLock(ACCOUNT_ID))
+                .thenReturn(Optional.of(account(AccountType.SAVINGS, "1500.00", BEFORE_THE_DAY)));
+        LocalDateTime endOfTheDay = YIELD_DATE.plusDays(1).atStartOfDay();
+        when(transactionRepository.findByAccountIdMadeSince(ACCOUNT_ID, endOfTheDay)).thenReturn(List.of(
+                new Transaction(UUID.randomUUID(), ACCOUNT_ID, TransactionType.DEPOSIT, Money.of("500.00"),
+                        Money.of("1500.00"), endOfTheDay.plusHours(1), null, UUID.randomUUID(), null)
+        ));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        Optional<Transaction> result = useCase.execute(COMMAND);
+
+        // then: the yield of 1000.00, added to the balance of now
+        assertThat(result).isPresent();
+        assertThat(result.get().getAmount()).isEqualTo(Money.of("0.16"));
+        assertThat(result.get().getBalanceAfter()).isEqualTo(Money.of("1500.16"));
     }
 
     @Test

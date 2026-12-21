@@ -24,6 +24,7 @@ import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerExistsByUuidPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.policy.EndOfDayBalancePolicy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -104,6 +105,7 @@ public class AccountUseCaseConfig {
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
             SavingsYieldPolicy savingsYieldPolicy,
+            EndOfDayBalancePolicy endOfDayBalancePolicy,
             UnitOfWork unitOfWork
     ) {
         return new PayDailyYieldUseCaseAdapter(
@@ -111,6 +113,7 @@ public class AccountUseCaseConfig {
                 transactionRepository,
                 transactionFactory,
                 savingsYieldPolicy,
+                endOfDayBalancePolicy,
                 unitOfWork
         );
     }

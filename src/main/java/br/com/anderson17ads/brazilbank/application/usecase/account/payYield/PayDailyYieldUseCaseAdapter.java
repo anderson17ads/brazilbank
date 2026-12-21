@@ -10,8 +10,11 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
+import br.com.anderson17ads.brazilbank.domain.transaction.policy.EndOfDayBalancePolicy;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -23,6 +26,7 @@ public class PayDailyYieldUseCaseAdapter implements PayDailyYieldUseCase {
     private final TransactionRepository transactionRepository;
     private final TransactionFactory transactionFactory;
     private final SavingsYieldPolicy savingsYieldPolicy;
+    private final EndOfDayBalancePolicy endOfDayBalancePolicy;
     private final UnitOfWork unitOfWork;
 
     public PayDailyYieldUseCaseAdapter(
@@ -30,12 +34,14 @@ public class PayDailyYieldUseCaseAdapter implements PayDailyYieldUseCase {
             TransactionRepository transactionRepository,
             TransactionFactory transactionFactory,
             SavingsYieldPolicy savingsYieldPolicy,
+            EndOfDayBalancePolicy endOfDayBalancePolicy,
             UnitOfWork unitOfWork
     ) {
         this.accountRepository = accountRepository;
         this.transactionRepository = transactionRepository;
         this.transactionFactory = transactionFactory;
         this.savingsYieldPolicy = savingsYieldPolicy;
+        this.endOfDayBalancePolicy = endOfDayBalancePolicy;
         this.unitOfWork = unitOfWork;
     }
 
@@ -58,11 +64,20 @@ public class PayDailyYieldUseCaseAdapter implements PayDailyYieldUseCase {
             return Optional.empty();
         }
 
-        Money yield = savingsYieldPolicy.calculate(account.getBalance());
+        Money yield = savingsYieldPolicy.calculate(balanceAtTheEndOf(yieldDate, account));
         if (!yield.isPositive()) {
             return Optional.empty();
         }
         return Optional.of(pay(account, yield, yieldDate));
+    }
+
+    /**
+     * A deposit made after the day (e.g. this morning, before the job ran) does not earn for it.
+     */
+    private Money balanceAtTheEndOf(LocalDate day, Account account) {
+        LocalDateTime endOfDay = day.plusDays(1).atStartOfDay();
+        List<Transaction> madeAfterTheDay = transactionRepository.findByAccountIdMadeSince(account.getId(), endOfDay);
+        return endOfDayBalancePolicy.calculate(account.getBalance(), day, madeAfterTheDay);
     }
 
     private Transaction pay(Account account, Money yield, LocalDate yieldDate) {

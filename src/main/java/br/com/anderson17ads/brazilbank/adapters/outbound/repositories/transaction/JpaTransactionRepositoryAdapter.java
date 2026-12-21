@@ -7,8 +7,9 @@ import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 
-import java.util.List;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -61,5 +62,12 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     @Override
     public boolean existsYieldByAccountIdAndYieldDate(UUID accountId, LocalDate yieldDate) {
         return jpaTransactionRepository.existsByAccountIdAndYieldDate(accountId, yieldDate);
+    }
+
+    @Override
+    public List<Transaction> findByAccountIdMadeSince(UUID accountId, LocalDateTime since) {
+        return jpaTransactionRepository.findByAccountIdAndCreatedAtGreaterThanEqual(accountId, since).stream()
+                .map(OutboundTransactionMapper::toDomain)
+                .toList();
     }
 }

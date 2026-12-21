@@ -99,4 +99,13 @@ public class Transaction {
     public LocalDate getYieldDate() {
         return yieldDate;
     }
+
+    /**
+     * The day the money counts for (the "value date" of banks): the day it was moved, except for a yield, which
+     * counts for the day it refers to. A yield paid late (e.g. two days paid together today) still belongs to its
+     * own day, so the balance of the next day includes it and earns on it.
+     */
+    public LocalDate getValueDate() {
+        return type == TransactionType.YIELD ? yieldDate : createdAt.toLocalDate();
+    }
 }

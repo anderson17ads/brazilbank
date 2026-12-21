@@ -43,4 +43,7 @@ public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEn
     Optional<JpaTransactionEntity> findByAccountIdAndIdempotencyKey(UUID accountId, UUID idempotencyKey);
 
     boolean existsByAccountIdAndYieldDate(UUID accountId, LocalDate yieldDate);
+
+    // Reads the index transactions (account_id, created_at DESC, id DESC) from that moment on
+    List<JpaTransactionEntity> findByAccountIdAndCreatedAtGreaterThanEqual(UUID accountId, LocalDateTime since);
 }
