@@ -190,6 +190,8 @@ value is a field of its own, so log tools can filter by `request_id`, `status` o
 ```json
 {"@timestamp":"2025-09-30T10:15:02.331Z","level":"INFO","message":"method=POST path=/transfers status=201 duration_ms=22","request_id":"3e33de35-...","method":"POST","path":"/transfers","status":201,"duration_ms":22,"application":"brazilbank"}
 ```
+In the container, every line is JSON from the first one: even the JVM, the OpenTelemetry agent and Logback stay quiet
+unless something is wrong (see the `Dockerfile`). Each format has its own file in `src/main/resources/logging/`.
 The notification consumer has no HTTP request: its lines carry the `transfer_id` instead. Every line also carries
 the `trace_id` (see below), the same in the request and in the consumer that handles its event.
 

@@ -62,5 +62,11 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
 
 # Secrets (JWT_SECRET, DB_PASSWORD...) come from environment variables when the container starts, never from the image.
 # MaxRAMPercentage: the heap follows the memory limit of the container, not the memory of the machine.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-javaagent:/app/opentelemetry-javaagent.jar", \
+# Every line written before the application configures its logs is plain text, not JSON. Two options keep them out:
+#   -Xshare:off: the agent adds classes to the boot class path, so the JVM can only share part of its class cache
+#     (CDS) and says so in a warning. Without CDS there is no warning; the cost measured was about 1 s of a 21 s start.
+#   simpleLogger.defaultLogLevel=warn: the agent prints its version at INFO; its warnings and errors still appear.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-Xshare:off", \
+            "-Dio.opentelemetry.javaagent.slf4j.simpleLogger.defaultLogLevel=warn", \
+            "-javaagent:/app/opentelemetry-javaagent.jar", \
             "org.springframework.boot.loader.launch.JarLauncher"]

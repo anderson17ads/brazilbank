@@ -139,8 +139,8 @@ Uma query ficou concatenada de propósito: a de contas que rendem (`JpaAccountRe
 - **`var`**: o código atual não ganhou nenhum. A regra permite só quando o tipo está escrito na mesma linha; nos
   outros casos, o tipo explícito ajuda quem lê no GitHub, sem IDE.
 - **`TestRestTemplate`** (débito #61): continua nos testes de integração. Trocá-lo pelo `RestTestClient` é reescrever
-  13 classes de teste, sem relação com a linguagem; fica para um commit próprio. (Resolvido no commit seguinte.)
-- **As linhas fora do JSON ao subir o contêiner** (débito #49) continuam.
+  13 classes de teste, sem relação com a linguagem; fica para um commit próprio. (Resolvido depois da migração.)
+- **As linhas fora do JSON ao subir o contêiner** (débito #49) continuam. (Resolvido depois da migração.)
 
 ## Monitoramento
 

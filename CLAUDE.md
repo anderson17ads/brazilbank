@@ -34,7 +34,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
 | Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). O Mailpit é um servidor de e-mail falso: as mensagens ficam em `localhost:8025` |
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
-| Logs | Logback 1.6 + logstash-logback-encoder **9.0** (a do Jackson 3) | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker) |
+| Logs | Logback 1.6 + logstash-logback-encoder **9.0** (a do Jackson 3) | `logback-spring.xml` inclui `logging/<LOG_FORMAT>.xml`: `text` (padrão) ou `json` (imagem Docker). No contêiner, toda linha é JSON desde a primeira |
 | Docker | imagem `eclipse-temurin:25` (Ubuntu `noble`) | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests; o job `dependencies` (OSV-Scanner) procura vulnerabilidades no `gradle.lockfile` também toda semana |
 
