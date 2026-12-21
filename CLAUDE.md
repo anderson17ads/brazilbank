@@ -141,6 +141,8 @@ HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(com
 
 ## Restrições do Java 8 (o build falha se violar)
 
+> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). Até a etapa do Java 25, estas regras continuam valendo. Cada etapa atualiza este arquivo no próprio commit.
+
 Não usar: `var`, `record`, text blocks (`"""`), switch expressions, `instanceof` com pattern,
 `List.of`/`Set.of`/`Map.of`, `Stream.toList()`, `Optional.isEmpty()`, `Optional.orElseThrow()` sem argumento,
 `Optional.ifPresentOrElse`/`or`/`stream`, `String.isBlank()`/`strip()`/`repeat()`/`lines()`, `jakarta.*`.

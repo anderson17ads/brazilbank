@@ -219,6 +219,12 @@ Ordem pensada para aprender um conceito novo a cada etapa:
      - ~~Exigir o token nos endpoints e no Swagger.~~ Feito.
      - ~~Cada cliente só acessa o que é seu.~~ Feito.
    - ~~Verificação de vulnerabilidades conhecidas nas dependências, no CI.~~ Feito (OSV-Scanner sobre o `gradle.lockfile`).
+5. **Migração para Java 25 + Spring Boot 4.2** (plano e registro em `docs/migration/`)
+   - ~~Etapa 0: plano, ponto de partida e decisão registrada.~~ Feito.
+   - Etapa 1: Java 17 no Spring Boot 2.7 (e Gradle 9).
+   - Etapa 2: Spring Boot 3.5 (`jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5).
+   - Etapa 3: Spring Boot 4.2 + Java 25 (Spring Framework 7, Hibernate 7, Jackson 3).
+   - Etapa 4: fechamento (vulnerabilidades aceitas, regras do `CLAUDE.md`, monitoramento).
 
 ## Débitos técnicos conhecidos
 
@@ -240,11 +246,11 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 55 | Cache (Redis) | Com o Redis travado, toda leitura de cliente espera os 200 ms do *timeout* antes de ir ao banco | A API continua de pé, só mais lenta. Um *circuit breaker* (ex.: Resilience4j) pararia de tentar o Redis por alguns segundos depois de algumas falhas. E, durante a queda, cada requisição grava um aviso no log |
 | 56 | Cache (Redis) | Uma leitura que começa antes de uma alteração pode gravar no cache a versão antiga depois de a alteração removê-la | Hoje nenhum caso de uso altera o cliente, então não acontece. Quando houver alteração, a versão antiga fica no cache até o tempo de vida (10 minutos). É a corrida clássica do *cache-aside*; o tempo de vida curto é a rede de segurança |
 | 57 | Métricas | As métricas de latência dos comandos do Redis (Lettuce) estão desligadas | Ligadas, criam um ciclo na subida (registro de métricas → nossas métricas → JPA → `CacheManager` → Redis → registro de métricas). Para tê-las, as nossas métricas teriam de buscar o use case só quando o Prometheus coleta (`ObjectProvider`) |
-| 59 | Dependências | O Spring Boot 2.7 não tem mais correções gratuitas: 49 vulnerabilidades conhecidas sem correção para Java 8 estão aceitas no `osv-scanner.toml` | Quase todas estão em recursos que a API não usa (views HTML, SpEL do usuário, Artemis...). Cinco a alcançam e são risco aceito: cabeçalhos de segurança do Spring Security, as métricas HTTP do Micrometer e três dos arquivos estáticos (só o Swagger UI). A correção de verdade é migrar para Spring Boot 3 (Java 17), o que muda a decisão do Java 8, ou pagar o suporte estendido. Até lá, a lista só cresce, e cada novo alerta precisa ser lido |
+| 59 | Dependências | O Spring Boot 2.7 não tem mais correções gratuitas: 49 vulnerabilidades conhecidas sem correção para Java 8 estão aceitas no `osv-scanner.toml` | Quase todas estão em recursos que a API não usa (views HTML, SpEL do usuário, Artemis...). Cinco a alcançam e são risco aceito: cabeçalhos de segurança do Spring Security, as métricas HTTP do Micrometer e três dos arquivos estáticos (só o Swagger UI). A correção de verdade é migrar para Spring Boot 3 (Java 17), o que muda a decisão do Java 8, ou pagar o suporte estendido. Até lá, a lista só cresce, e cada novo alerta precisa ser lido Em andamento: migração para Java 25 + Spring Boot 4.2 (`docs/migration/`) |
 
 ## Decisões de arquitetura (ADR resumido)
 
-- **Java 8 + Spring Boot 2.7**: alvo deliberado, comum em empresas com sistemas legados. Não atualizar sem decisão explícita.
+- **Migração para Java 25 + Spring Boot 4.2 (dezembro de 2026)**: o projeto nasceu em Java 8 + Spring Boot 2.7 de propósito, por ser comum em empresas com sistemas legados. A verificação de vulnerabilidades no CI mostrou o custo: 49 CVEs sem correção para Java 8, com correção só nas linhas que exigem Java 17+. A migração é feita em etapas (Java 17 no Boot 2.7, Boot 3.5, Boot 4.2 + Java 25), cada uma com o build verde e o seu capítulo em `docs/migration/`. Java 25 por ser o último LTS (suporte até 2033); Boot 4.2 por ter correções gratuitas até o fim de 2027. Até a etapa 3 terminar, as regras do Java 8 do `CLAUDE.md` continuam valendo.
 - **Beans registrados manualmente em `infrastructure/config`**: mantém `domain` e `application` livres de anotações Spring.
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.
