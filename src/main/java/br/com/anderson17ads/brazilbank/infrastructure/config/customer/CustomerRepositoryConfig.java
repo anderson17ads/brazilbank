@@ -4,6 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingCustomerRe
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer.JpaCustomerRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer.JpaCustomerRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,10 +15,15 @@ public class CustomerRepositoryConfig {
      * The database repository wrapped by the cache: whoever asks for a CustomerRepository gets both, and does not know it.
      */
     @Bean
-    public CustomerRepository customerRepository(JpaCustomerRepository jpaCustomerRepository, CacheManager cacheManager) {
+    public CustomerRepository customerRepository(
+            JpaCustomerRepository jpaCustomerRepository,
+            CacheManager cacheManager,
+            CircuitBreaker cacheCircuitBreaker
+    ) {
         return new CachingCustomerRepository(
                 new JpaCustomerRepositoryAdapter(jpaCustomerRepository),
-                cacheManager.getCache(CachingCustomerRepository.CACHE_NAME)
+                cacheManager.getCache(CachingCustomerRepository.CACHE_NAME),
+                cacheCircuitBreaker
         );
     }
 }

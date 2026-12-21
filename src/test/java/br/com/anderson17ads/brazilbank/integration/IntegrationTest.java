@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.create.Create
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,6 +66,9 @@ abstract class IntegrationTest {
     private CacheManager cacheManager;
 
     @Autowired
+    private CircuitBreaker cacheCircuitBreaker;
+
+    @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
 
     @Autowired
@@ -92,6 +96,8 @@ abstract class IntegrationTest {
                 + "login_attempts, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");
         cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
+        // Shared by every test (same Spring context): a test with Redis paused must not leave the cache off for others
+        cacheCircuitBreaker.reset();
     }
 
     protected UUID givenCustomer() {

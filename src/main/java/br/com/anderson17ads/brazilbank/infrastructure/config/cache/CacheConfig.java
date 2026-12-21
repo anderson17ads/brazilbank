@@ -1,7 +1,11 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.cache;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CacheCircuitBreaker;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedCustomer;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingCustomerRepository;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.cache.autoconfigure.RedisCacheManagerBuilderCustomizer;
@@ -43,6 +47,24 @@ public class CacheConfig {
                 .withCacheConfiguration(CachingCustomerRepository.CACHE_NAME, jsonCache(
                         CachedCustomer.class, objectMapper, customersTimeToLive
                 ));
+    }
+
+    @Bean
+    public CircuitBreaker cacheCircuitBreaker(@Value("${cache.circuit-breaker.open-for}") Duration openFor) {
+        return CacheCircuitBreaker.create(openFor);
+    }
+
+    /**
+     * 1 while the circuit is open or trying Redis again, 0 when the cache works. A bean of its own, and not built
+     * together with the circuit breaker: asking for the MeterRegistry there would create a cycle at startup
+     * (registry, our metrics, use cases, repository, circuit breaker, registry).
+     */
+    @Bean
+    public MeterBinder cacheCircuitBreakerMetrics(CircuitBreaker cacheCircuitBreaker) {
+        return registry -> Gauge.builder("brazilbank.cache.circuit.open", cacheCircuitBreaker,
+                        circuitBreaker -> circuitBreaker.getState() == CircuitBreaker.State.CLOSED ? 0 : 1)
+                .description("Whether the cache is being skipped because Redis keeps failing")
+                .register(registry);
     }
 
     private static <T> RedisCacheConfiguration jsonCache(Class<T> type, ObjectMapper objectMapper, Duration timeToLive) {

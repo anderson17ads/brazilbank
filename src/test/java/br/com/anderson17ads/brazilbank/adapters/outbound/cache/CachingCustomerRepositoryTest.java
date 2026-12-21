@@ -4,11 +4,14 @@ import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
+import org.springframework.data.redis.serializer.SerializationException;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -18,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -30,6 +34,7 @@ class CachingCustomerRepositoryTest {
 
     private CustomerRepository database;
     private Cache cache;
+    private CircuitBreaker circuitBreaker;
     private CachingCustomerRepository repository;
 
     @BeforeEach
@@ -37,7 +42,8 @@ class CachingCustomerRepositoryTest {
         database = mock(CustomerRepository.class);
         // Spring's in-memory cache: the same interface as the Redis one
         cache = new ConcurrentMapCache(CachingCustomerRepository.CACHE_NAME, false);
-        repository = new CachingCustomerRepository(database, cache);
+        circuitBreaker = CacheCircuitBreaker.create(Duration.ofMinutes(1));
+        repository = new CachingCustomerRepository(database, cache, circuitBreaker);
     }
 
     @Test
@@ -90,7 +96,7 @@ class CachingCustomerRepositoryTest {
         when(broken.get(any(), eq(CachedCustomer.class))).thenThrow(new IllegalStateException("Redis is down"));
         doThrow(new IllegalStateException("Redis is down")).when(broken).put(any(), any());
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
-        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken);
+        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker);
 
         // when
         Optional<Customer> customer = withBrokenCache.findById(ID);
@@ -107,10 +113,63 @@ class CachingCustomerRepositoryTest {
         when(database.save(any(Customer.class))).thenReturn(customer());
 
         // when
-        Customer saved = new CachingCustomerRepository(database, broken).save(customer());
+        Customer saved = new CachingCustomerRepository(database, broken, circuitBreaker).save(customer());
 
         // then
         assertThat(saved.getId()).isEqualTo(ID);
+    }
+
+    @Test
+    void shouldStopTryingTheCacheWhenItKeepsFailing() {
+        // given: a cache that fails, read until the circuit opens (each read tries to read and to write it)
+        Cache broken = brokenCache(new IllegalStateException("Redis is down"));
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker);
+        for (int read = 0; read < 3; read++) {
+            withBrokenCache.findById(ID);
+        }
+        clearInvocations(broken);
+
+        // when
+        Optional<Customer> customer = withBrokenCache.findById(ID);
+
+        // then: straight to the database, without waiting for the cache
+        assertThat(circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+        assertSameCustomer(customer.get(), customer());
+        verifyNoInteractions(broken);
+    }
+
+    @Test
+    void shouldUseTheCacheAgainWhenItWorksAfterTheCircuitOpened() {
+        // given: an open circuit whose wait is over (the cache is tried once more)
+        circuitBreaker.transitionToOpenState();
+        circuitBreaker.transitionToHalfOpenState();
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+
+        // when: the trial read misses and caches the customer, and the next read finds it
+        repository.findById(ID);
+        repository.findById(ID);
+
+        // then
+        assertThat(circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
+        verify(database, times(1)).findById(ID);
+    }
+
+    @Test
+    void shouldKeepTryingTheCacheWhenOnlyAValueIsUnreadable() {
+        // given: one entry that cannot be read (e.g. written by an older version of the class); Redis itself works
+        Cache withBadEntry = brokenCache(new SerializationException("Unreadable value"));
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+        CachingCustomerRepository repositoryWithBadEntry =
+                new CachingCustomerRepository(database, withBadEntry, circuitBreaker);
+
+        // when
+        for (int read = 0; read < 10; read++) {
+            repositoryWithBadEntry.findById(ID);
+        }
+
+        // then: the cache stays on for the other customers
+        assertThat(circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.CLOSED);
     }
 
     @Test
@@ -120,11 +179,18 @@ class CachingCustomerRepositoryTest {
         when(database.existsById(ID)).thenReturn(true);
 
         // when
-        boolean exists = new CachingCustomerRepository(database, spy).existsById(ID);
+        boolean exists = new CachingCustomerRepository(database, spy, circuitBreaker).existsById(ID);
 
         // then
         assertThat(exists).isTrue();
         verifyNoInteractions(spy);
+    }
+
+    private static Cache brokenCache(RuntimeException failure) {
+        Cache broken = mock(Cache.class);
+        when(broken.get(any(), eq(CachedCustomer.class))).thenThrow(failure);
+        doThrow(failure).when(broken).put(any(), any());
+        return broken;
     }
 
     private static Customer customer() {

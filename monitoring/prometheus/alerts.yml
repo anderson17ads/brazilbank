@@ -80,3 +80,15 @@ groups:
           severity: warning
         annotations:
           summary: 'Old rows not deleted for {{ $value }} day(s): the cleanup job failed or is not running'
+
+      - alert: CacheUnavailable
+        # The circuit breaker of the cache is open (or trying Redis again): Redis keeps failing, and the customers are
+        # read from the database. Nothing breaks, so it is a warning, but without it a Redis down would go unnoticed:
+        # the circuit breaker is what keeps the API fast and the log quiet. With no reads, the circuit only closes at
+        # the next one, so it may keep firing a while after Redis is back.
+        expr: 'max(brazilbank_cache_circuit_open) > 0'
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Redis keeps failing: the cache is off and every customer is read from the database'

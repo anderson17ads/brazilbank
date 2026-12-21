@@ -5,6 +5,8 @@ import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
@@ -22,7 +24,8 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
  * constraints, and a stale answer there would let a rule be broken.
  *
  * <p>The cache only makes reads faster; it is never needed. If it fails (e.g. Redis is down), the customer is read
- * from the database as if it were not cached.
+ * from the database as if it were not cached. After a few failures a circuit breaker stops trying it for a while
+ * ({@link CacheCircuitBreaker}), so a Redis that does not answer costs its timeout only a few times, not at every read.
  */
 public class CachingCustomerRepository implements CustomerRepository {
     public static final String CACHE_NAME = "customers";
@@ -31,15 +34,19 @@ public class CachingCustomerRepository implements CustomerRepository {
 
     private final CustomerRepository database;
     private final Cache cache;
+    private final CircuitBreaker circuitBreaker;
 
-    public CachingCustomerRepository(CustomerRepository database, Cache cache) {
+    public CachingCustomerRepository(CustomerRepository database, Cache cache, CircuitBreaker circuitBreaker) {
         this.database = database;
         this.cache = cache;
+        this.circuitBreaker = circuitBreaker;
     }
 
     /**
      * Removes the saved customer from the cache, so the next read gets the new version from the database.
      * The removal waits for the commit (the cache is transaction aware): before it, the database still has the old one.
+     * It is tried even with the circuit open: skipping it would leave the old version in Redis for when it comes back,
+     * and saving is rare enough to afford the wait.
      */
     @Override
     public Customer save(Customer customer) {
@@ -61,7 +68,11 @@ public class CachingCustomerRepository implements CustomerRepository {
 
     private Optional<Customer> readFromCache(UUID id) {
         try {
-            return Optional.ofNullable(cache.get(key(id), CachedCustomer.class)).map(OutboundCustomerMapper::toDomain);
+            CachedCustomer cached = circuitBreaker.executeSupplier(() -> cache.get(key(id), CachedCustomer.class));
+            return Optional.ofNullable(cached).map(OutboundCustomerMapper::toDomain);
+        } catch (CallNotPermittedException e) {
+            // The circuit is open: Redis is known to be failing, so it is not even tried
+            return Optional.empty();
         } catch (RuntimeException e) {
             warnCacheFailure("read", e);
             return Optional.empty();
@@ -70,7 +81,9 @@ public class CachingCustomerRepository implements CustomerRepository {
 
     private void writeToCache(Customer customer) {
         try {
-            cache.put(key(customer.getId()), CachedCustomer.from(customer));
+            circuitBreaker.executeRunnable(() -> cache.put(key(customer.getId()), CachedCustomer.from(customer)));
+        } catch (CallNotPermittedException e) {
+            // The circuit is open: the customer is simply not cached this time
         } catch (RuntimeException e) {
             warnCacheFailure("write", e);
         }

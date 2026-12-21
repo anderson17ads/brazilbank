@@ -162,6 +162,7 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 | `ManyLoginLockouts` | More than 20 logins refused for locked e-mails in 5 minutes (someone may be guessing passwords) |
 | `SavingsYieldLate` | The savings yield of a past day is still not paid 2 hours later (the job keeps failing or is not running) |
 | `CleanupLate` | The nightly cleanup job missed a night (failed or the API was not running at 03:15) |
+| `CacheUnavailable` | Redis keeps failing for 5 minutes: the cache is off and the customers are read from the database |
 | `Watchdog` | Always, on purpose: see below |
 
 The `severity` label decides who is told and how often (`monitoring/alertmanager/alertmanager.yml`):
@@ -314,8 +315,13 @@ findById ──► Redis has it? ── yes ──► answer
 
 - **Only what can be a little old:** a customer's data rarely changes. Balances, statements and existence checks always
   come from the database: a stale balance would be a wrong answer, and a stale check would let a rule be broken.
-- **The API does not need it:** if Redis stops answering, it gives up after 200 ms and reads from the database
-  (a warning goes to the log). Readiness does not depend on it.
+- **The API does not need it:** if Redis stops answering, it gives up after 200 ms and reads from the database.
+  Readiness does not depend on it.
+- **A circuit breaker** (Resilience4j): when half of the last cache calls fail, the API stops trying Redis for 10
+  seconds (`cache.circuit-breaker.open-for`) and reads straight from the database, without the 200 ms wait. Then one
+  read tries Redis again: if it answers, the cache is back. The log gets one line per change, not a warning per
+  request, and the `CacheUnavailable` alert fires if the cache stays off for 5 minutes
+  (`brazilbank_cache_circuit_open`). An unreadable entry does not count: it is a problem of that customer, not of Redis.
 - **A change removes the copy:** saving a customer removes it from the cache once the database commits.
 - **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
   the use cases do not know it exists.

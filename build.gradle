@@ -33,6 +33,7 @@ dependencyLocking {
 dependencyManagement {
     imports {
         mavenBom 'io.opentelemetry:opentelemetry-bom:1.69.1'
+        mavenBom 'io.github.resilience4j:resilience4j-bom:2.3.0'
     }
 }
 
@@ -70,6 +71,10 @@ dependencies {
     // Cache em Redis das consultas frequentes (ex.: cliente por id). A aplicação usa a interface Cache do Spring
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    // Circuit breaker do cache: com o Redis fora, para de tentar por alguns segundos em vez de esperar o timeout a cada
+    // leitura. Só o módulo do circuit breaker: sem o starter do Spring (anotações e AOP), ele fica explícito no adapter;
+    // sem o resilience4j-micrometer, que traria os outros módulos (retry, bulkhead...) por uma métrica só
+    implementation 'io.github.resilience4j:resilience4j-circuitbreaker'
 
     // Processamento em lote (jobs com leitura em blocos, reinício de onde parou e histórico de execuções).
     // "-jdbc": o histórico fica no banco. Sem ele, o Spring Boot 4 guarda o histórico em memória, e um dia já pago

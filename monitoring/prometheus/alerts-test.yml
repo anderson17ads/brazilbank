@@ -41,6 +41,27 @@ tests:
             exp_annotations:
               summary: 'Old rows not deleted for 2 day(s): the cleanup job failed or is not running'
 
+  - name: CacheUnavailable ignores a short Redis failure and fires when the cache stays off for 5 minutes
+    interval: 1m
+    input_series:
+      # Redis fails from minute 5 to 8 and comes back; then it goes down for good at minute 12 ("1x3" is 4 samples)
+      - series: 'brazilbank_cache_circuit_open{job="brazilbank-api"}'
+        values: '0x4 1x3 0x2 1x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: CacheUnavailable
+        exp_alerts: []
+      # Off since minute 12: still inside the "for: 5m"
+      - eval_time: 16m
+        alertname: CacheUnavailable
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: CacheUnavailable
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 'Redis keeps failing: the cache is off and every customer is read from the database'
+
   - name: ApiDown fires only when no target is up, after a minute
     interval: 1m
     input_series:

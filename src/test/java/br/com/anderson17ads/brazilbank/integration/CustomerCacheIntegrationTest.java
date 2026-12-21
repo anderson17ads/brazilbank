@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
     @LocalManagementPort
     private int managementPort;
+
+    @Autowired
+    private CircuitBreaker cacheCircuitBreaker;
 
     @Test
     void shouldServeTheCustomerFromTheCacheAfterTheFirstRead() {
@@ -101,12 +105,55 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         }
     }
 
+    @Test
+    void shouldStopTryingRedisWhenItKeepsFailing() {
+        // given a Redis that stops answering
+        UUID customerId = givenCustomer();
+        String containerId = RedisContainer.getInstance().getContainerId();
+        RedisContainer.getInstance().getDockerClient().pauseContainerCmd(containerId).exec();
+        try {
+            // when: a few reads wait for the Redis timeout (each one tries to read and to write the cache)
+            for (int read = 0; read < 3; read++) {
+                assertThat(getCustomer(customerId).getStatus()).isEqualTo(HttpStatus.OK);
+            }
+
+            // then: the circuit opens, and the next reads still answer, straight from the database
+            assertThat(cacheCircuitBreaker.getState()).isEqualTo(CircuitBreaker.State.OPEN);
+            assertThat(metric("brazilbank_cache_circuit_open")).isEqualTo(1.0);
+            EntityExchangeResult<JsonNode> response = getCustomer(customerId);
+            assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
+            assertThat(response.getResponseBody().path("name").asString()).isEqualTo("Maria Silva");
+        } finally {
+            RedisContainer.getInstance().getDockerClient().unpauseContainerCmd(containerId).exec();
+        }
+    }
+
+    @Test
+    void shouldReportTheCircuitClosedWhenRedisWorks() {
+        // when
+        getCustomer(givenCustomer());
+
+        // then
+        assertThat(metric("brazilbank_cache_circuit_open")).isEqualTo(0.0);
+    }
+
     private EntityExchangeResult<JsonNode> getCustomer(UUID customerId) {
         return loggedInAs(customerId).get().uri("/customers/" + customerId).exchange().returnResult(JsonNode.class);
     }
 
+    private double metric(String name) {
+        Matcher matcher = Pattern.compile("(?m)^" + name + "(?:\\{[^}]*})? (\\S+)$").matcher(prometheus());
+        assertThat(matcher.find()).as(name).isTrue();
+        return Double.parseDouble(matcher.group(1));
+    }
+
+    private String prometheus() {
+        return publicPort.get().uri("http://localhost:" + managementPort + "/actuator/prometheus").exchange()
+                .returnResult(String.class).getResponseBody();
+    }
+
     private double cacheGets(String result) {
-        String metrics = publicPort.get().uri("http://localhost:" + managementPort + "/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
+        String metrics = prometheus();
         Matcher matcher = Pattern
                 .compile("(?m)^cache_gets_total\\{(?=[^}]*cache=\"customers\")(?=[^}]*result=\"" + result + "\")[^}]*} (\\S+)$")
                 .matcher(metrics);

@@ -95,6 +95,9 @@ cache:
     # How long a customer stays in the cache. Changes made by the API remove it right away; this limits how long a
     # change made elsewhere (e.g. directly in the database) takes to show.
     time-to-live: 10m
+  circuit-breaker:
+    # How long the cache is left alone after Redis fails too often; then one read tries it again.
+    open-for: 10s
 
 outbox:
   scheduler:
