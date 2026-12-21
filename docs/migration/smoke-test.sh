@@ -36,14 +36,18 @@ uuid() { cat /proc/sys/kernel/random/uuid 2>/dev/null || python3 -c 'import uuid
 # POST/GET with the expected status (or statuses, e.g. "200|202"); prints the body
 call() {
   local expected=$1 method=$2 url=$3 token=${4:-} body=${5:-} key=${6:-}
-  local args=(-s -o /tmp/smoke-body -w '%{http_code}' -X "$method" -H 'Content-Type: application/json')
+  # The body and, on a line of its own at the end, the status: no file in between. A fixed file (/tmp/...) was
+  # sometimes left unwritten on Windows (locked for a moment after the last write), and the old body was read instead.
+  local args=(-s -w '\n%{http_code}' -X "$method" -H 'Content-Type: application/json')
   [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
   [ -n "$key" ] && args+=(-H "Idempotency-Key: $key")
   [ -n "$body" ] && args+=(-d "$body")
-  local status
-  status=$(curl "${args[@]}" "$url")
-  [[ "$status" =~ ^($expected)$ ]] || fail "$method $url answered $status, expected $expected: $(cat /tmp/smoke-body)"
-  cat /tmp/smoke-body
+  local response status
+  response=$(curl "${args[@]}" "$url") || fail "$method $url: curl failed"
+  status=${response##*$'\n'}
+  response=${response%$'\n'*}
+  [[ "$status" =~ ^($expected)$ ]] || fail "$method $url answered $status, expected $expected: $response"
+  printf '%s\n' "$response"
 }
 
 customer() { # name -> "customerId token"
