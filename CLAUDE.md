@@ -17,7 +17,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 |---|---|---|
 | Java | **25** (toolchain Gradle; o próprio Gradle também roda em 25: `gradle/gradle-daemon-jvm.properties`) | Migrado do Java 8 (`docs/migration/`). O que usar da linguagem: ver "Recursos do Java 25 no projeto" |
 | Spring Boot | 4.2.1 | *Starters* por módulo (ex.: `starter-webmvc`, `starter-rabbitmq`, `starter-batch-jdbc`). Usa `jakarta.*`, **não** `javax.*` (só `javax.crypto`, que é do próprio Java) |
-| Spring Data JPA / Hibernate | via Boot (Hibernate 7.4) | Somente na camada `adapters/outbound`. Query nativa com `@NativeQuery` |
+| Spring Data JPA / Hibernate | via Boot (Hibernate 7.4) | Somente na camada `adapters/outbound`. Query nativa com `@NativeQuery`. `open-in-view: false` |
 | Bean Validation | `jakarta.validation` | Somente nos DTOs de entrada |
 | PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (via Boot) |
 | Flyway | 12.11 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate`. Precisa do `spring-boot-starter-flyway` e do módulo `flyway-database-postgresql` |
@@ -205,6 +205,7 @@ Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca
 - Não retornar `null` de use cases: lançar exceção de domínio (ex.: not found) ou retornar `Optional`.
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
+- Trabalho lento que não usa o banco (hash de senha, chamada a outro sistema) fica **fora** do `unitOfWork`. Com o `open-in-view` desligado, a conexão volta ao *pool* ao fim de cada consulta ou transação; ligado, ela ficaria presa até a resposta, e o *pool* tem só 10 (`DatabaseConnectionIntegrationTest`). Por isso, nada de relacionamento *lazy* lido fora do adapter.
 - Exceção lançada **dentro** do `unitOfWork` desfaz tudo o que ele gravou. Se algo precisa ficar gravado mesmo quando a operação falha (ex.: a tentativa de login errada), o `unitOfWork` devolve o resultado como valor e a exceção é lançada depois (ver `LoginUseCaseAdapter`).
 - Job do Spring Batch é adaptador de entrada: o leitor e o escritor só chamam use cases, e a regra fica no domínio. O que identifica a execução (ex.: o dia) é parâmetro do job, para o Spring Batch recusar repetir o que já terminou.
 - Job disparado por HTTP nunca prende a requisição até o fim: `JobStarter.startInBackground` cria a execução (as recusas do Spring Batch ainda respondem na hora) e a roda noutra *thread*; a resposta é 202 com o `execution_id`, consultado por `GET`. Quem precisa do resultado para continuar (os agendadores) usa `start`, que espera.

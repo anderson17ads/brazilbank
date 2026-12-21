@@ -12,6 +12,13 @@ spring:
         # Without this, a rejected insert logs the offending values (e.g. "Key (document)=(<full CPF>)").
         logServerErrorDetail: false
 
+  jpa:
+    # On by default: the request would keep the database connection from its first query until the response is
+    # written, even through slow work that does not need it (e.g. hashing the password). The pool is small, so other
+    # requests would wait in line. Nothing here needs it: the JPA entities are mapped to the domain inside the
+    # adapter and have no lazy associations (other aggregates are referenced by id).
+    open-in-view: false
+
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
