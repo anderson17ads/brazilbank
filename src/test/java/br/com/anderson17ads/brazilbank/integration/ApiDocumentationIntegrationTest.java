@@ -8,7 +8,6 @@ import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ApiDocumentationIntegrationTest extends IntegrationTest {
 
-    private static final List<String> PUBLIC_OPERATIONS = Arrays.asList("post /customers", "post /auth/login");
+    private static final List<String> PUBLIC_OPERATIONS = List.of("post /customers", "post /auth/login");
     private static final String ERROR_SCHEMA = "#/components/schemas/ErrorResponse";
 
     @Autowired

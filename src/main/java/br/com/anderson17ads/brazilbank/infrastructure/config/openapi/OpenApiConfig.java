@@ -52,9 +52,12 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("Brazil Bank API")
                         .version("v1")
-                        .description("Digital bank simulation: customers, accounts, deposits, withdrawals and transfers.\n\n"
-                                + "To try it: create a customer, log in and paste the `access_token` in the **Authorize** button. "
-                                + "Then open two accounts with the customer `id`, deposit, withdraw and transfer."));
+                        .description("""
+                                Digital bank simulation: customers, accounts, deposits, withdrawals and transfers.
+
+                                To try it: create a customer, log in and paste the `access_token` in the **Authorize** \
+                                button. Then open two accounts with the customer `id`, deposit, withdraw and transfer.\
+                                """));
     }
 
     /**

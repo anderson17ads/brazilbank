@@ -12,9 +12,9 @@ public class InboundTransferMapper {
     public static CreateTransferCommand toCommand(UUID customerId, TransferRequest request, UUID idempotencyKey) {
         return new CreateTransferCommand(
                 customerId,
-                request.getSourceAccountId(),
-                request.getTargetAccountId(),
-                request.getAmount(),
+                request.sourceAccountId(),
+                request.targetAccountId(),
+                request.amount(),
                 idempotencyKey
         );
     }
@@ -24,12 +24,12 @@ public class InboundTransferMapper {
     }
 
     public static TransferResponse toResponse(Transfer transfer) {
-        TransferResponse response = new TransferResponse();
-        response.setId(transfer.getId());
-        response.setSourceAccountId(transfer.getSourceAccountId());
-        response.setTargetAccountId(transfer.getTargetAccountId());
-        response.setAmount(transfer.getAmount().getAmount());
-        response.setCreatedAt(transfer.getCreatedAt());
-        return response;
+        return new TransferResponse(
+                transfer.getId(),
+                transfer.getSourceAccountId(),
+                transfer.getTargetAccountId(),
+                transfer.getAmount().getAmount(),
+                transfer.getCreatedAt()
+        );
     }
 }

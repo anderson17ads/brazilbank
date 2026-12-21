@@ -1,39 +1,22 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import java.time.Instant;
-import java.util.Collections;
 import java.util.List;
 
-public class ErrorResponse {
-    private final Instant timestamp;
-    private final int status;
-    private final String message;
-    private final List<ValidationError> errors;
-
+/**
+ * The body of every error of the API. The timestamp is the moment the response is created.
+ */
+public record ErrorResponse(
+        Instant timestamp,
+        int status,
+        String message,
+        List<ValidationError> errors
+) {
     public ErrorResponse(int status, String message, List<ValidationError> errors) {
-        this.timestamp = Instant.now();
-        this.status = status;
-        this.message = message;
-        this.errors = errors;
+        this(Instant.now(), status, message, errors);
     }
 
     public ErrorResponse(int status, String message) {
-        this(status, message, Collections.emptyList());
-    }
-
-    public Instant getTimestamp() {
-        return timestamp;
-    }
-
-    public int getStatus() {
-        return status;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public List<ValidationError> getErrors() {
-        return errors;
+        this(status, message, List.of());
     }
 }

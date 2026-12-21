@@ -107,7 +107,7 @@ class CreateAccountUseCaseAdapterTest {
         verify(accountRepository).save(saved.capture());
 
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(saved.getValue().getBalance()).isEqualTo(Money.of(COMMAND.getBalance()));
+        assertThat(saved.getValue().getBalance()).isEqualTo(Money.of(COMMAND.balance()));
         assertThat(saved.getValue().getType()).isEqualTo(AccountType.CHECKING);
         assertThat(saved.getValue().getNumber()).isEqualTo(AccountNumber.fromSequence(1));
         assertThat(saved.getValue().getCreatedAt()).isNotNull();

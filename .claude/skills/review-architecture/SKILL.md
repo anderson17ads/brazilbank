@@ -1,6 +1,6 @@
 ---
 name: review-architecture
-description: Revisa o código do Brazil Bank (diff atual, arquivo ou pacote) contra as regras da arquitetura hexagonal, SOLID, Clean Code e as restrições do Java 8, com feedback didático. Use quando o usuário pedir revisão, "está certo?", "isso segue a arquitetura?", ou antes de um commit/PR.
+description: Revisa o código do Brazil Bank (diff atual, arquivo ou pacote) contra as regras da arquitetura hexagonal, SOLID, Clean Code e os recursos do Java 25 adotados pelo projeto, com feedback didático. Use quando o usuário pedir revisão, "está certo?", "isso segue a arquitetura?", ou antes de um commit/PR.
 argument-hint: [arquivo | pacote | vazio = git diff]
 ---
 
@@ -11,14 +11,15 @@ Escopo: `$ARGUMENTS`. Se vazio, revise `git diff` + `git diff --staged` (e arqui
 ## Verificações
 
 ### 1. Regra de dependência (bloqueante)
-- `domain/**` e `application/**` não podem importar: `org.springframework`, `javax.persistence`, `javax.validation`, `com.fasterxml`, `lombok`, nem pacotes `adapters`/`infrastructure`.
-  Comando útil: `grep -rnE "import (org\.springframework|javax\.(persistence|validation)|com\.fasterxml|lombok|br\.com\.anderson17ads\.brazilbank\.(adapters|infrastructure))" src/main/java/br/com/anderson17ads/brazilbank/{domain,application}`
+- `domain/**` e `application/**` não podem importar: `org.springframework`, `jakarta.persistence`, `jakarta.validation`, `com.fasterxml`, `lombok`, nem pacotes `adapters`/`infrastructure`.
+  Comando útil: `grep -rnE "import (org\.springframework|jakarta\.(persistence|validation)|com\.fasterxml|lombok|br\.com\.anderson17ads\.brazilbank\.(adapters|infrastructure))" src/main/java/br/com/anderson17ads/brazilbank/{domain,application}`
 - `application` não importa `adapters`. Controllers não usam repositórios.
 - Sem anotações Spring de componente em `domain`/`application`; beans em `infrastructure/config`.
 - Entidade JPA não vaza para fora de `adapters/outbound`; domínio não é retornado direto no JSON.
 
-### 2. Java 8 (bloqueante)
-Procure: `var `, `record `, `"""`, `List.of(`, `Set.of(`, `Map.of(`, `.toList()`, `.isEmpty()` em `Optional`, `orElseThrow()` sem argumento, `isBlank(`, `strip(`, `repeat(`, `jakarta.`, `switch` com `->`.
+### 2. Java 25 (seção "Recursos do Java 25 no projeto" do CLAUDE.md)
+- **Bloqueante**: `record` com senha, token, CPF ou e-mail sem `toString()` próprio (o `SensitiveRecordToStringTest` também pega); `record` para entidade do domínio, Value Object ou entidade JPA; `orElseThrow()` sem argumento onde a falta do valor é erro de negócio; `List.of`/`toList()` numa lista que depois é alterada ou que pode ter `null`; `javax.persistence`/`javax.validation` (o certo é `jakarta.*`).
+- **Melhoria**: classe só com campos `final` + getters que poderia ser `record`; `!optional.isPresent()` (use `isEmpty()`); *cast* logo depois de `instanceof` (use o *pattern*); SQL ou texto de várias linhas concatenado com `+` (use *text block*); `var` que esconde o tipo; `trim().isEmpty()` (use `isBlank()`).
 
 ### 3. SOLID
 - SRP: use case com mais de uma responsabilidade? Regra de negócio dentro do controller ou do adapter?
@@ -38,5 +39,5 @@ Procure: `var `, `record `, `"""`, `List.of(`, `Set.of(`, `Map.of(`, `.toList()`
 
 ## Formato da resposta
 Agrupe por severidade: **🔴 Bloqueante**, **🟡 Melhoria**, **🟢 Bom trabalho** (cite o que está bem feito — é um projeto de aprendizado).
-Para cada item: `arquivo:linha` — problema — **por que** (princípio envolvido, em 1 frase) — sugestão de correção (trecho Java 8 se ajudar).
+Para cada item: `arquivo:linha` — problema — **por que** (princípio envolvido, em 1 frase) — sugestão de correção (trecho de código se ajudar).
 Não aplique as correções sem o usuário pedir. Itens conhecidos já listados em `docs/project-context.md` ("Débitos técnicos") devem ser apenas referenciados pelo número, não repetidos em detalhe.

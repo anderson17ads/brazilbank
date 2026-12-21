@@ -70,7 +70,7 @@ public class CachingCustomerRepository implements CustomerRepository {
 
     private void writeToCache(Customer customer) {
         try {
-            cache.put(key(customer.getId()), new CachedCustomer(customer));
+            cache.put(key(customer.getId()), CachedCustomer.from(customer));
         } catch (RuntimeException e) {
             warnCacheFailure("write", e);
         }

@@ -37,25 +37,25 @@ public class CreateAccountUseCaseAdapter implements CreateAccountUseCase {
 
     @Override
     public Account execute(CreateAccountCommand command) {
-        Money initialBalance = Money.of(command.getBalance());
+        Money initialBalance = Money.of(command.balance());
         return unitOfWork.execute(() -> open(command, initialBalance));
     }
 
     private Account open(CreateAccountCommand command, Money initialBalance) {
         // Serializes account openings for the same customer: without it, simultaneous
         // requests all count the same accounts and all pass MaxAccountsPerCustomerPolicy.
-        customerRepository.lockById(command.getCustomerId());
+        customerRepository.lockById(command.customerId());
 
-        checkCustomerExistsByUuidPolicy.validate(command.getCustomerId());
-        maxAccountsPerCustomerPolicy.validate(command.getCustomerId());
+        checkCustomerExistsByUuidPolicy.validate(command.customerId());
+        maxAccountsPerCustomerPolicy.validate(command.customerId());
 
         AccountNumber number = accountNumberPolicy.generate();
 
         Account account = new Account(
                 number,
                 initialBalance,
-                command.getCustomerId(),
-                command.getType()
+                command.customerId(),
+                command.type()
         );
 
         return accountRepository.save(account);

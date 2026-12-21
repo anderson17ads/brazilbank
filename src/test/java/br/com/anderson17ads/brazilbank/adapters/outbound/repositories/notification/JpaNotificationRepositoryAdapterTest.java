@@ -12,8 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +39,7 @@ class JpaNotificationRepositoryAdapterTest {
         JpaNotificationEntity first = entity();
         JpaNotificationEntity second = entity();
         when(jpaNotificationRepository.findNewest(CUSTOMER_ID.toString(), 3))
-                .thenReturn(Arrays.asList(first, second, entity()));
+                .thenReturn(List.of(first, second, entity()));
 
         // when
         CursorPage<Notification> page = adapter.findByCustomerId(CUSTOMER_ID, 2);
@@ -56,7 +55,7 @@ class JpaNotificationRepositoryAdapterTest {
         PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 7, 5, 123456000), UUID.randomUUID());
         when(jpaNotificationRepository.findOlderThan(
                 CUSTOMER_ID.toString(), cursor.getCreatedAt(), cursor.getId().toString(), 6
-        )).thenReturn(Collections.singletonList(entity()));
+        )).thenReturn(List.of(entity()));
 
         // when
         CursorPage<Notification> page = adapter.findByCustomerIdAfter(CUSTOMER_ID, cursor, 5);

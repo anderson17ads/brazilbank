@@ -19,6 +19,6 @@ public class ListYieldEligibleAccountsUseCaseAdapter implements ListYieldEligibl
 
     @Override
     public List<UUID> execute(ListYieldEligibleAccountsCommand command) {
-        return accountRepository.findYieldEligibleIds(command.getYieldDate(), command.getAfterId(), command.getSize());
+        return accountRepository.findYieldEligibleIds(command.yieldDate(), command.afterId(), command.size());
     }
 }

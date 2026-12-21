@@ -46,7 +46,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
-import java.util.Arrays;
+import java.util.List;
 import java.util.Collections;
 import java.util.UUID;
 
@@ -117,7 +117,7 @@ class AccountControllerTest {
 
         ArgumentCaptor<CreateAccountCommand> command = ArgumentCaptor.forClass(CreateAccountCommand.class);
         verify(createAccountUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
     }
 
     @Test
@@ -209,7 +209,7 @@ class AccountControllerTest {
     void shouldReturnPageOfAccountsWhenListing() throws Exception {
         // given
         when(listAccountUseCase.execute(any(ListAccountCommand.class)))
-                .thenReturn(new PageResult<>(Collections.singletonList(persistedAccount()), 1, 5, 6));
+                .thenReturn(new PageResult<>(List.of(persistedAccount()), 1, 5, 6));
 
         // when / then
         mockMvc.perform(get("/accounts").param("page", "1").param("size", "5"))
@@ -222,9 +222,9 @@ class AccountControllerTest {
 
         ArgumentCaptor<ListAccountCommand> command = ArgumentCaptor.forClass(ListAccountCommand.class);
         verify(listAccountUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(command.getValue().getPage()).isEqualTo(1);
-        assertThat(command.getValue().getSize()).isEqualTo(5);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().page()).isEqualTo(1);
+        assertThat(command.getValue().size()).isEqualTo(5);
     }
 
     @Test
@@ -278,9 +278,9 @@ class AccountControllerTest {
 
         ArgumentCaptor<DepositAccountCommand> command = ArgumentCaptor.forClass(DepositAccountCommand.class);
         verify(depositAccountUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
-        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().accountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().idempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
@@ -355,9 +355,9 @@ class AccountControllerTest {
 
         ArgumentCaptor<WithdrawAccountCommand> command = ArgumentCaptor.forClass(WithdrawAccountCommand.class);
         verify(withdrawAccountUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
-        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().accountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().idempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
@@ -422,7 +422,7 @@ class AccountControllerTest {
                 Money.of("550.00"), LocalDateTime.of(2025, 9, 30, 1, 0, 0), null, KEY, null
         );
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
-                .thenReturn(new CursorPage<>(Arrays.asList(newest, oldest), true));
+                .thenReturn(new CursorPage<>(List.of(newest, oldest), true));
 
         // when / then
         mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID))
@@ -512,9 +512,9 @@ class AccountControllerTest {
 
         ArgumentCaptor<FindByIdTransactionCommand> command = ArgumentCaptor.forClass(FindByIdTransactionCommand.class);
         verify(findByIdTransactionUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
-        assertThat(command.getValue().getTransactionId()).isEqualTo(transactionId);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().accountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().transactionId()).isEqualTo(transactionId);
     }
 
     @Test
@@ -537,8 +537,8 @@ class AccountControllerTest {
 
         ArgumentCaptor<CloseAccountCommand> command = ArgumentCaptor.forClass(CloseAccountCommand.class);
         verify(closeAccountUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(command.getValue().getAccountId()).isEqualTo(ACCOUNT_ID);
+        assertThat(command.getValue().customerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(command.getValue().accountId()).isEqualTo(ACCOUNT_ID);
     }
 
     @Test

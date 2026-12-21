@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.domain.shared;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
+import java.util.List;
 import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,7 +12,7 @@ class CursorPageTest {
     @Test
     void shouldDropTheExtraRowAndHaveANextPageWhenOneMoreThanTheSizeCame() {
         // when
-        CursorPage<String> page = CursorPage.fromOneMoreThan(Arrays.asList("a", "b", "c"), 2);
+        CursorPage<String> page = CursorPage.fromOneMoreThan(List.of("a", "b", "c"), 2);
 
         // then
         assertThat(page.getContent()).containsExactly("a", "b");
@@ -23,7 +23,7 @@ class CursorPageTest {
     @Test
     void shouldBeTheLastPageWhenExactlyTheSizeCame() {
         // given: a statement whose size is a multiple of the page must not end with an empty page
-        CursorPage<String> page = CursorPage.fromOneMoreThan(Arrays.asList("a", "b"), 2);
+        CursorPage<String> page = CursorPage.fromOneMoreThan(List.of("a", "b"), 2);
 
         // then
         assertThat(page.getContent()).containsExactly("a", "b");

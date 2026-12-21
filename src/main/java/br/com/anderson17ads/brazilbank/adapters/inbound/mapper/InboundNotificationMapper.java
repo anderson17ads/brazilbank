@@ -14,10 +14,10 @@ import java.util.UUID;
 public class InboundNotificationMapper {
     public static NotifyTransferCommand toCommand(TransferCompletedMessage message) {
         return new NotifyTransferCommand(
-                message.getTransferId(),
-                message.getSourceAccountId(),
-                message.getTargetAccountId(),
-                message.getAmount()
+                message.transferId(),
+                message.sourceAccountId(),
+                message.targetAccountId(),
+                message.amount()
         );
     }
 
@@ -39,13 +39,13 @@ public class InboundNotificationMapper {
     }
 
     public static NotificationResponse toResponse(Notification notification) {
-        NotificationResponse response = new NotificationResponse();
-        response.setId(notification.getId());
-        response.setCustomerId(notification.getCustomerId());
-        response.setType(notification.getType());
-        response.setMessage(notification.getMessage());
-        response.setTransferId(notification.getTransferId());
-        response.setCreatedAt(notification.getCreatedAt());
-        return response;
+        return new NotificationResponse(
+                notification.getId(),
+                notification.getCustomerId(),
+                notification.getType(),
+                notification.getMessage(),
+                notification.getTransferId(),
+                notification.getCreatedAt()
+        );
     }
 }

@@ -27,7 +27,7 @@ public final class Email {
      * Creates an e-mail from user input, normalizing and validating it.
      */
     public static Email of(String value) {
-        if (value == null || value.trim().isEmpty()) {
+        if (value == null || value.isBlank()) {
             throw new InvalidCustomerException("Customer email is required");
         }
         String normalized = value.trim().toLowerCase(Locale.ROOT);
@@ -54,10 +54,10 @@ public final class Email {
         if (this == other) {
             return true;
         }
-        if (!(other instanceof Email)) {
+        if (!(other instanceof Email that)) {
             return false;
         }
-        return this.value.equals(((Email) other).value);
+        return this.value.equals(that.value);
     }
 
     @Override

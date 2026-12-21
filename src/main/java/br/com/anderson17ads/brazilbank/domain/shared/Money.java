@@ -76,10 +76,10 @@ public final class Money implements Comparable<Money> {
         if (this == other) {
             return true;
         }
-        if (!(other instanceof Money)) {
+        if (!(other instanceof Money that)) {
             return false;
         }
-        return this.amount.equals(((Money) other).amount);
+        return this.amount.equals(that.amount);
     }
 
     @Override

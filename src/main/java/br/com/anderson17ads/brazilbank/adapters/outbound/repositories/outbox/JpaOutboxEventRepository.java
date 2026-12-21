@@ -14,8 +14,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEntity, UUID> {
-    @NativeQuery("SELECT * FROM outbox_events WHERE published_at IS NULL "
-                    + "ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED")
+    @NativeQuery("""
+            SELECT * FROM outbox_events WHERE published_at IS NULL
+            ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED
+            """)
     List<JpaOutboxEventEntity> findPendingWithLock(@Param("limit") int limit);
 
     @Modifying
@@ -28,8 +30,10 @@ public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEn
      */
     @Modifying
     @Transactional
-    @NativeQuery("DELETE FROM outbox_events WHERE id IN (SELECT id FROM outbox_events "
-                    + "WHERE published_at < :publishedBefore ORDER BY published_at LIMIT :limit)")
+    @NativeQuery("""
+            DELETE FROM outbox_events WHERE id IN (SELECT id FROM outbox_events
+            WHERE published_at < :publishedBefore ORDER BY published_at LIMIT :limit)
+            """)
     int deletePublishedBefore(@Param("publishedBefore") LocalDateTime publishedBefore, @Param("limit") int limit);
 
     /**

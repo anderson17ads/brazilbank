@@ -8,7 +8,6 @@ import br.com.anderson17ads.brazilbank.application.port.OutboxMessageRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class JpaOutboxMessageRepositoryAdapter implements OutboxMessageRepository {
     private final JpaOutboxEventRepository jpaOutboxEventRepository;
@@ -22,12 +21,12 @@ public class JpaOutboxMessageRepositoryAdapter implements OutboxMessageRepositor
         return jpaOutboxEventRepository.findPendingWithLock(limit)
                 .stream()
                 .map(JpaOutboxMessageRepositoryAdapter::toMessage)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     public void markAsPublished(List<OutboxMessage> messages) {
-        List<UUID> ids = messages.stream().map(OutboxMessage::getId).collect(Collectors.toList());
+        List<UUID> ids = messages.stream().map(OutboxMessage::id).toList();
         jpaOutboxEventRepository.markAsPublished(ids, LocalDateTime.now());
     }
 

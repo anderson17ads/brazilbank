@@ -62,7 +62,7 @@ public class Customer {
     }
 
     private static String requireText(String value, String field) {
-        if (value == null || value.trim().isEmpty()) {
+        if (value == null || value.isBlank()) {
             throw new InvalidCustomerException(String.format("Customer %s is required", field));
         }
         return value;

@@ -14,17 +14,23 @@ import java.util.List;
  * then the runs, and at last the job instances left without runs.
  */
 public class BatchHistoryCleaner {
-    private static final String OLD_RUNS = "SELECT JOB_EXECUTION_ID FROM BATCH_JOB_EXECUTION"
-            + " WHERE END_TIME < :finishedBefore ORDER BY JOB_EXECUTION_ID LIMIT :limit";
+    private static final String OLD_RUNS = """
+            SELECT JOB_EXECUTION_ID FROM BATCH_JOB_EXECUTION
+            WHERE END_TIME < :finishedBefore ORDER BY JOB_EXECUTION_ID LIMIT :limit
+            """;
     private static final String[] DELETE_RUNS = {
-            "DELETE FROM BATCH_STEP_EXECUTION_CONTEXT WHERE STEP_EXECUTION_ID IN"
-                    + " (SELECT STEP_EXECUTION_ID FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID IN (:ids))",
+            """
+            DELETE FROM BATCH_STEP_EXECUTION_CONTEXT WHERE STEP_EXECUTION_ID IN
+                (SELECT STEP_EXECUTION_ID FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID IN (:ids))
+            """,
             "DELETE FROM BATCH_STEP_EXECUTION WHERE JOB_EXECUTION_ID IN (:ids)",
             "DELETE FROM BATCH_JOB_EXECUTION_CONTEXT WHERE JOB_EXECUTION_ID IN (:ids)",
             "DELETE FROM BATCH_JOB_EXECUTION_PARAMS WHERE JOB_EXECUTION_ID IN (:ids)",
             "DELETE FROM BATCH_JOB_EXECUTION WHERE JOB_EXECUTION_ID IN (:ids)",
-            "DELETE FROM BATCH_JOB_INSTANCE i WHERE NOT EXISTS"
-                    + " (SELECT 1 FROM BATCH_JOB_EXECUTION e WHERE e.JOB_INSTANCE_ID = i.JOB_INSTANCE_ID)"
+            """
+            DELETE FROM BATCH_JOB_INSTANCE i WHERE NOT EXISTS
+                (SELECT 1 FROM BATCH_JOB_EXECUTION e WHERE e.JOB_INSTANCE_ID = i.JOB_INSTANCE_ID)
+            """
     };
 
     private final NamedParameterJdbcTemplate jdbcTemplate;

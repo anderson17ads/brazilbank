@@ -94,10 +94,10 @@ class CreateCustomerUseCaseAdapterTest {
         ArgumentCaptor<Customer> saved = ArgumentCaptor.forClass(Customer.class);
         verify(customerRepository).save(saved.capture());
 
-        assertThat(saved.getValue().getName()).isEqualTo(COMMAND.getName());
+        assertThat(saved.getValue().getName()).isEqualTo(COMMAND.name());
         assertThat(saved.getValue().getEmail()).isEqualTo(EMAIL);
         assertThat(saved.getValue().getDocument()).isEqualTo(DOCUMENT);
-        assertThat(saved.getValue().getBirthDate()).isEqualTo(COMMAND.getBirthDate());
+        assertThat(saved.getValue().getBirthDate()).isEqualTo(COMMAND.birthDate());
         assertThat(saved.getValue().getCreatedAt()).isNotNull();
         assertThat(result.getId()).isEqualTo(CUSTOMER_ID);
 
@@ -113,8 +113,8 @@ class CreateCustomerUseCaseAdapterTest {
     void shouldNotSaveCustomerWhenPasswordIsWeak() {
         // given
         CreateCustomerCommand command = new CreateCustomerCommand(
-                COMMAND.getName(), COMMAND.getEmail(), COMMAND.getDocument(), COMMAND.getPhone(),
-                COMMAND.getBirthDate(), "1234567"
+                COMMAND.name(), COMMAND.email(), COMMAND.document(), COMMAND.phone(),
+                COMMAND.birthDate(), "1234567"
         );
 
         // when / then
@@ -139,7 +139,7 @@ class CreateCustomerUseCaseAdapterTest {
     @Test
     void shouldFindRegisteredEmailWhenOnlyCaseDiffers() {
         // given
-        CreateCustomerCommand command = commandWith("Maria.Silva@Example.com", COMMAND.getDocument());
+        CreateCustomerCommand command = commandWith("Maria.Silva@Example.com", COMMAND.document());
         when(customerRepository.existsByEmail(EMAIL)).thenReturn(true);
 
         // when / then
@@ -152,7 +152,7 @@ class CreateCustomerUseCaseAdapterTest {
     @Test
     void shouldNotSaveCustomerWhenEmailIsInvalid() {
         // given
-        CreateCustomerCommand command = commandWith("maria.silva", COMMAND.getDocument());
+        CreateCustomerCommand command = commandWith("maria.silva", COMMAND.document());
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(command))
@@ -178,7 +178,7 @@ class CreateCustomerUseCaseAdapterTest {
     @Test
     void shouldNotSaveCustomerWhenDocumentIsInvalid() {
         // given
-        CreateCustomerCommand command = commandWith(COMMAND.getEmail(), "654321");
+        CreateCustomerCommand command = commandWith(COMMAND.email(), "654321");
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(command))
@@ -190,7 +190,7 @@ class CreateCustomerUseCaseAdapterTest {
 
     private static CreateCustomerCommand commandWith(String email, String document) {
         return new CreateCustomerCommand(
-                COMMAND.getName(), email, document, COMMAND.getPhone(), COMMAND.getBirthDate(), COMMAND.getPassword()
+                COMMAND.name(), email, document, COMMAND.phone(), COMMAND.birthDate(), COMMAND.password()
         );
     }
 

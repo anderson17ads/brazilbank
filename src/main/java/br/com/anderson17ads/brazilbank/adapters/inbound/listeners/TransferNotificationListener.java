@@ -29,7 +29,7 @@ public class TransferNotificationListener {
     @RabbitListener(queues = QUEUE)
     public void onTransferCompleted(TransferCompletedMessage message) {
         // There is no HTTP request here: the transfer id is what ties these log lines to the transfer.
-        MDC.put(MDC_KEY, String.valueOf(message.getTransferId()));
+        MDC.put(MDC_KEY, String.valueOf(message.transferId()));
         try {
             notifyTransferUseCase.execute(InboundNotificationMapper.toCommand(message));
             LOGGER.info("Transfer notifications recorded");

@@ -16,8 +16,9 @@ class CustomerResponseTest {
     @Test
     void shouldSerializeCreatedAtAsYearMonthDayWhenConvertingToJson() throws Exception {
         // given
-        CustomerResponse response = new CustomerResponse();
-        response.setCreatedAt(LocalDateTime.of(2025, 9, 30, 1, 7, 5));
+        CustomerResponse response = new CustomerResponse(
+                null, null, null, null, null, null, LocalDateTime.of(2025, 9, 30, 1, 7, 5), null, null
+        );
 
         // when
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(response));

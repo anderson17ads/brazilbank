@@ -21,7 +21,7 @@ Pacote raiz `<root>` = `br.com.anderson17ads.brazilbank`; `<m>` = módulo em min
 - Exceções em `<root>/domain/exception/` (ou `<root>/domain/<m>/exception/`) estendendo `DomainException`.
 
 ### Persistência (`adapters/outbound`)
-- `entities/Jpa<M>Entity.java` — `@Entity @Table(name = "<m>s")`, Lombok `@Getter @Setter @NoArgsConstructor`, `javax.persistence.*`, construtor a partir do domínio. `BigDecimal` com `@Column(precision = 19, scale = 2)` (no domínio o mesmo campo é `Money`; o mapper converte com `Money.of(...)` / `getAmount()`).
+- `entities/Jpa<M>Entity.java` — `@Entity @Table(name = "<m>s")`, Lombok `@Getter @Setter @NoArgsConstructor`, `jakarta.persistence.*`, construtor a partir do domínio. `BigDecimal` com `@Column(precision = 19, scale = 2)` (no domínio o mesmo campo é `Money`; o mapper converte com `Money.of(...)` / `getAmount()`).
 - `repositories/<m>/Jpa<M>Repository.java` — `extends JpaRepository<Jpa<M>Entity, UUID>`.
 - `repositories/<m>/Jpa<M>RepositoryAdapter.java` — `implements <M>Repository`, converte via mapper. Use o valor retornado por `save(...)`.
 - `mapper/Outbound<M>Mapper.java` — `toDomain(Jpa<M>Entity)` e `toJpaEntity(<M>)` (static).

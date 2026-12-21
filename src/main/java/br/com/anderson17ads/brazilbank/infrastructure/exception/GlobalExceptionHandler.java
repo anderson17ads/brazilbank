@@ -31,11 +31,9 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -81,7 +79,7 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "The resource was modified by another operation. Please retry.",
-                Collections.emptyList()
+                List.of()
         );
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
@@ -92,7 +90,7 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.CONFLICT.value(),
                 "The request conflicts with data that already exists.",
-                Collections.emptyList()
+                List.of()
         );
 
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
@@ -119,7 +117,7 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 message,
-                Collections.emptyList()
+                List.of()
         );
 
         return ResponseEntity.badRequest().body(response);
@@ -130,7 +128,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 e.getMessage(),
-                Collections.emptyList()
+                List.of()
         ));
     }
 
@@ -139,7 +137,7 @@ public class GlobalExceptionHandler {
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 String.format("Header '%s' is required.", e.getHeaderName()),
-                Collections.emptyList()
+                List.of()
         );
 
         return ResponseEntity.badRequest().body(response);
@@ -151,7 +149,7 @@ public class GlobalExceptionHandler {
                 .getFieldErrors()
                 .stream()
                 .map(err -> new ValidationError(err.getField(), err.getDefaultMessage()))
-                .collect(Collectors.toList());
+                .toList();
 
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
@@ -167,7 +165,7 @@ public class GlobalExceptionHandler {
         List<ValidationError> errors = e.getConstraintViolations()
                 .stream()
                 .map(violation -> new ValidationError(parameterName(violation), violation.getMessage()))
-                .collect(Collectors.toList());
+                .toList();
 
         ErrorResponse response = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
@@ -193,14 +191,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException e) {
         Throwable cause = e.getCause();
 
-        if (cause instanceof InvalidFormatException) {
-            InvalidFormatException invalidFormat = (InvalidFormatException) cause;
+        if (cause instanceof InvalidFormatException invalidFormat) {
             String message = buildInvalidFormatMessage(invalidFormat);
 
             ErrorResponse errorResponse = new ErrorResponse(
                     HttpStatus.BAD_REQUEST.value(),
                     message,
-                    Collections.emptyList()
+                    List.of()
             );
 
             return ResponseEntity.badRequest().body(errorResponse);
@@ -209,7 +206,7 @@ public class GlobalExceptionHandler {
         ErrorResponse errorResponse = new ErrorResponse(
                 HttpStatus.BAD_REQUEST.value(),
                 "Malformed JSON request",
-                Collections.emptyList()
+                List.of()
         );
 
         return ResponseEntity.badRequest().body(errorResponse);

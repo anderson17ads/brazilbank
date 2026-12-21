@@ -14,18 +14,17 @@ public class InboundCustomerMapper {
             return null;
         }
 
-        CustomerResponse response = new CustomerResponse();
-        response.setId(customer.getId());
-        response.setName(customer.getName());
-        response.setEmail(customer.getEmail().getValue());
-        response.setDocument(customer.getDocument().getValue());
-        response.setPhone(customer.getPhone());
-        response.setBirthDate(customer.getBirthDate());
-        response.setCreatedAt(customer.getCreatedAt());
-        response.setUpdatedAt(customer.getUpdatedAt());
-        response.setDeletedAt(customer.getDeletedAt());
-
-        return response;
+        return new CustomerResponse(
+                customer.getId(),
+                customer.getName(),
+                customer.getEmail().getValue(),
+                customer.getDocument().getValue(),
+                customer.getPhone(),
+                customer.getBirthDate(),
+                customer.getCreatedAt(),
+                customer.getUpdatedAt(),
+                customer.getDeletedAt()
+        );
     }
 
     public static FindByIdCustomerCommand toFindByIdCommand(UUID requesterId, UUID customerId) {
@@ -34,12 +33,12 @@ public class InboundCustomerMapper {
 
     public static CreateCustomerCommand toCommand(CustomerRequest request) {
         return new CreateCustomerCommand(
-                request.getName(),
-                request.getEmail(),
-                request.getDocument(),
-                request.getPhone(),
-                request.getBirthDate(),
-                request.getPassword()
+                request.name(),
+                request.email(),
+                request.document(),
+                request.phone(),
+                request.birthDate(),
+                request.password()
         );
     }
 }

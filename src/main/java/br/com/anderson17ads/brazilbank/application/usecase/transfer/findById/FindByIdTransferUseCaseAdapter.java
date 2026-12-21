@@ -20,9 +20,9 @@ public class FindByIdTransferUseCaseAdapter implements FindByIdTransferUseCase {
 
     @Override
     public Transfer execute(FindByIdTransferCommand command) {
-        Transfer transfer = transferRepository.findById(command.getTransferId())
-                .orElseThrow(() -> new TransferNotFoundException(command.getTransferId()));
-        checkTransferParticipantPolicy.validate(transfer, command.getCustomerId());
+        Transfer transfer = transferRepository.findById(command.transferId())
+                .orElseThrow(() -> new TransferNotFoundException(command.transferId()));
+        checkTransferParticipantPolicy.validate(transfer, command.customerId());
 
         return transfer;
     }

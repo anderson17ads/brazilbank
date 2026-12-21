@@ -10,7 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.infrastructure.item.Chunk;
 
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,13 +32,13 @@ class SavingsYieldWriterTest {
         UUID second = UUID.randomUUID();
 
         // when
-        new SavingsYieldWriter(payDailyYieldUseCase, yieldDate).write(new Chunk<>(Arrays.asList(first, second)));
+        new SavingsYieldWriter(payDailyYieldUseCase, yieldDate).write(new Chunk<>(List.of(first, second)));
 
         // then
         ArgumentCaptor<PayDailyYieldCommand> commands = ArgumentCaptor.forClass(PayDailyYieldCommand.class);
         verify(payDailyYieldUseCase, times(2)).execute(commands.capture());
         assertThat(commands.getAllValues())
-                .extracting(PayDailyYieldCommand::getAccountId, PayDailyYieldCommand::getYieldDate)
+                .extracting(PayDailyYieldCommand::accountId, PayDailyYieldCommand::yieldDate)
                 .containsExactly(tuple(first, yieldDate), tuple(second, yieldDate));
     }
 }

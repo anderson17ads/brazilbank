@@ -9,7 +9,6 @@ import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class JpaNotificationRepositoryAdapter implements NotificationRepository {
     private final JpaNotificationRepository jpaNotificationRepository;
@@ -48,7 +47,7 @@ public class JpaNotificationRepositoryAdapter implements NotificationRepository 
     private static CursorPage<Notification> toPage(List<JpaNotificationEntity> rows, int size) {
         List<Notification> notifications = rows.stream()
                 .map(OutboundNotificationMapper::toDomain)
-                .collect(Collectors.toList());
+                .toList();
         return CursorPage.fromOneMoreThan(notifications, size);
     }
 }

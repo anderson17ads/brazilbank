@@ -39,18 +39,18 @@ public class CreateCustomerUseCaseAdapter implements CreateCustomerUseCase {
 
     @Override
     public Customer execute(CreateCustomerCommand command) {
-        Email email = Email.of(command.getEmail());
-        Document document = Document.of(command.getDocument());
-        Password password = Password.of(command.getPassword());
+        Email email = Email.of(command.email());
+        Document document = Document.of(command.document());
+        Password password = Password.of(command.password());
         checkCustomerAlreadyExistsByEmailPolicy.validate(email);
         checkCustomerAlreadyExistsByDocumentPolicy.validate(document);
 
         Customer customer = new Customer(
-                command.getName(),
+                command.name(),
                 email,
                 document,
-                command.getPhone(),
-                command.getBirthDate()
+                command.phone(),
+                command.birthDate()
         );
 
         // Hashing is slow on purpose, so it runs before the transaction instead of holding a connection.

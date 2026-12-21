@@ -52,10 +52,10 @@ public class OutboxTracing {
      * trace of whoever is sending it.
      */
     public void sendInTraceOf(OutboxMessage message, Runnable send) {
-        Span span = tracer.spanBuilder("outbox " + message.getType())
+        Span span = tracer.spanBuilder("outbox " + message.type())
                 .setParent(contextThatRecorded(message))
                 .setSpanKind(SpanKind.INTERNAL)
-                .setAttribute("messaging.message.id", message.getId().toString())
+                .setAttribute("messaging.message.id", message.id().toString())
                 .startSpan();
         try (Scope ignored = span.makeCurrent()) {
             send.run();
@@ -69,11 +69,11 @@ public class OutboxTracing {
     }
 
     private Context contextThatRecorded(OutboxMessage message) {
-        if (message.getTraceParent() == null) {
+        if (message.traceParent() == null) {
             return Context.current();
         }
         return propagator.extract(
-                Context.current(), Collections.singletonMap(TRACE_PARENT, message.getTraceParent()), MAP_GETTER
+                Context.current(), Collections.singletonMap(TRACE_PARENT, message.traceParent()), MAP_GETTER
         );
     }
 }

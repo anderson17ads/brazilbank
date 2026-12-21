@@ -11,8 +11,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -31,7 +29,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PublishOutboxMessagesUseCaseAdapterTest {
 
-    private static final List<OutboxMessage> MESSAGES = Arrays.asList(
+    private static final List<OutboxMessage> MESSAGES = List.of(
             new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}", null),
             new OutboxMessage(UUID.randomUUID(), "transfer.completed", "{}", null)
     );
@@ -84,7 +82,7 @@ class PublishOutboxMessagesUseCaseAdapterTest {
     @Test
     void shouldNotCallTheBrokerWhenNothingIsPending() {
         // given
-        when(outboxMessageRepository.findPendingWithLock(anyInt())).thenReturn(Collections.emptyList());
+        when(outboxMessageRepository.findPendingWithLock(anyInt())).thenReturn(List.of());
 
         // when / then
         assertThat(useCase.execute()).isZero();

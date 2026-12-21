@@ -21,7 +21,7 @@ public class InboundTransactionMapper {
             DepositRequest request,
             UUID idempotencyKey
     ) {
-        return new DepositAccountCommand(customerId, accountId, request.getAmount(), idempotencyKey);
+        return new DepositAccountCommand(customerId, accountId, request.amount(), idempotencyKey);
     }
 
     public static WithdrawAccountCommand toWithdrawCommand(
@@ -30,7 +30,7 @@ public class InboundTransactionMapper {
             WithdrawalRequest request,
             UUID idempotencyKey
     ) {
-        return new WithdrawAccountCommand(customerId, accountId, request.getAmount(), idempotencyKey);
+        return new WithdrawAccountCommand(customerId, accountId, request.amount(), idempotencyKey);
     }
 
     public static FindByIdTransactionCommand toFindByIdCommand(UUID customerId, UUID accountId, UUID transactionId) {
@@ -55,15 +55,15 @@ public class InboundTransactionMapper {
     }
 
     public static TransactionResponse toResponse(Transaction transaction) {
-        TransactionResponse response = new TransactionResponse();
-        response.setId(transaction.getId());
-        response.setAccountId(transaction.getAccountId());
-        response.setType(transaction.getType());
-        response.setAmount(transaction.getAmount().getAmount());
-        response.setBalanceAfter(transaction.getBalanceAfter().getAmount());
-        response.setCreatedAt(transaction.getCreatedAt());
-        response.setTransferId(transaction.getTransferId());
-        response.setYieldDate(transaction.getYieldDate());
-        return response;
+        return new TransactionResponse(
+                transaction.getId(),
+                transaction.getAccountId(),
+                transaction.getType(),
+                transaction.getAmount().getAmount(),
+                transaction.getBalanceAfter().getAmount(),
+                transaction.getCreatedAt(),
+                transaction.getTransferId(),
+                transaction.getYieldDate()
+        );
     }
 }

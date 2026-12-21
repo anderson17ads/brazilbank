@@ -65,6 +65,6 @@ class NotificationRetryIntegrationTest extends IntegrationTest {
         assertThat(rabbitTemplate.receive(RabbitConfig.TRANSFER_NOTIFICATION_DLQ, TIMEOUT.toMillis()))
                 .as("message in the dead letter queue").isNotNull();
         verify(notifyTransferUseCase, times(ATTEMPTS))
-                .execute(argThat(command -> unknownTransfer.equals(command.getTransferId())));
+                .execute(argThat(command -> unknownTransfer.equals(command.transferId())));
     }
 }

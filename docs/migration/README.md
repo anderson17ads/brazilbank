@@ -3,6 +3,9 @@
 Registro da migração do Brazil Bank, etapa por etapa: o que mudou, por quê, o que quebrou e como foi resolvido.
 Escrito para quem vai fazer a mesma migração num sistema legado.
 
+**Concluída em dezembro de 2026**: de 49 vulnerabilidades aceitas para nenhuma, com 557 testes no início e 565 no fim.
+O balanço e as lições estão no fim do [capítulo da etapa 4](04-fechamento.md#ao-fim-da-migração).
+
 ## Por que migrar
 
 O projeto nasceu em Java 8 + Spring Boot 2.7 de propósito: é o que muitas empresas ainda rodam. O custo apareceu
@@ -66,7 +69,7 @@ produção, ela é desfeita sozinha (`git revert`), sem levar as outras.
 | 1 | **Java 17 no Spring Boot 2.7**: troca só a JVM. Se algo quebrar, a culpa é da JVM | [`01-java-17.md`](01-java-17.md) | Feito |
 | 2 | **Spring Boot 3.5**: `jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5, springdoc 2. O passo grande | [`02-spring-boot-3.md`](02-spring-boot-3.md) | Feito |
 | 3 | **Spring Boot 4.2 + Java 25**: Spring Framework 7, Hibernate 7, Jackson 3, Testcontainers 2, JUnit 6, Gradle 9 | [`03-spring-boot-4-java-25.md`](03-spring-boot-4-java-25.md) | Feito |
-| 4 | **Fechamento**: `osv-scanner.toml` revisado, regras do `CLAUDE.md` para Java 25, onde (e onde não) usar `record`, painel e alertas conferidos | `04-fechamento.md` | |
+| 4 | **Fechamento**: `osv-scanner.toml` revisado, regras do `CLAUDE.md` para Java 25, onde (e onde não) usar `record`, painel e alertas conferidos | [`04-fechamento.md`](04-fechamento.md) | Feito |
 
 Por que não pular direto para o 4.2: o guia oficial do Spring recomenda passar pela última 3.x antes. Cada salto tem
 quebras próprias, e, com um salto só, um teste vermelho poderia ter vindo de qualquer um dos três.

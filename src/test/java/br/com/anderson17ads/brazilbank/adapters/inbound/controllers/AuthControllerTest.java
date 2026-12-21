@@ -68,8 +68,8 @@ class AuthControllerTest {
 
         ArgumentCaptor<LoginCommand> command = ArgumentCaptor.forClass(LoginCommand.class);
         verify(loginUseCase).execute(command.capture());
-        assertThat(command.getValue().getEmail()).isEqualTo("maria.silva@example.com");
-        assertThat(command.getValue().getPassword()).isEqualTo("my-password-123");
+        assertThat(command.getValue().email()).isEqualTo("maria.silva@example.com");
+        assertThat(command.getValue().password()).isEqualTo("my-password-123");
     }
 
     @Test
@@ -118,9 +118,9 @@ class AuthControllerTest {
 
         ArgumentCaptor<ChangePasswordCommand> command = ArgumentCaptor.forClass(ChangePasswordCommand.class);
         verify(changePasswordUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
-        assertThat(command.getValue().getCurrentPassword()).isEqualTo("my-password-123");
-        assertThat(command.getValue().getNewPassword()).isEqualTo("my-new-password-456");
+        assertThat(command.getValue().customerId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().currentPassword()).isEqualTo("my-password-123");
+        assertThat(command.getValue().newPassword()).isEqualTo("my-new-password-456");
     }
 
     @Test

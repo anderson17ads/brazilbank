@@ -20,9 +20,9 @@ public class FindByIdCustomerUseCaseAdapter implements FindByIdCustomerUseCase {
 
     @Override
     public Customer execute(FindByIdCustomerCommand command) {
-        checkCustomerAccessPolicy.validate(command.getCustomerId(), command.getRequesterId());
+        checkCustomerAccessPolicy.validate(command.customerId(), command.requesterId());
 
-        return customerRepository.findById(command.getCustomerId())
-                .orElseThrow(() -> new CustomerNotFoundException(command.getCustomerId()));
+        return customerRepository.findById(command.customerId())
+                .orElseThrow(() -> new CustomerNotFoundException(command.customerId()));
     }
 }

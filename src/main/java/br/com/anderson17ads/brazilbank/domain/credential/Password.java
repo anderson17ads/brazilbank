@@ -22,7 +22,7 @@ public final class Password {
     }
 
     public static Password of(String value) {
-        if (value == null || value.trim().isEmpty()) {
+        if (value == null || value.isBlank()) {
             throw new InvalidPasswordException("Password is required");
         }
         if (value.length() < MIN_LENGTH) {

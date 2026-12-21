@@ -16,13 +16,17 @@ import java.util.UUID;
 public interface JpaNotificationRepository extends JpaRepository<JpaNotificationEntity, UUID> {
     boolean existsByTransferId(UUID transferId);
 
-    @NativeQuery("SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
+    @NativeQuery("""
+            SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid)
+            ORDER BY created_at DESC, id DESC LIMIT :limit
+            """)
     List<JpaNotificationEntity> findNewest(@Param("customerId") String customerId, @Param("limit") int limit);
 
-    @NativeQuery("SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
-                    + "AND (created_at, id) < (:createdAt, CAST(:id AS uuid)) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
+    @NativeQuery("""
+            SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid)
+            AND (created_at, id) < (:createdAt, CAST(:id AS uuid))
+            ORDER BY created_at DESC, id DESC LIMIT :limit
+            """)
     List<JpaNotificationEntity> findOlderThan(
             @Param("customerId") String customerId,
             @Param("createdAt") LocalDateTime createdAt,

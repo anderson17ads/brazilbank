@@ -19,8 +19,10 @@ public interface JpaLoginAttemptsRepository extends JpaRepository<JpaLoginAttemp
      * "ON CONFLICT DO NOTHING" lets the second one go on, instead of failing on the primary key.
      */
     @Modifying
-    @NativeQuery("INSERT INTO login_attempts (email_hash, failed_count) VALUES (:emailHash, 0) "
-                    + "ON CONFLICT (email_hash) DO NOTHING")
+    @NativeQuery("""
+            INSERT INTO login_attempts (email_hash, failed_count) VALUES (:emailHash, 0)
+            ON CONFLICT (email_hash) DO NOTHING
+            """)
     void insertIfAbsent(@Param("emailHash") String emailHash);
 
     /**
@@ -28,10 +30,12 @@ public interface JpaLoginAttemptsRepository extends JpaRepository<JpaLoginAttemp
      */
     @Modifying
     @Transactional
-    @NativeQuery("DELETE FROM login_attempts WHERE email_hash IN (SELECT email_hash FROM login_attempts "
-                    + "WHERE (locked_until IS NULL OR locked_until <= :now) "
-                    + "AND (first_failure_at IS NULL OR first_failure_at <= :failuresStartedBefore) "
-                    + "LIMIT :limit FOR UPDATE SKIP LOCKED)")
+    @NativeQuery("""
+            DELETE FROM login_attempts WHERE email_hash IN (SELECT email_hash FROM login_attempts
+            WHERE (locked_until IS NULL OR locked_until <= :now)
+            AND (first_failure_at IS NULL OR first_failure_at <= :failuresStartedBefore)
+            LIMIT :limit FOR UPDATE SKIP LOCKED)
+            """)
     int deleteInactive(
             @Param("now") LocalDateTime now,
             @Param("failuresStartedBefore") LocalDateTime failuresStartedBefore,

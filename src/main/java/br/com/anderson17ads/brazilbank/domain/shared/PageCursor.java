@@ -38,10 +38,9 @@ public final class PageCursor {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof PageCursor)) {
+        if (!(o instanceof PageCursor other)) {
             return false;
         }
-        PageCursor other = (PageCursor) o;
         return createdAt.equals(other.createdAt) && id.equals(other.id);
     }
 

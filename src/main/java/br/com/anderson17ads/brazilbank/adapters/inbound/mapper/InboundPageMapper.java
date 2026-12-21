@@ -10,20 +10,20 @@ import java.util.function.Function;
 
 public class InboundPageMapper {
     public static <T, R> PageResponse<R> toResponse(PageResult<T> page, Function<T, R> itemMapper) {
-        PageResponse<R> response = new PageResponse<>();
-        response.setContent(page.map(itemMapper).getContent());
-        response.setPage(page.getPage());
-        response.setSize(page.getSize());
-        response.setTotalElements(page.getTotalElements());
-        response.setTotalPages(page.getTotalPages());
-        return response;
+        return new PageResponse<>(
+                page.map(itemMapper).getContent(),
+                page.getPage(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
+        );
     }
 
     /**
      * @param cursor the next_cursor of the previous page; null or empty for the first page, which returns null
      */
     public static PageCursor toCursor(String cursor) {
-        if (cursor == null || cursor.trim().isEmpty()) {
+        if (cursor == null || cursor.isBlank()) {
             return null;
         }
         return PageCursorCodec.decode(cursor);
@@ -38,12 +38,12 @@ public class InboundPageMapper {
             Function<T, R> itemMapper,
             Function<T, PageCursor> positionOf
     ) {
-        CursorPageResponse<R> response = new CursorPageResponse<>();
-        response.setContent(page.map(itemMapper).getContent());
-        response.setSize(size);
-        response.setNextCursor(page.getLastIfHasNext()
-                .map(last -> PageCursorCodec.encode(positionOf.apply(last)))
-                .orElse(null));
-        return response;
+        return new CursorPageResponse<>(
+                page.map(itemMapper).getContent(),
+                size,
+                page.getLastIfHasNext()
+                        .map(last -> PageCursorCodec.encode(positionOf.apply(last)))
+                        .orElse(null)
+        );
     }
 }

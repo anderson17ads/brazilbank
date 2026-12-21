@@ -15,7 +15,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 
 | Tecnologia | Versão | Observação |
 |---|---|---|
-| Java | **25** (toolchain Gradle; o próprio Gradle também roda em 25: `gradle/gradle-daemon-jvm.properties`) | Até a etapa 4 da migração (`docs/migration/`), o código continua no estilo do Java 8 — ver "Restrições do Java 8" |
+| Java | **25** (toolchain Gradle; o próprio Gradle também roda em 25: `gradle/gradle-daemon-jvm.properties`) | Migrado do Java 8 (`docs/migration/`). O que usar da linguagem: ver "Recursos do Java 25 no projeto" |
 | Spring Boot | 4.2.1 | *Starters* por módulo (ex.: `starter-webmvc`, `starter-rabbitmq`, `starter-batch-jdbc`). Usa `jakarta.*`, **não** `javax.*` (só `javax.crypto`, que é do próprio Java) |
 | Spring Data JPA / Hibernate | via Boot (Hibernate 7.4) | Somente na camada `adapters/outbound`. Query nativa com `@NativeQuery` |
 | Bean Validation | `jakarta.validation` | Somente nos DTOs de entrada |
@@ -25,7 +25,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.data.redis`, `cache.*`) e em `infrastructure/config/cache` |
 | Spring Batch | 6.1 (via Boot, `starter-batch-jdbc`) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pelas migrations V26, V31 e V32 (`initialize-schema: never`). Montado pelo Spring Boot: **sem** `@EnableBatchProcessing`, que desliga essa configuração. Jobs iniciados pelo `JobOperator`. Contexto das execuções em JSON (`BatchConfig`). Sem o `-jdbc`, o histórico ficaria em memória |
 | Spring Security | 7.2 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
-| Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
+| Lombok | via Boot | **Apenas** nas entidades JPA. DTOs são `record` |
 | Gradle | 9.9 (wrapper) | |
 | Testes | JUnit 6 + Mockito + AssertJ | Vêm com `spring-boot-starter-test`; o Mockito é ligado como agente da JVM dos testes (`mockitoAgent` no `build.gradle`) |
 | Testcontainers | 2.0 (via Boot) | PostgreSQL, RabbitMQ e Redis descartáveis nos testes de integração |
@@ -72,7 +72,7 @@ application/               Orquestração dos casos de uso. Java puro.
 adapters/
   inbound/                 Quem chama a aplicação (HTTP)
     controllers/           @RestController — só traduz HTTP <-> use case
-    dto/<modulo>/          Request/Response (Lombok + Bean Validation + @JsonProperty)
+    dto/<modulo>/          Request/Response (record + Bean Validation + @JsonProperty)
     mapper/                Request -> Command, Domain -> Response
     paths/ApiPaths         Constantes de rotas
     listeners/             @RabbitListener — o "controller" da fila: só traduz mensagem -> use case
@@ -139,19 +139,41 @@ HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(com
 - JSON da API em **snake_case** via `@JsonProperty` (ex.: `birth_date`, `customer_id`).
 - Commits curtos no imperativo/gerúndio em inglês, seguindo o histórico (`Creating ...`, `Adding ...`).
 
-## Restrições do Java 8 (por convenção, durante a migração)
+## Recursos do Java 25 no projeto
 
-> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). O código compila em Java 17 desde a etapa 1 (em Java 25 desde a etapa 3), então o compilador **não barra mais** estes recursos: até a etapa 4, quando estas regras viram as do Java 25, elas valem por convenção e na revisão (`/review-architecture`). Misturar estilos no meio da migração dificultaria a revisão. Cada etapa atualiza este arquivo no próprio commit.
+O projeto foi escrito em Java 8 e migrado para o 25 (`docs/migration/`). O que vale a partir da etapa 4:
 
-Não usar: `var`, `record`, text blocks (`"""`), switch expressions, `instanceof` com pattern,
-`List.of`/`Set.of`/`Map.of`, `Stream.toList()`, `Optional.isEmpty()`, `Optional.orElseThrow()` sem argumento,
-`Optional.ifPresentOrElse`/`or`/`stream`, `String.isBlank()`/`strip()`/`repeat()`/`lines()`.
+- **`record`** para dado imutável que só leva valores de uma camada a outra, sem identidade nem regra: `Command`,
+  Request/Response, mensagens, valor do cache, tipos pequenos das portas (ex.: `AccessToken`, `OutboxMessage`).
+  - O acesso é pelo nome do componente: `command.accountId()`, não `getAccountId()`.
+  - O `toString()` do record mostra **todos** os componentes. Record com senha, token, CPF ou e-mail escreve o próprio
+    `toString()`, mascarando esses valores; o `SensitiveRecordToStringTest` confere todos os records sozinho.
+  - Validação dos DTOs: as anotações (`@NotNull`, `@JsonProperty`, `@Schema`) vão nos componentes.
+- **Não é record**:
+  - entidade do domínio: tem identidade, comportamento e dois construtores (criação e reconstrução);
+  - Value Object: construtor privado e métodos de criação com nome (`Money.of`), e o construtor de um record é sempre
+    público;
+  - entidade JPA: o Hibernate precisa de construtor vazio e campos alteráveis (é o único lugar com Lombok);
+  - classe que só pode nascer de outro objeto (ex.: `TransferCompletedEvent.of(transfer)`, construtor privado);
+  - classe cujo acesso difere do valor guardado (ex.: `ListTransactionCommand.getAfter()` devolve `Optional` de um
+    campo que pode ser `null`; o acesso de um record devolve sempre o próprio tipo do componente).
+- **Text blocks** (`"""`) para SQL e textos de várias linhas. Linha que continua na seguinte termina com `\`.
+- **`instanceof` com pattern** (`if (cause instanceof ConstraintViolationException violation)`), sem *cast* depois.
+- **Coleções imutáveis**: `List.of`/`Set.of`/`Map.of`, `List.copyOf` e `stream.toList()`. Elas não aceitam `null`
+  (lançam exceção); lista que pode ter `null` usa `Arrays.asList`. Quem precisa alterar a lista cria uma `ArrayList`.
+- **`Optional`**: `isEmpty()` no lugar de `!isPresent()`. Para falta de valor que é erro de negócio, continua
+  `orElseThrow(() -> new XxxException(...))`: o `orElseThrow()` sem argumento lança `NoSuchElementException`, que vira
+  500 em vez da resposta certa.
+- **Strings**: `isBlank()` (considera os espaços Unicode, que o `trim()` não tira) e `strip()`.
+- **`var`**: só quando o tipo está escrito na mesma linha (`var accounts = new ArrayList<Account>()`). Se esconde o
+  tipo (`var result = useCase.execute(command)`), tipo explícito: quem lê o código no GitHub não tem a IDE para
+  descobrir.
+- **Ainda não usados**, até aparecer um caso que peça: *switch* com *pattern*, `sealed`, *virtual threads*
+  (`spring.threads.virtual.enabled`; com o *pool* de 10 conexões do banco (o padrão do Hikari) e os *locks*, mais *threads* só esperariam
+  mais na fila).
 
-Usar no lugar: tipo explícito, classe imutável com `final` + getters, `Arrays.asList`/`Collections.unmodifiableList`,
-`.collect(Collectors.toList())`, `!optional.isPresent()`, `orElseThrow(() -> new XxxException(...))`,
-`str.trim().isEmpty()`.
-
-Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional` (como retorno, nunca como campo/parâmetro), `java.time`.
+Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca como campo ou parâmetro) e
+`java.time`.
 
 ## Clean Code e SOLID no projeto
 
@@ -164,7 +186,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - Dinheiro no `domain` é sempre o Value Object `Money` (`domain/shared`): imutável, no máximo 2 casas, sempre com escala 2 (por isso `equals` funciona). `BigDecimal` só nas bordas (DTO, Command, entidade JPA), nunca `double`/`float`; a conversão `Money.of(...)` acontece no use case, antes de abrir a transação.
 - Value Objects têm construtor privado e métodos de criação com nome (ex.: `AccountNumber.fromSequence(...)` para um número novo, `AccountNumber.restore(...)` para um já gravado). Na borda (Response, entidade JPA) viram tipo simples com `getValue()`/`getAmount()`.
 - Dados pessoais (ex.: CPF) não vão completos para logs nem mensagens de erro: o Value Object mascara no `toString()`; o valor real só sai por `getValue()`.
-- Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, DTOs usam `@ToString.Exclude` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
+- Senha e segredo nunca aparecem em log, resposta ou mensagem de erro: `Password.toString()` é mascarado, os records com senha ou token escrevem o próprio `toString()` e só o hash é gravado. Segredo não tem valor padrão no código: sem ele, a aplicação não sobe.
 - Log só em `adapters` e `infrastructure` (SLF4J), nunca em `domain`/`application`. Nada de `System.out`: no container, toda linha precisa ser JSON.
 - Valor que alguém vai querer filtrar vai como campo (`kv("status", 201)` do `StructuredArguments`), não só no texto. Contexto que vale para várias linhas (ex.: `request_id`, `transfer_id`) vai no `MDC`, sempre removido num `finally`.
 - Nunca logar corpo de requisição, query string, token, senha, e-mail ou CPF completo.
@@ -237,7 +259,7 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 - `/new-domain-module` — cria um novo módulo/agregado de domínio (ex.: `transaction`) com todas as camadas.
 - `/new-policy` — cria uma regra de negócio isolada e a pluga no use case.
 - `/write-tests` — escreve testes unitários/web seguindo o padrão do projeto.
-- `/review-architecture` — revisa as mudanças contra hexagonal, SOLID, Clean Code e Java 8.
+- `/review-architecture` — revisa as mudanças contra hexagonal, SOLID, Clean Code e os recursos do Java 25 adotados.
 
 ## Ao finalizar uma mudança
 

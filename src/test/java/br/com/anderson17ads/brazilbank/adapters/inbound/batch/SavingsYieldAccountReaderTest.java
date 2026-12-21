@@ -36,8 +36,8 @@ class SavingsYieldAccountReaderTest {
     void shouldReadPageAfterPageContinuingAfterTheLastIdUntilAShortPage() {
         // given pages of 2: a full page, then a short one (the last)
         when(useCase.execute(any(ListYieldEligibleAccountsCommand.class)))
-                .thenReturn(Arrays.asList(FIRST, SECOND))
-                .thenReturn(Collections.singletonList(THIRD));
+                .thenReturn(List.of(FIRST, SECOND))
+                .thenReturn(List.of(THIRD));
         SavingsYieldAccountReader reader = openedReader(new ExecutionContext());
 
         // when
@@ -48,15 +48,15 @@ class SavingsYieldAccountReaderTest {
         ArgumentCaptor<ListYieldEligibleAccountsCommand> pages =
                 ArgumentCaptor.forClass(ListYieldEligibleAccountsCommand.class);
         verify(useCase, times(2)).execute(pages.capture());
-        assertThat(pages.getAllValues().get(0).getAfterId()).isNull();
-        assertThat(pages.getAllValues().get(1).getAfterId()).isEqualTo(SECOND);
-        assertThat(pages.getAllValues().get(1).getYieldDate()).isEqualTo(YIELD_DATE);
+        assertThat(pages.getAllValues().get(0).afterId()).isNull();
+        assertThat(pages.getAllValues().get(1).afterId()).isEqualTo(SECOND);
+        assertThat(pages.getAllValues().get(1).yieldDate()).isEqualTo(YIELD_DATE);
     }
 
     @Test
     void shouldSaveTheLastIdHandedOutWhenUpdatingTheContext() {
         // given
-        when(useCase.execute(any(ListYieldEligibleAccountsCommand.class))).thenReturn(Arrays.asList(FIRST, SECOND));
+        when(useCase.execute(any(ListYieldEligibleAccountsCommand.class))).thenReturn(List.of(FIRST, SECOND));
         ExecutionContext context = new ExecutionContext();
         SavingsYieldAccountReader reader = openedReader(context);
         reader.read();
@@ -73,7 +73,7 @@ class SavingsYieldAccountReaderTest {
         // given a context saved by a run that failed after handing out SECOND
         ExecutionContext context = new ExecutionContext();
         context.putString(SavingsYieldAccountReader.LAST_READ_ID, SECOND.toString());
-        when(useCase.execute(any(ListYieldEligibleAccountsCommand.class))).thenReturn(Collections.singletonList(THIRD));
+        when(useCase.execute(any(ListYieldEligibleAccountsCommand.class))).thenReturn(List.of(THIRD));
         SavingsYieldAccountReader reader = openedReader(context);
 
         // when
@@ -84,7 +84,7 @@ class SavingsYieldAccountReaderTest {
         ArgumentCaptor<ListYieldEligibleAccountsCommand> page =
                 ArgumentCaptor.forClass(ListYieldEligibleAccountsCommand.class);
         verify(useCase).execute(page.capture());
-        assertThat(page.getValue().getAfterId()).isEqualTo(SECOND);
+        assertThat(page.getValue().afterId()).isEqualTo(SECOND);
     }
 
     @Test

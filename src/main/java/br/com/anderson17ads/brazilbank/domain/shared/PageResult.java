@@ -1,10 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.shared;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * One page of a larger result. Framework-free on purpose: the domain must not depend on Spring's Page.
@@ -16,14 +13,14 @@ public final class PageResult<T> {
     private final long totalElements;
 
     public PageResult(List<T> content, int page, int size, long totalElements) {
-        this.content = Collections.unmodifiableList(new ArrayList<>(content));
+        this.content = List.copyOf(content);
         this.page = page;
         this.size = size;
         this.totalElements = totalElements;
     }
 
     public <R> PageResult<R> map(Function<T, R> mapper) {
-        List<R> mapped = content.stream().map(mapper).collect(Collectors.toList());
+        List<R> mapped = content.stream().map(mapper).toList();
         return new PageResult<>(mapped, page, size, totalElements);
     }
 

@@ -34,7 +34,7 @@ public class NotifyTransferUseCaseAdapter implements NotifyTransferUseCase {
 
     @Override
     public void execute(NotifyTransferCommand command) {
-        Money amount = Money.of(command.getAmount());
+        Money amount = Money.of(command.amount());
 
         unitOfWork.execute(() -> {
             notifyOnce(command, amount);
@@ -47,13 +47,13 @@ public class NotifyTransferUseCaseAdapter implements NotifyTransferUseCase {
      * If two deliveries run at the same moment, the UNIQUE constraint refuses the second, which is then retried.
      */
     private void notifyOnce(NotifyTransferCommand command, Money amount) {
-        UUID transferId = command.getTransferId();
+        UUID transferId = command.transferId();
         if (notificationRepository.existsByTransferId(transferId)) {
             return;
         }
 
-        Account source = findAccount(command.getSourceAccountId());
-        Account target = findAccount(command.getTargetAccountId());
+        Account source = findAccount(command.sourceAccountId());
+        Account target = findAccount(command.targetAccountId());
         notificationRepository.save(notificationFactory.createTransferSent(transferId, source, target, amount));
         notificationRepository.save(notificationFactory.createTransferReceived(transferId, source, target, amount));
     }

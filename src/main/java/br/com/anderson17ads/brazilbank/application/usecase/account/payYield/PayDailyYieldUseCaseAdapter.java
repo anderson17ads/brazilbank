@@ -49,9 +49,9 @@ public class PayDailyYieldUseCaseAdapter implements PayDailyYieldUseCase {
      * waits, and a second payment for the same day finds the first one.
      */
     private Optional<Transaction> payOnce(PayDailyYieldCommand command) {
-        Account account = accountRepository.findByIdWithLock(command.getAccountId())
-                .orElseThrow(() -> new AccountNotFoundException(command.getAccountId()));
-        LocalDate yieldDate = command.getYieldDate();
+        Account account = accountRepository.findByIdWithLock(command.accountId())
+                .orElseThrow(() -> new AccountNotFoundException(command.accountId()));
+        LocalDate yieldDate = command.yieldDate();
 
         if (!account.earnsYieldOn(yieldDate)
                 || transactionRepository.existsYieldByAccountIdAndYieldDate(account.getId(), yieldDate)) {

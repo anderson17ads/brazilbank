@@ -21,7 +21,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
-- Lombok to reduce boilerplate code
+- Java records for commands, DTOs and messages; Lombok only in the JPA entities
 
 ---
 
@@ -33,7 +33,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **RabbitMQ**
 - **Redis** (cache)
 - **Spring Batch** (batch processing)
-- **Lombok**
+- **Lombok** (JPA entities)
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
 - **JUnit 6**, **Mockito** and **Testcontainers**

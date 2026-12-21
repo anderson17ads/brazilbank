@@ -14,7 +14,7 @@ class PageResultTest {
 
     @Test
     void shouldRoundTotalPagesUpWhenLastPageIsPartial() {
-        PageResult<String> page = new PageResult<>(Arrays.asList("a", "b"), 0, 20, 41);
+        PageResult<String> page = new PageResult<>(List.of("a", "b"), 0, 20, 41);
 
         assertThat(page.getTotalPages()).isEqualTo(3);
     }
@@ -29,7 +29,7 @@ class PageResultTest {
     @Test
     void shouldKeepPaginationDataWhenMappingContent() {
         // given
-        PageResult<Integer> page = new PageResult<>(Arrays.asList(1, 2), 3, 2, 8);
+        PageResult<Integer> page = new PageResult<>(List.of(1, 2), 3, 2, 8);
 
         // when
         PageResult<String> mapped = page.map(number -> "#" + number);

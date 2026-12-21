@@ -15,7 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
-import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -78,7 +78,7 @@ class JpaAccountRepositoryAdapterTest {
         entity.setNumber("0000000001-8");
         entity.setBalance(new BigDecimal("10.00"));
         when(jpaAccountRepository.findByCustomerId(eq(customerId), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(Collections.singletonList(entity), PageRequest.of(0, 2), 3));
+                .thenReturn(new PageImpl<>(List.of(entity), PageRequest.of(0, 2), 3));
 
         // when
         PageResult<Account> result = adapter.findByCustomerId(customerId, 0, 2);

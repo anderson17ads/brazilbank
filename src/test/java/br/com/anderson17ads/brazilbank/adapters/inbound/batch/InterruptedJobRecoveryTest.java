@@ -15,8 +15,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +39,7 @@ class InterruptedJobRecoveryTest {
     @BeforeEach
     void setUp() {
         recovery = new InterruptedJobRecovery(jobRepository, STALE_AFTER);
-        when(jobRepository.getJobNames()).thenReturn(Collections.singletonList(JOB));
+        when(jobRepository.getJobNames()).thenReturn(List.of(JOB));
     }
 
     @Test
@@ -121,7 +120,7 @@ class InterruptedJobRecoveryTest {
         execution.addStepExecution(step);
         step.setStatus(BatchStatus.STARTED);
         step.setLastUpdated(stepLastUpdated);
-        when(jobRepository.findRunningJobExecutions(JOB)).thenReturn(new HashSet<>(Arrays.asList(execution)));
+        when(jobRepository.findRunningJobExecutions(JOB)).thenReturn(new HashSet<>(List.of(execution)));
         return execution;
     }
 

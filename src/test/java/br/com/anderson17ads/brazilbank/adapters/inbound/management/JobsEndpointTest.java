@@ -65,10 +65,10 @@ class JobsEndpointTest {
         // then
         assertThat(response.getStatus()).isEqualTo(202);
         JobRunResponse body = (JobRunResponse) response.getBody();
-        assertThat(body.getJob()).isEqualTo(SavingsYieldJobLauncher.NAME);
-        assertThat(body.getDate()).isEqualTo(tenDaysAgo.toString());
-        assertThat(body.getExecutionId()).isEqualTo(EXECUTION_ID);
-        assertThat(body.getStatus()).isEqualTo("STARTING");
+        assertThat(body.job()).isEqualTo(SavingsYieldJobLauncher.NAME);
+        assertThat(body.date()).isEqualTo(tenDaysAgo.toString());
+        assertThat(body.executionId()).isEqualTo(EXECUTION_ID);
+        assertThat(body.status()).isEqualTo("STARTING");
         verify(savingsYieldJobLauncher, never()).launch(any());
     }
 
@@ -94,7 +94,7 @@ class JobsEndpointTest {
 
         // then the run was created by this call: still 202, with its id
         assertThat(response.getStatus()).isEqualTo(202);
-        assertThat(((JobRunResponse) response.getBody()).getExecutionId()).isEqualTo(EXECUTION_ID);
+        assertThat(((JobRunResponse) response.getBody()).executionId()).isEqualTo(EXECUTION_ID);
     }
 
     @Test
@@ -119,7 +119,7 @@ class JobsEndpointTest {
 
         // then
         assertThat(response.getStatus()).isEqualTo(202);
-        assertThat(((JobRunResponse) response.getBody()).getDate()).isEqualTo(TODAY.toString());
+        assertThat(((JobRunResponse) response.getBody()).date()).isEqualTo(TODAY.toString());
     }
 
     @Test
@@ -166,8 +166,8 @@ class JobsEndpointTest {
         // then the body still says what happened, without an id
         assertThat(response.getStatus()).isEqualTo(httpStatus);
         JobRunResponse body = (JobRunResponse) response.getBody();
-        assertThat(body.getStatus()).isEqualTo(reason.name());
-        assertThat(body.getExecutionId()).isNull();
+        assertThat(body.status()).isEqualTo(reason.name());
+        assertThat(body.executionId()).isNull();
     }
 
     @Test
@@ -186,11 +186,11 @@ class JobsEndpointTest {
         // then
         assertThat(response.getStatus()).isEqualTo(200);
         JobRunResponse body = (JobRunResponse) response.getBody();
-        assertThat(body.getDate()).isEqualTo("2026-12-10");
-        assertThat(body.getExecutionId()).isEqualTo(EXECUTION_ID);
-        assertThat(body.getStatus()).isEqualTo("COMPLETED");
-        assertThat(body.getStartedAt()).isNotNull();
-        assertThat(body.getEndedAt()).isNotNull();
+        assertThat(body.date()).isEqualTo("2026-12-10");
+        assertThat(body.executionId()).isEqualTo(EXECUTION_ID);
+        assertThat(body.status()).isEqualTo("COMPLETED");
+        assertThat(body.startedAt()).isNotNull();
+        assertThat(body.endedAt()).isNotNull();
     }
 
     @Test

@@ -77,11 +77,11 @@ class TransferControllerTest {
 
         ArgumentCaptor<CreateTransferCommand> command = ArgumentCaptor.forClass(CreateTransferCommand.class);
         verify(createTransferUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
-        assertThat(command.getValue().getSourceAccountId()).isEqualTo(SOURCE_ID);
-        assertThat(command.getValue().getTargetAccountId()).isEqualTo(TARGET_ID);
-        assertThat(command.getValue().getAmount()).isEqualByComparingTo("25.00");
-        assertThat(command.getValue().getIdempotencyKey()).isEqualTo(KEY);
+        assertThat(command.getValue().customerId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().sourceAccountId()).isEqualTo(SOURCE_ID);
+        assertThat(command.getValue().targetAccountId()).isEqualTo(TARGET_ID);
+        assertThat(command.getValue().amount()).isEqualByComparingTo("25.00");
+        assertThat(command.getValue().idempotencyKey()).isEqualTo(KEY);
     }
 
     @Test
@@ -167,8 +167,8 @@ class TransferControllerTest {
 
         ArgumentCaptor<FindByIdTransferCommand> command = ArgumentCaptor.forClass(FindByIdTransferCommand.class);
         verify(findByIdTransferUseCase).execute(command.capture());
-        assertThat(command.getValue().getCustomerId()).isEqualTo(LoggedInCustomer.ID);
-        assertThat(command.getValue().getTransferId()).isEqualTo(transferId);
+        assertThat(command.getValue().customerId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().transferId()).isEqualTo(transferId);
     }
 
     @Test

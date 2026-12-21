@@ -38,11 +38,7 @@ class TransferNotificationListenerTest {
 
     @BeforeEach
     void setUp() {
-        message = new TransferCompletedMessage();
-        message.setTransferId(TRANSFER_ID);
-        message.setSourceAccountId(UUID.randomUUID());
-        message.setTargetAccountId(UUID.randomUUID());
-        message.setAmount(new BigDecimal("25.00"));
+        message = new TransferCompletedMessage(TRANSFER_ID, UUID.randomUUID(), UUID.randomUUID(), new BigDecimal("25.00"));
     }
 
     @Test
@@ -53,7 +49,7 @@ class TransferNotificationListenerTest {
         // then
         ArgumentCaptor<NotifyTransferCommand> command = ArgumentCaptor.forClass(NotifyTransferCommand.class);
         verify(notifyTransferUseCase).execute(command.capture());
-        assertThat(command.getValue().getTransferId()).isEqualTo(TRANSFER_ID);
+        assertThat(command.getValue().transferId()).isEqualTo(TRANSFER_ID);
     }
 
     @Test

@@ -14,6 +14,6 @@ public class ListAccountUseCaseAdapter implements ListAccountUseCase {
 
     @Override
     public PageResult<Account> execute(ListAccountCommand command) {
-        return accountRepository.findByCustomerId(command.getCustomerId(), command.getPage(), command.getSize());
+        return accountRepository.findByCustomerId(command.customerId(), command.page(), command.size());
     }
 }

@@ -39,10 +39,10 @@ public class WithdrawAccountUseCaseAdapter implements WithdrawAccountUseCase {
     @Override
     public Transaction execute(WithdrawAccountCommand command) {
         // Converted before opening the transaction: an invalid amount fails without locking the account.
-        Money amount = Money.of(command.getAmount());
-        checkAccountOwnerPolicy.validate(command.getAccountId(), command.getCustomerId());
+        Money amount = Money.of(command.amount());
+        checkAccountOwnerPolicy.validate(command.accountId(), command.customerId());
 
-        return unitOfWork.execute(() -> withdrawOnce(command.getAccountId(), amount, command.getIdempotencyKey()));
+        return unitOfWork.execute(() -> withdrawOnce(command.accountId(), amount, command.idempotencyKey()));
     }
 
     /**

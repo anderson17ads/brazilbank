@@ -52,8 +52,8 @@ public class LoginUseCaseAdapter implements LoginUseCase {
      */
     @Override
     public AccessToken execute(LoginCommand command) {
-        Email email = Email.of(command.getEmail());
-        return unitOfWork.execute(() -> attempt(email, command.getPassword())).tokenOrThrow();
+        Email email = Email.of(command.email());
+        return unitOfWork.execute(() -> attempt(email, command.password())).tokenOrThrow();
     }
 
     /**
@@ -68,7 +68,7 @@ public class LoginUseCaseAdapter implements LoginUseCase {
         }
 
         Optional<UUID> customerId = checkPassword(email, password);
-        if (!customerId.isPresent()) {
+        if (customerId.isEmpty()) {
             attempts.registerFailureAt(now);
             loginAttemptsRepository.save(attempts);
             return LoginOutcome.invalid();
@@ -89,7 +89,7 @@ public class LoginUseCaseAdapter implements LoginUseCase {
         String hash = credential.map(Credential::getPasswordHash).orElse(decoyHash);
 
         boolean passwordMatches = passwordHasher.matches(password, hash);
-        if (!credential.isPresent() || !passwordMatches) {
+        if (credential.isEmpty() || !passwordMatches) {
             return Optional.empty();
         }
         return Optional.of(credential.get().getCustomerId());

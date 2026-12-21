@@ -9,7 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,7 +29,7 @@ class ListYieldEligibleAccountsUseCaseAdapterTest {
         // given
         LocalDate yieldDate = LocalDate.of(2026, 12, 17);
         UUID afterId = UUID.randomUUID();
-        List<UUID> page = Arrays.asList(UUID.randomUUID(), UUID.randomUUID());
+        List<UUID> page = List.of(UUID.randomUUID(), UUID.randomUUID());
         when(accountRepository.findYieldEligibleIds(yieldDate, afterId, 2)).thenReturn(page);
 
         // when

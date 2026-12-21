@@ -224,7 +224,7 @@ Ordem pensada para aprender um conceito novo a cada etapa:
    - ~~Etapa 1: Java 17 no Spring Boot 2.7.~~ Feito.
    - ~~Etapa 2: Spring Boot 3.5 (`jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5).~~ Feito.
    - ~~Etapa 3: Spring Boot 4.2 + Java 25 (Spring Framework 7, Hibernate 7, Jackson 3, Gradle 9).~~ Feito.
-   - Etapa 4: fechamento (vulnerabilidades aceitas, regras do `CLAUDE.md`, monitoramento).
+   - ~~Etapa 4: fechamento (vulnerabilidades aceitas, regras do `CLAUDE.md`, monitoramento).~~ Feito.
 
 ## Débitos técnicos conhecidos
 
@@ -250,7 +250,8 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 
 ## Decisões de arquitetura (ADR resumido)
 
-- **Migração para Java 25 + Spring Boot 4.2 (dezembro de 2026)**: o projeto nasceu em Java 8 + Spring Boot 2.7 de propósito, por ser comum em empresas com sistemas legados. A verificação de vulnerabilidades no CI mostrou o custo: 49 CVEs sem correção para Java 8, com correção só nas linhas que exigem Java 17+. A migração é feita em etapas (Java 17 no Boot 2.7, Boot 3.5, Boot 4.2 + Java 25), cada uma com o build verde e o seu capítulo em `docs/migration/`. Java 25 por ser o último LTS (suporte até 2033); Boot 4.2 por ter correções gratuitas até o fim de 2027. Até a etapa 4 (fechamento), as regras do Java 8 do `CLAUDE.md` continuam valendo. Resultado da etapa 3: nenhuma vulnerabilidade conhecida nas dependências.
+- **Migração para Java 25 + Spring Boot 4.2 (dezembro de 2026)**: o projeto nasceu em Java 8 + Spring Boot 2.7 de propósito, por ser comum em empresas com sistemas legados. A verificação de vulnerabilidades no CI mostrou o custo: 49 CVEs sem correção para Java 8, com correção só nas linhas que exigem Java 17+. A migração é feita em etapas (Java 17 no Boot 2.7, Boot 3.5, Boot 4.2 + Java 25), cada uma com o build verde e o seu capítulo em `docs/migration/`. Java 25 por ser o último LTS (suporte até 2033); Boot 4.2 por ter correções gratuitas até o fim de 2027. Concluída na etapa 4: nenhuma vulnerabilidade conhecida nas dependências, e o código usa os recursos do Java 25 descritos no `CLAUDE.md`.
+- **`record` para o que só transporta valores, classe para o que tem regra**: Commands, DTOs, mensagens e o valor do cache são `record` (menos código, `equals` e `toString` de graça). Entidades e Value Objects continuam classes: o construtor de um `record` é sempre público, e eles precisam de construtor privado, fábricas com nome ou dois construtores. Como o `toString()` de um `record` mostra tudo, os que têm senha, token, CPF ou e-mail escrevem o próprio, e um teste (`SensitiveRecordToStringTest`) confere todos os records sozinho.
 - **Beans registrados manualmente em `infrastructure/config`**: mantém `domain` e `application` livres de anotações Spring.
 - **Uma interface por caso de uso**: favorece ISP e facilita mock nos testes do controller.
 - **Policies como classes separadas**: cada regra é testável isoladamente e reutilizável entre use cases.

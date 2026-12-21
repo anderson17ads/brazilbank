@@ -13,8 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +40,7 @@ class JpaTransactionRepositoryAdapterTest {
         JpaTransactionEntity first = entity();
         JpaTransactionEntity second = entity();
         when(jpaTransactionRepository.findNewest(ACCOUNT_ID.toString(), 3))
-                .thenReturn(Arrays.asList(first, second, entity()));
+                .thenReturn(List.of(first, second, entity()));
 
         // when
         CursorPage<Transaction> page = adapter.findByAccountId(ACCOUNT_ID, 2);
@@ -57,7 +56,7 @@ class JpaTransactionRepositoryAdapterTest {
         PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 7, 5, 123456000), UUID.randomUUID());
         when(jpaTransactionRepository.findOlderThan(
                 ACCOUNT_ID.toString(), cursor.getCreatedAt(), cursor.getId().toString(), 6
-        )).thenReturn(Collections.singletonList(entity()));
+        )).thenReturn(List.of(entity()));
 
         // when
         CursorPage<Transaction> page = adapter.findByAccountIdAfter(ACCOUNT_ID, cursor, 5);

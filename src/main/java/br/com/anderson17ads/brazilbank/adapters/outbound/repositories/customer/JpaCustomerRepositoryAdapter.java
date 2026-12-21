@@ -45,8 +45,8 @@ public class JpaCustomerRepositoryAdapter implements CustomerRepository {
 
     private static boolean violates(DataIntegrityViolationException e, String constraintName) {
         for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException) {
-                return constraintName.equals(((ConstraintViolationException) cause).getConstraintName());
+            if (cause instanceof ConstraintViolationException violation) {
+                return constraintName.equals(violation.getConstraintName());
             }
         }
         return false;

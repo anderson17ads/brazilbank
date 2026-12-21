@@ -26,9 +26,9 @@ public class CloseAccountUseCaseAdapter implements CloseAccountUseCase {
 
     @Override
     public void execute(CloseAccountCommand command) {
-        checkAccountOwnerPolicy.validate(command.getAccountId(), command.getCustomerId());
+        checkAccountOwnerPolicy.validate(command.accountId(), command.customerId());
 
-        unitOfWork.execute(() -> close(command.getAccountId()));
+        unitOfWork.execute(() -> close(command.accountId()));
     }
 
     private Account close(UUID accountId) {

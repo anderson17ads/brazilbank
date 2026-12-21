@@ -31,7 +31,7 @@ public class RabbitMessagePublisherAdapter implements MessagePublisher {
     public void publish(List<OutboxMessage> messages) {
         rabbitTemplate.invoke(operations -> {
             messages.forEach(message -> outboxTracing.sendInTraceOf(
-                    message, () -> operations.send(EXCHANGE, message.getType(), toAmqpMessage(message))
+                    message, () -> operations.send(EXCHANGE, message.type(), toAmqpMessage(message))
             ));
             operations.waitForConfirmsOrDie(CONFIRM_TIMEOUT_MILLIS);
             return null;
@@ -40,9 +40,9 @@ public class RabbitMessagePublisherAdapter implements MessagePublisher {
 
     private static Message toAmqpMessage(OutboxMessage message) {
         return MessageBuilder
-                .withBody(message.getPayload().getBytes(StandardCharsets.UTF_8))
+                .withBody(message.payload().getBytes(StandardCharsets.UTF_8))
                 .setContentType(MessageProperties.CONTENT_TYPE_JSON)
-                .setMessageId(message.getId().toString())
+                .setMessageId(message.id().toString())
                 .build();
     }
 }

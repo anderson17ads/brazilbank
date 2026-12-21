@@ -16,8 +16,10 @@ import java.util.UUID;
  * the rows already in order and stops after the limit, without sorting or counting.
  */
 public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEntity, UUID> {
-    @NativeQuery("SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
+    @NativeQuery("""
+            SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid)
+            ORDER BY created_at DESC, id DESC LIMIT :limit
+            """)
     List<JpaTransactionEntity> findNewest(@Param("accountId") String accountId, @Param("limit") int limit);
 
     /**
@@ -25,9 +27,11 @@ public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEn
      * same instant with a smaller id. Written this way, PostgreSQL jumps straight to that point of the index.
      * Native SQL because JPQL has no such comparison; the ids go as text with CAST, the type PostgreSQL compares.
      */
-    @NativeQuery("SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
-                    + "AND (created_at, id) < (:createdAt, CAST(:id AS uuid)) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
+    @NativeQuery("""
+            SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid)
+            AND (created_at, id) < (:createdAt, CAST(:id AS uuid))
+            ORDER BY created_at DESC, id DESC LIMIT :limit
+            """)
     List<JpaTransactionEntity> findOlderThan(
             @Param("accountId") String accountId,
             @Param("createdAt") LocalDateTime createdAt,

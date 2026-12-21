@@ -23,15 +23,15 @@ public class OutboundCustomerMapper {
 
     public static Customer toDomain(CachedCustomer cached) {
         return new Customer(
-                cached.getId(),
-                cached.getName(),
-                Email.restore(cached.getEmail()),
-                Document.restore(cached.getDocument()),
-                cached.getPhone(),
-                cached.getBirthDate(),
-                cached.getCreatedAt(),
-                cached.getUpdatedAt(),
-                cached.getDeletedAt()
+                cached.id(),
+                cached.name(),
+                Email.restore(cached.email()),
+                Document.restore(cached.document()),
+                cached.phone(),
+                cached.birthDate(),
+                cached.createdAt(),
+                cached.updatedAt(),
+                cached.deletedAt()
         );
     }
 }

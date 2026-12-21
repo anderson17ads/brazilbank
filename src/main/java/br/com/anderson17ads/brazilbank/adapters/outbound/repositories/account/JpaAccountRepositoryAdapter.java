@@ -15,7 +15,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class JpaAccountRepositoryAdapter implements AccountRepository {
     static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
@@ -51,7 +50,7 @@ public class JpaAccountRepositoryAdapter implements AccountRepository {
         List<Account> content = result.getContent()
                 .stream()
                 .map(OutboundAccountMapper::toDomain)
-                .collect(Collectors.toList());
+                .toList();
 
         return new PageResult<>(content, page, size, result.getTotalElements());
     }

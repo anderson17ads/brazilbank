@@ -15,17 +15,16 @@ public class InboundAccountMapper {
             return null;
         }
 
-        AccountResponse response = new AccountResponse();
-        response.setId(account.getId());
-        response.setNumber(account.getNumber().getValue());
-        response.setBalance(account.getBalance().getAmount());
-        response.setCustomerId(account.getCustomerId());
-        response.setType(account.getType());
-        response.setCreatedAt(account.getCreatedAt());
-        response.setUpdatedAt(account.getUpdatedAt());
-        response.setDeletedAt(account.getDeletedAt());
-
-        return response;
+        return new AccountResponse(
+                account.getId(),
+                account.getNumber().getValue(),
+                account.getBalance().getAmount(),
+                account.getCustomerId(),
+                account.getType(),
+                account.getCreatedAt(),
+                account.getUpdatedAt(),
+                account.getDeletedAt()
+        );
     }
 
     public static ListAccountCommand toListCommand(UUID customerId, int page, int size) {
@@ -38,9 +37,9 @@ public class InboundAccountMapper {
 
     public static CreateAccountCommand toCommand(UUID customerId, AccountRequest request) {
         return new CreateAccountCommand(
-                request.getBalance(),
+                request.balance(),
                 customerId,
-                request.getType()
+                request.type()
         );
     }
 }

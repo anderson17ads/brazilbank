@@ -68,10 +68,10 @@ public final class AccountNumber {
         if (this == other) {
             return true;
         }
-        if (!(other instanceof AccountNumber)) {
+        if (!(other instanceof AccountNumber that)) {
             return false;
         }
-        return this.value.equals(((AccountNumber) other).value);
+        return this.value.equals(that.value);
     }
 
     @Override

@@ -48,14 +48,14 @@ public class CreateTransferUseCaseAdapter implements CreateTransferUseCase {
     @Override
     public Transfer execute(CreateTransferCommand command) {
         Transfer transfer = new Transfer(
-                command.getSourceAccountId(),
-                command.getTargetAccountId(),
-                Money.of(command.getAmount()),
-                command.getIdempotencyKey()
+                command.sourceAccountId(),
+                command.targetAccountId(),
+                Money.of(command.amount()),
+                command.idempotencyKey()
         );
 
         // Only the source must belong to the customer: money can be sent to anyone.
-        checkAccountOwnerPolicy.validate(transfer.getSourceAccountId(), command.getCustomerId());
+        checkAccountOwnerPolicy.validate(transfer.getSourceAccountId(), command.customerId());
 
         return unitOfWork.execute(() -> transferOnce(transfer));
     }

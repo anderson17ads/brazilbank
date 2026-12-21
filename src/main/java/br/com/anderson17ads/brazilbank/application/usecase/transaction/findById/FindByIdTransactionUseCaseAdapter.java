@@ -20,10 +20,10 @@ public class FindByIdTransactionUseCaseAdapter implements FindByIdTransactionUse
 
     @Override
     public Transaction execute(FindByIdTransactionCommand command) {
-        checkAccountOwnerPolicy.validate(command.getAccountId(), command.getCustomerId());
+        checkAccountOwnerPolicy.validate(command.accountId(), command.customerId());
 
         // Searching by id AND account: a transaction of another account is reported as not found.
-        return transactionRepository.findByIdAndAccountId(command.getTransactionId(), command.getAccountId())
-                .orElseThrow(() -> new TransactionNotFoundException(command.getAccountId(), command.getTransactionId()));
+        return transactionRepository.findByIdAndAccountId(command.transactionId(), command.accountId())
+                .orElseThrow(() -> new TransactionNotFoundException(command.accountId(), command.transactionId()));
     }
 }

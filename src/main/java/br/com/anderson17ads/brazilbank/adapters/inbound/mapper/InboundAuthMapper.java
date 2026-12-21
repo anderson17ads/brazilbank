@@ -13,18 +13,18 @@ public class InboundAuthMapper {
     private static final String BEARER = "Bearer";
 
     public static LoginCommand toCommand(LoginRequest request) {
-        return new LoginCommand(request.getEmail(), request.getPassword());
+        return new LoginCommand(request.email(), request.password());
     }
 
     public static ChangePasswordCommand toCommand(UUID customerId, ChangePasswordRequest request) {
-        return new ChangePasswordCommand(customerId, request.getCurrentPassword(), request.getNewPassword());
+        return new ChangePasswordCommand(customerId, request.currentPassword(), request.newPassword());
     }
 
     public static LoginResponse toResponse(AccessToken token) {
-        LoginResponse response = new LoginResponse();
-        response.setAccessToken(token.getValue());
-        response.setTokenType(BEARER);
-        response.setExpiresIn(token.getExpiration().getSeconds());
-        return response;
+        return new LoginResponse(
+                token.value(),
+                BEARER,
+                token.expiration().getSeconds()
+        );
     }
 }

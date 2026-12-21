@@ -51,12 +51,12 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
      */
     @Override
     public void execute(ChangePasswordCommand command) {
-        Password newPassword = Password.of(command.getNewPassword());
-        Customer customer = customerRepository.findById(command.getCustomerId())
-                .orElseThrow(() -> new CustomerNotFoundException(command.getCustomerId()));
+        Password newPassword = Password.of(command.newPassword());
+        Customer customer = customerRepository.findById(command.customerId())
+                .orElseThrow(() -> new CustomerNotFoundException(command.customerId()));
 
         Optional<DomainException> refusal = unitOfWork.execute(
-                () -> change(customer, command.getCurrentPassword(), newPassword)
+                () -> change(customer, command.currentPassword(), newPassword)
         );
         if (refusal.isPresent()) {
             throw refusal.get();
@@ -78,7 +78,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
         }
 
         Optional<Credential> credential = credentialRepository.findByCustomerId(customer.getId());
-        if (!credential.isPresent() || !passwordHasher.matches(currentPassword, credential.get().getPasswordHash())) {
+        if (credential.isEmpty() || !passwordHasher.matches(currentPassword, credential.get().getPasswordHash())) {
             attempts.registerFailureAt(now);
             loginAttemptsRepository.save(attempts);
             return Optional.of(new WrongCurrentPasswordException());

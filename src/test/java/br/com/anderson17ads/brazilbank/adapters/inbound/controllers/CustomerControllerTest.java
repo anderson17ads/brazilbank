@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,8 +96,8 @@ class CustomerControllerTest {
 
         ArgumentCaptor<FindByIdCustomerCommand> command = ArgumentCaptor.forClass(FindByIdCustomerCommand.class);
         verify(findByIdCustomerUseCase).execute(command.capture());
-        assertThat(command.getValue().getRequesterId()).isEqualTo(LoggedInCustomer.ID);
-        assertThat(command.getValue().getCustomerId()).isEqualTo(id);
+        assertThat(command.getValue().requesterId()).isEqualTo(LoggedInCustomer.ID);
+        assertThat(command.getValue().customerId()).isEqualTo(id);
     }
 
     @Test
@@ -238,7 +238,7 @@ class CustomerControllerTest {
         );
         PageCursor previous = PageCursor.of(LocalDateTime.of(2025, 9, 30, 2, 0), UUID.randomUUID());
         when(listNotificationUseCase.execute(any(ListNotificationCommand.class)))
-                .thenReturn(new CursorPage<>(Collections.singletonList(notification), true));
+                .thenReturn(new CursorPage<>(List.of(notification), true));
 
         // when / then
         mockMvc.perform(get("/customers/{id}/notifications", customerId)

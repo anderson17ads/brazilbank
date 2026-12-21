@@ -113,7 +113,7 @@ abstract class IntegrationTest {
      * An HTTP client that sends the token of the customer in every request.
      */
     protected TestRestTemplate loggedInAs(UUID customerId) {
-        return clientWithToken(accessTokenIssuer.issue(customerId).getValue());
+        return clientWithToken(accessTokenIssuer.issue(customerId).value());
     }
 
     protected TestRestTemplate clientWithToken(String token) {

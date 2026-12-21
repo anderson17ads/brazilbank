@@ -32,7 +32,7 @@ public final class Document {
      * Creates a document from user input, with or without punctuation, validating its check digits.
      */
     public static Document of(String value) {
-        if (value == null || value.trim().isEmpty()) {
+        if (value == null || value.isBlank()) {
             throw new InvalidCustomerException("Customer document is required");
         }
         String trimmed = value.trim();
@@ -83,10 +83,10 @@ public final class Document {
         if (this == other) {
             return true;
         }
-        if (!(other instanceof Document)) {
+        if (!(other instanceof Document that)) {
             return false;
         }
-        return this.value.equals(((Document) other).value);
+        return this.value.equals(that.value);
     }
 
     @Override

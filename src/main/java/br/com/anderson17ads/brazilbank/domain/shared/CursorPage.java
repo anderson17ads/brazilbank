@@ -1,11 +1,8 @@
 package br.com.anderson17ads.brazilbank.domain.shared;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * One page of a result read "after item X" (keyset pagination), instead of "skip N items" (offset).
@@ -17,7 +14,7 @@ public final class CursorPage<T> {
     private final boolean hasNext;
 
     public CursorPage(List<T> content, boolean hasNext) {
-        this.content = Collections.unmodifiableList(new ArrayList<>(content));
+        this.content = List.copyOf(content);
         this.hasNext = hasNext;
     }
 
@@ -31,7 +28,7 @@ public final class CursorPage<T> {
     }
 
     public <R> CursorPage<R> map(Function<T, R> mapper) {
-        return new CursorPage<>(content.stream().map(mapper).collect(Collectors.toList()), hasNext);
+        return new CursorPage<>(content.stream().map(mapper).toList(), hasNext);
     }
 
     public List<T> getContent() {

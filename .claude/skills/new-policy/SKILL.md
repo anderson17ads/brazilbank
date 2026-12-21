@@ -27,4 +27,4 @@ Referências: `domain/account/policy/MaxAccountsPerCustomerPolicy.java`, `infras
 5. Teste em `src/test/java/.../domain/<modulo>/policy/<Descricao>PolicyTest.java` cobrindo: caso válido, caso inválido e o **limite** (ex.: exatamente 3 contas).
 6. Registrar a regra em `docs/project-context.md` (seção "Domínio atual").
 
-Java 8: sem `var`, `List.of`, `Optional.isEmpty()`. `./gradlew build` deve passar.
+Siga a seção "Recursos do Java 25 no projeto" do `CLAUDE.md`. `./gradlew build` deve passar.

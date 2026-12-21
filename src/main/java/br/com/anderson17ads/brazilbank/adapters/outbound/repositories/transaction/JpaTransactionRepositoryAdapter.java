@@ -11,7 +11,6 @@ import java.util.List;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     private final JpaTransactionRepository jpaTransactionRepository;
@@ -44,7 +43,7 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     private static CursorPage<Transaction> toPage(List<JpaTransactionEntity> rows, int size) {
         List<Transaction> transactions = rows.stream()
                 .map(OutboundTransactionMapper::toDomain)
-                .collect(Collectors.toList());
+                .toList();
         return CursorPage.fromOneMoreThan(transactions, size);
     }
 
