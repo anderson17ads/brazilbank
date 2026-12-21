@@ -2,8 +2,8 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.transacti
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransactionEntity;
 import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
-import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class JpaTransactionRepositoryAdapterTest {
     @Test
     void shouldReadOlderThanTheCursorWhenOneIsGiven() {
         // given
-        TransactionCursor cursor = TransactionCursor.of(LocalDateTime.of(2025, 9, 30, 1, 7, 5, 123456000), UUID.randomUUID());
+        PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 7, 5, 123456000), UUID.randomUUID());
         when(jpaTransactionRepository.findOlderThan(
                 ACCOUNT_ID.toString(), cursor.getCreatedAt(), cursor.getId().toString(), 6
         )).thenReturn(Collections.singletonList(entity()));

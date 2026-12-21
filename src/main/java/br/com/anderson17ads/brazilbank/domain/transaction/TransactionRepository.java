@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.transaction;
 
 import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -23,5 +24,5 @@ public interface TransactionRepository {
      * The page of the statement that comes after the cursor: the transactions older than it.
      * As fast for the thousandth page as for the first, since the database starts reading right at the cursor.
      */
-    CursorPage<Transaction> findByAccountIdAfter(UUID accountId, TransactionCursor after, int size);
+    CursorPage<Transaction> findByAccountIdAfter(UUID accountId, PageCursor after, int size);
 }

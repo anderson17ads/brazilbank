@@ -4,18 +4,14 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaNotificatio
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundNotificationMapper;
 import br.com.anderson17ads.brazilbank.domain.notification.Notification;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationRepository;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class JpaNotificationRepositoryAdapter implements NotificationRepository {
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
-
     private final JpaNotificationRepository jpaNotificationRepository;
 
     public JpaNotificationRepositoryAdapter(JpaNotificationRepository jpaNotificationRepository) {
@@ -35,17 +31,24 @@ public class JpaNotificationRepositoryAdapter implements NotificationRepository 
     }
 
     @Override
-    public PageResult<Notification> findByCustomerId(UUID customerId, int page, int size) {
-        Page<JpaNotificationEntity> result = jpaNotificationRepository.findByCustomerId(
-                customerId,
-                PageRequest.of(page, size, NEWEST_FIRST)
-        );
+    public CursorPage<Notification> findByCustomerId(UUID customerId, int size) {
+        return toPage(jpaNotificationRepository.findNewest(customerId.toString(), size + 1), size);
+    }
 
-        List<Notification> content = result.getContent()
-                .stream()
+    @Override
+    public CursorPage<Notification> findByCustomerIdAfter(UUID customerId, PageCursor after, int size) {
+        return toPage(jpaNotificationRepository.findOlderThan(
+                customerId.toString(), after.getCreatedAt(), after.getId().toString(), size + 1
+        ), size);
+    }
+
+    /**
+     * Asks for one row more than the page: if it comes, there is a next page.
+     */
+    private static CursorPage<Notification> toPage(List<JpaNotificationEntity> rows, int size) {
+        List<Notification> notifications = rows.stream()
                 .map(OutboundNotificationMapper::toDomain)
                 .collect(Collectors.toList());
-
-        return new PageResult<>(content, page, size, result.getTotalElements());
+        return CursorPage.fromOneMoreThan(notifications, size);
     }
 }

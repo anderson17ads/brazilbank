@@ -3,8 +3,8 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.transacti
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransactionEntity;
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundTransactionMapper;
 import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
-import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 
 import java.util.List;
@@ -32,7 +32,7 @@ public class JpaTransactionRepositoryAdapter implements TransactionRepository {
     }
 
     @Override
-    public CursorPage<Transaction> findByAccountIdAfter(UUID accountId, TransactionCursor after, int size) {
+    public CursorPage<Transaction> findByAccountIdAfter(UUID accountId, PageCursor after, int size) {
         return toPage(jpaTransactionRepository.findOlderThan(
                 accountId.toString(), after.getCreatedAt(), after.getId().toString(), size + 1
         ), size);

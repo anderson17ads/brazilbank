@@ -1,20 +1,22 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.PageCursorCodec;
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
+import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.notification.ListNotificationCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
-import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
-import br.com.anderson17ads.brazilbank.application.command.customer.FindByIdCustomerCommand;
 import br.com.anderson17ads.brazilbank.domain.customer.Document;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
-import br.com.anderson17ads.brazilbank.domain.notification.Notification;
-import br.com.anderson17ads.brazilbank.domain.notification.NotificationType;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerAlreadyExistsException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.InvalidCustomerException;
+import br.com.anderson17ads.brazilbank.domain.notification.Notification;
+import br.com.anderson17ads.brazilbank.domain.notification.NotificationType;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -226,20 +228,21 @@ class CustomerControllerTest {
     }
 
     @Test
-    void shouldReturnPageOfNotificationsWhenCustomerExists() throws Exception {
+    void shouldReturnPageOfNotificationsWithTheCursorOfTheNextWhenCustomerExists() throws Exception {
         // given
         UUID customerId = UUID.randomUUID();
         UUID transferId = UUID.randomUUID();
-        when(listNotificationUseCase.execute(any(ListNotificationCommand.class))).thenReturn(new PageResult<>(
-                Collections.singletonList(new Notification(
-                        UUID.randomUUID(), customerId, transferId, NotificationType.TRANSFER_RECEIVED,
-                        "You received R$ 25.00 from account 0000000001-8", LocalDateTime.of(2025, 9, 30, 1, 7, 5)
-                )),
-                1, 5, 6
-        ));
+        Notification notification = new Notification(
+                UUID.randomUUID(), customerId, transferId, NotificationType.TRANSFER_RECEIVED,
+                "You received R$ 25.00 from account 0000000001-8", LocalDateTime.of(2025, 9, 30, 1, 7, 5)
+        );
+        PageCursor previous = PageCursor.of(LocalDateTime.of(2025, 9, 30, 2, 0), UUID.randomUUID());
+        when(listNotificationUseCase.execute(any(ListNotificationCommand.class)))
+                .thenReturn(new CursorPage<>(Collections.singletonList(notification), true));
 
         // when / then
-        mockMvc.perform(get("/customers/{id}/notifications", customerId).param("page", "1").param("size", "5"))
+        mockMvc.perform(get("/customers/{id}/notifications", customerId)
+                        .param("cursor", PageCursorCodec.encode(previous)).param("size", "5"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(1)))
                 .andExpect(jsonPath("$.content[0].customer_id").value(customerId.toString()))
@@ -247,13 +250,16 @@ class CustomerControllerTest {
                 .andExpect(jsonPath("$.content[0].message").value("You received R$ 25.00 from account 0000000001-8"))
                 .andExpect(jsonPath("$.content[0].transfer_id").value(transferId.toString()))
                 .andExpect(jsonPath("$.content[0].created_at").value("2025-09-30 01:07:05"))
-                .andExpect(jsonPath("$.total_pages").value(2));
+                .andExpect(jsonPath("$.next_cursor").value(PageCursorCodec.encode(
+                        PageCursor.of(notification.getCreatedAt(), notification.getId())
+                )))
+                .andExpect(jsonPath("$.total_pages").doesNotExist());
 
         ArgumentCaptor<ListNotificationCommand> command = ArgumentCaptor.forClass(ListNotificationCommand.class);
         verify(listNotificationUseCase).execute(command.capture());
         assertThat(command.getValue().getRequesterId()).isEqualTo(LoggedInCustomer.ID);
         assertThat(command.getValue().getCustomerId()).isEqualTo(customerId);
-        assertThat(command.getValue().getPage()).isEqualTo(1);
+        assertThat(command.getValue().getAfter()).contains(previous);
         assertThat(command.getValue().getSize()).isEqualTo(5);
     }
 
@@ -279,12 +285,12 @@ class CustomerControllerTest {
     }
 
     @Test
-    void shouldReturnBadRequestWhenNotificationPageIsNegative() throws Exception {
+    void shouldReturnBadRequestWhenTheNotificationCursorWasNotMadeByTheApi() throws Exception {
         // when / then
-        mockMvc.perform(get("/customers/{id}/notifications", UUID.randomUUID()).param("page", "-1"))
+        mockMvc.perform(get("/customers/{id}/notifications", UUID.randomUUID()).param("cursor", "made-up"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors[0].field").value("page"))
-                .andExpect(jsonPath("$.errors[0].message").value("Page must be zero or greater"));
+                .andExpect(jsonPath("$.message").value(
+                        "Invalid cursor: send back the next_cursor of the previous page, unchanged."));
 
         verify(listNotificationUseCase, never()).execute(any());
     }

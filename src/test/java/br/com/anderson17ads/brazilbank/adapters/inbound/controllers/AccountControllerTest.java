@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.PageCursorCodec;
 import br.com.anderson17ads.brazilbank.application.command.account.CloseAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.CreateAccountCommand;
 import br.com.anderson17ads.brazilbank.application.command.account.DepositAccountCommand;
@@ -23,13 +24,12 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundE
 import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBalanceException;
 import br.com.anderson17ads.brazilbank.domain.account.exception.MaxAccountsPerCustomerExceededException;
 import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoundException;
-import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.Money;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import br.com.anderson17ads.brazilbank.domain.shared.exception.InvalidAmountException;
-import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.TransactionCursorCodec;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
-import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionType;
 import br.com.anderson17ads.brazilbank.domain.transaction.exception.TransactionNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -431,7 +431,7 @@ class AccountControllerTest {
                 .andExpect(jsonPath("$.content[0].type").value("WITHDRAWAL"))
                 .andExpect(jsonPath("$.content[1].type").value("DEPOSIT"))
                 .andExpect(jsonPath("$.size").value(20))
-                .andExpect(jsonPath("$.next_cursor").value(TransactionCursorCodec.encode(TransactionCursor.after(oldest))))
+                .andExpect(jsonPath("$.next_cursor").value(PageCursorCodec.encode(PageCursor.of(oldest.getCreatedAt(), oldest.getId()))))
                 .andExpect(jsonPath("$.page").doesNotExist())
                 .andExpect(jsonPath("$.total_elements").doesNotExist());
 
@@ -446,13 +446,13 @@ class AccountControllerTest {
     @Test
     void shouldReadAfterTheCursorWhenOneIsGiven() throws Exception {
         // given
-        TransactionCursor cursor = TransactionCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0, 0, 123456000), UUID.randomUUID());
+        PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0, 0, 123456000), UUID.randomUUID());
         when(listTransactionUseCase.execute(any(ListTransactionCommand.class)))
                 .thenReturn(new CursorPage<>(Collections.<Transaction>emptyList(), false));
 
         // when / then: the last page has no next cursor
         mockMvc.perform(get("/accounts/{id}/transactions", ACCOUNT_ID)
-                        .param("cursor", TransactionCursorCodec.encode(cursor)).param("size", "50"))
+                        .param("cursor", PageCursorCodec.encode(cursor)).param("size", "50"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.next_cursor").value(nullValue()));
 

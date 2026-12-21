@@ -5,13 +5,15 @@ import br.com.anderson17ads.brazilbank.domain.customer.exception.CustomerNotFoun
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
 import br.com.anderson17ads.brazilbank.domain.notification.Notification;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationRepository;
-import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.UUID;
 
@@ -24,6 +26,8 @@ import static org.mockito.Mockito.when;
 class ListNotificationUseCaseAdapterTest {
 
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final CursorPage<Notification> PAGE = new CursorPage<>(Collections.<Notification>emptyList(), false);
+    private static final PageCursor CURSOR = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0), UUID.randomUUID());
 
     @Mock
     private NotificationRepository notificationRepository;
@@ -36,22 +40,33 @@ class ListNotificationUseCaseAdapterTest {
     }
 
     @Test
-    void shouldReturnRequestedPageWhenCustomerAsksForTheirOwn() {
+    void shouldReturnTheNewestNotificationsWhenThereIsNoCursor() {
         // given
-        PageResult<Notification> page = new PageResult<>(Collections.<Notification>emptyList(), 2, 10, 25);
-        when(notificationRepository.findByCustomerId(CUSTOMER_ID, 2, 10)).thenReturn(page);
+        when(notificationRepository.findByCustomerId(CUSTOMER_ID, 10)).thenReturn(PAGE);
 
         // when
-        PageResult<Notification> result = useCase.execute(new ListNotificationCommand(CUSTOMER_ID, CUSTOMER_ID, 2, 10));
+        CursorPage<Notification> result = useCase.execute(new ListNotificationCommand(CUSTOMER_ID, CUSTOMER_ID, null, 10));
 
         // then
-        assertThat(result).isSameAs(page);
+        assertThat(result).isSameAs(PAGE);
+    }
+
+    @Test
+    void shouldReturnTheNotificationsOlderThanTheCursorWhenOneIsGiven() {
+        // given
+        when(notificationRepository.findByCustomerIdAfter(CUSTOMER_ID, CURSOR, 10)).thenReturn(PAGE);
+
+        // when
+        CursorPage<Notification> result = useCase.execute(new ListNotificationCommand(CUSTOMER_ID, CUSTOMER_ID, CURSOR, 10));
+
+        // then
+        assertThat(result).isSameAs(PAGE);
     }
 
     @Test
     void shouldThrowNotFoundInsteadOfEmptyPageWhenCustomerIsSomeoneElse() {
-        // when / then
-        assertThatThrownBy(() -> useCase.execute(new ListNotificationCommand(UUID.randomUUID(), CUSTOMER_ID, 0, 20)))
+        // when / then: even with a cursor
+        assertThatThrownBy(() -> useCase.execute(new ListNotificationCommand(UUID.randomUUID(), CUSTOMER_ID, CURSOR, 20)))
                 .isInstanceOf(CustomerNotFoundException.class);
         verifyNoInteractions(notificationRepository);
     }

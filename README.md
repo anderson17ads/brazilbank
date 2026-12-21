@@ -451,10 +451,11 @@ GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa
 ```
 
 ### List notifications of a customer
-Paginated, newest first, with the same `page` and `size` parameters as the list of accounts. Notifications are created in the
-background, so they may take a few seconds to appear after a transfer.
+Newest first, paged by cursor like the [statement](#account-statement): send the `next_cursor` of the response back
+as `cursor` to get the next page (`size` between 1 and 100, default 20). Notifications are created in the background,
+so they may take a few seconds to appear after a transfer.
 ```http
-GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa/notifications?page=0&size=20
+GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa/notifications?size=20
 ```
 **Response Example** (`200 OK`)
 ```json
@@ -469,16 +470,14 @@ GET /customers/5bfcd89e-d567-409c-a5b1-48bc912d42aa/notifications?page=0&size=20
       "created_at": "2025-09-30 01:07:08"
     }
   ],
-  "page": 0,
   "size": 20,
-  "total_elements": 1,
-  "total_pages": 1
+  "next_cursor": null
 }
 ```
 **Errors**
 | Status | When |
 |---|---|
-| `400` | `page` or `size` out of range or not a number |
+| `400` | `size` out of range or not a number, or a `cursor` that was changed |
 | `404` | The `id` is not the one of the logged-in customer |
 
 ### Create an account

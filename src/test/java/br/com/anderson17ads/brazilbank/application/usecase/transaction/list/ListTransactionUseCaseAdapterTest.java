@@ -5,8 +5,8 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.exception.AccountNotFoundException;
 import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.shared.CursorPage;
+import br.com.anderson17ads.brazilbank.domain.shared.PageCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.Transaction;
-import br.com.anderson17ads.brazilbank.domain.transaction.TransactionCursor;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class ListTransactionUseCaseAdapterTest {
     @Test
     void shouldReturnTheTransactionsOlderThanTheCursorWhenOneIsGiven() {
         // given
-        TransactionCursor cursor = TransactionCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0), UUID.randomUUID());
+        PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0), UUID.randomUUID());
         when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(true);
         when(transactionRepository.findByAccountIdAfter(ACCOUNT_ID, cursor, 10)).thenReturn(PAGE);
 
@@ -75,7 +75,7 @@ class ListTransactionUseCaseAdapterTest {
     @Test
     void shouldThrowNotFoundInsteadOfEmptyPageWhenAccountDoesNotBelongToTheCustomer() {
         // given: even with a cursor taken from someone else's statement
-        TransactionCursor cursor = TransactionCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0), UUID.randomUUID());
+        PageCursor cursor = PageCursor.of(LocalDateTime.of(2025, 9, 30, 1, 0), UUID.randomUUID());
         when(accountRepository.existsByIdAndCustomerId(ACCOUNT_ID, CUSTOMER_ID)).thenReturn(false);
 
         // when / then
