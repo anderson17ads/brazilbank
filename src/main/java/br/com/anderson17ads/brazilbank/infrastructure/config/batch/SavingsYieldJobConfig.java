@@ -9,13 +9,15 @@ import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldElig
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
-import org.springframework.batch.core.configuration.annotation.JobBuilderFactory;
-import org.springframework.batch.core.configuration.annotation.StepBuilderFactory;
 import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -28,8 +30,8 @@ public class SavingsYieldJobConfig {
     private static final String YIELD_DATE_PARAMETER = "#{jobParameters['" + SavingsYieldJobLauncher.YIELD_DATE + "']}";
 
     @Bean
-    public Job savingsYieldJob(JobBuilderFactory jobs, Step payYieldStep) {
-        return jobs.get(SavingsYieldJobLauncher.NAME)
+    public Job savingsYieldJob(JobRepository jobRepository, Step payYieldStep) {
+        return new JobBuilder(SavingsYieldJobLauncher.NAME, jobRepository)
                 .start(payYieldStep)
                 .build();
     }
@@ -40,13 +42,14 @@ public class SavingsYieldJobConfig {
      */
     @Bean
     public Step payYieldStep(
-            StepBuilderFactory steps,
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
             SavingsYieldAccountReader savingsYieldAccountReader,
             SavingsYieldWriter savingsYieldWriter,
             @Value("${savings.yield.chunk-size}") int chunkSize
     ) {
-        return steps.get("payYieldStep")
-                .<UUID, UUID>chunk(chunkSize)
+        return new StepBuilder("payYieldStep", jobRepository)
+                .<UUID, UUID>chunk(chunkSize, transactionManager)
                 .reader(savingsYieldAccountReader)
                 .writer(savingsYieldWriter)
                 .build();

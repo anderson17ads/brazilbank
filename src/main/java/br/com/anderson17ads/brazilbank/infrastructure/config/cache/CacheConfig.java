@@ -46,8 +46,7 @@ public class CacheConfig {
     }
 
     private static <T> RedisCacheConfiguration jsonCache(Class<T> type, ObjectMapper objectMapper, Duration timeToLive) {
-        Jackson2JsonRedisSerializer<T> serializer = new Jackson2JsonRedisSerializer<>(type);
-        serializer.setObjectMapper(objectMapper);
+        Jackson2JsonRedisSerializer<T> serializer = new Jackson2JsonRedisSerializer<>(objectMapper, type);
         return RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(timeToLive)
                 .disableCachingNullValues()

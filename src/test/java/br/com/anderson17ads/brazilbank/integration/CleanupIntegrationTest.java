@@ -94,7 +94,7 @@ class CleanupIntegrationTest extends IntegrationTest {
         // then the old run is gone with everything that belonged to it; the recent one and the cleanup itself stay
         assertThat(status).isEqualTo(BatchStatus.COMPLETED);
         assertThat(jdbcTemplate.queryForList(
-                "SELECT p.string_val FROM batch_job_execution_params p ORDER BY p.string_val", String.class))
+                "SELECT p.parameter_value FROM batch_job_execution_params p ORDER BY p.parameter_value", String.class))
                 .containsExactly(TODAY.minusDays(1).toString(), TODAY.toString());
         assertThat(count("batch_job_instance")).isEqualTo(2);
         assertThat(count("batch_job_execution")).isEqualTo(2);

@@ -64,7 +64,7 @@ produção, ela é desfeita sozinha (`git revert`), sem levar as outras.
 |---|---|---|---|
 | 0 | Plano, ponto de partida e decisão registrada | este arquivo | Feito |
 | 1 | **Java 17 no Spring Boot 2.7**: troca só a JVM. Se algo quebrar, a culpa é da JVM | [`01-java-17.md`](01-java-17.md) | Feito |
-| 2 | **Spring Boot 3.5**: `jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5, springdoc 2. O passo grande | `02-spring-boot-3.md` | |
+| 2 | **Spring Boot 3.5**: `jakarta.*`, Spring Security 6, Hibernate 6, Spring Batch 5, springdoc 2. O passo grande | [`02-spring-boot-3.md`](02-spring-boot-3.md) | Feito |
 | 3 | **Spring Boot 4.2 + Java 25**: Spring Framework 7, Hibernate 7, Jackson 3, Testcontainers 2, JUnit 6, Gradle 9 | `03-spring-boot-4-java-25.md` | |
 | 4 | **Fechamento**: `osv-scanner.toml` revisado, regras do `CLAUDE.md` para Java 25, onde (e onde não) usar `record`, painel e alertas conferidos | `04-fechamento.md` | |
 

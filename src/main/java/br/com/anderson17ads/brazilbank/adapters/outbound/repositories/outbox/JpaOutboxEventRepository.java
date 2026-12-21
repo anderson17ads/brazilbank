@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox;
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaOutboxEventEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
@@ -13,11 +14,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEntity, UUID> {
-    @Query(
-            value = "SELECT * FROM outbox_events WHERE published_at IS NULL "
-                    + "ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED",
-            nativeQuery = true
-    )
+    @NativeQuery("SELECT * FROM outbox_events WHERE published_at IS NULL "
+                    + "ORDER BY created_at, id LIMIT :limit FOR UPDATE SKIP LOCKED")
     List<JpaOutboxEventEntity> findPendingWithLock(@Param("limit") int limit);
 
     @Modifying
@@ -30,11 +28,8 @@ public interface JpaOutboxEventRepository extends JpaRepository<JpaOutboxEventEn
      */
     @Modifying
     @Transactional
-    @Query(
-            value = "DELETE FROM outbox_events WHERE id IN (SELECT id FROM outbox_events "
-                    + "WHERE published_at < :publishedBefore ORDER BY published_at LIMIT :limit)",
-            nativeQuery = true
-    )
+    @NativeQuery("DELETE FROM outbox_events WHERE id IN (SELECT id FROM outbox_events "
+                    + "WHERE published_at < :publishedBefore ORDER BY published_at LIMIT :limit)")
     int deletePublishedBefore(@Param("publishedBefore") LocalDateTime publishedBefore, @Param("limit") int limit);
 
     /**

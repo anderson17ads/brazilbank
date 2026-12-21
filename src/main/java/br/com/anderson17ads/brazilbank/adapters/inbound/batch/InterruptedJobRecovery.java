@@ -12,7 +12,7 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.time.Duration;
-import java.util.Date;
+import java.time.LocalDateTime;
 
 /**
  * Spring Batch writes STARTED when a run begins and the final status when it ends. A process that dies in between
@@ -41,11 +41,11 @@ public class InterruptedJobRecovery {
      * @return how many runs were marked FAILED
      */
     public int markInterruptedRunsAsFailed() {
-        Date limit = new Date(System.currentTimeMillis() - staleAfter.toMillis());
+        LocalDateTime limit = LocalDateTime.now().minus(staleAfter);
         int recovered = 0;
         for (String jobName : jobExplorer.getJobNames()) {
             for (JobExecution execution : jobExplorer.findRunningJobExecutions(jobName)) {
-                if (lastActivity(execution).before(limit) && markFailed(execution)) {
+                if (lastActivity(execution).isBefore(limit) && markFailed(execution)) {
                     recovered++;
                 }
             }
@@ -53,10 +53,10 @@ public class InterruptedJobRecovery {
         return recovered;
     }
 
-    private static Date lastActivity(JobExecution execution) {
-        Date last = execution.getLastUpdated() != null ? execution.getLastUpdated() : execution.getCreateTime();
+    private static LocalDateTime lastActivity(JobExecution execution) {
+        LocalDateTime last = execution.getLastUpdated() != null ? execution.getLastUpdated() : execution.getCreateTime();
         for (StepExecution step : execution.getStepExecutions()) {
-            if (step.getLastUpdated() != null && step.getLastUpdated().after(last)) {
+            if (step.getLastUpdated() != null && step.getLastUpdated().isAfter(last)) {
                 last = step.getLastUpdated();
             }
         }
@@ -68,7 +68,7 @@ public class InterruptedJobRecovery {
      * after all) fails here and is left as it is.
      */
     private boolean markFailed(JobExecution execution) {
-        Date now = new Date();
+        LocalDateTime now = LocalDateTime.now();
         try {
             for (StepExecution step : execution.getStepExecutions()) {
                 if (step.getEndTime() == null) {

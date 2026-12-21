@@ -12,6 +12,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -68,10 +69,10 @@ class AccessTokenIntegrationTest extends IntegrationTest {
             for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
                 for (String path : mapping.getPatternValues()) {
                     String url = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
-                    HttpStatus status = withoutToken.exchange(
+                    HttpStatusCode status = withoutToken.exchange(
                             url, HttpMethod.valueOf(method.name()), HttpEntity.EMPTY, String.class
                     ).getStatusCode();
-                    (status == HttpStatus.UNAUTHORIZED ? closed : open).add(method + " " + path);
+                    (HttpStatus.UNAUTHORIZED.equals(status) ? closed : open).add(method + " " + path);
                 }
             }
         });
@@ -113,7 +114,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody().get("path").asText()).isEqualTo("/unknown");
+        assertThat(response.getBody().get("message").asText()).isEqualTo("No endpoint GET /unknown.");
     }
 
     @Test

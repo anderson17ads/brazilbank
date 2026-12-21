@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.notificat
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaNotificationEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
@@ -16,19 +16,13 @@ import java.util.UUID;
 public interface JpaNotificationRepository extends JpaRepository<JpaNotificationEntity, UUID> {
     boolean existsByTransferId(UUID transferId);
 
-    @Query(
-            value = "SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit",
-            nativeQuery = true
-    )
+    @NativeQuery("SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
+                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
     List<JpaNotificationEntity> findNewest(@Param("customerId") String customerId, @Param("limit") int limit);
 
-    @Query(
-            value = "SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
+    @NativeQuery("SELECT * FROM notifications WHERE customer_id = CAST(:customerId AS uuid) "
                     + "AND (created_at, id) < (:createdAt, CAST(:id AS uuid)) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit",
-            nativeQuery = true
-    )
+                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
     List<JpaNotificationEntity> findOlderThan(
             @Param("customerId") String customerId,
             @Param("createdAt") LocalDateTime createdAt,

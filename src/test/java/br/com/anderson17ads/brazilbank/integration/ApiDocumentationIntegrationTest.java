@@ -35,8 +35,8 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
     void shouldDescribeEveryOperationAndItsErrors() {
         assertThat(documentation.get("paths")).isNotEmpty();
 
-        documentation.get("paths").fields().forEachRemaining(path ->
-                path.getValue().fields().forEachRemaining(operation -> {
+        documentation.get("paths").properties().forEach(path ->
+                path.getValue().properties().forEach(operation -> {
                     String name = operation.getKey() + " " + path.getKey();
                     JsonNode responses = operation.getValue().get("responses");
 
@@ -82,10 +82,8 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldServeSwaggerUi() {
-        ResponseEntity<String> shortcut = restTemplate.getForEntity("/swagger-ui.html", String.class);
-        assertThat(shortcut.getStatusCode()).isEqualTo(HttpStatus.FOUND);
-
-        ResponseEntity<String> page = restTemplate.getForEntity(shortcut.getHeaders().getLocation(), String.class);
+        // The shortcut redirects to the page; the HTTP client of the tests follows redirects (Spring Boot 3)
+        ResponseEntity<String> page = restTemplate.getForEntity("/swagger-ui.html", String.class);
 
         assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(page.getBody()).contains("swagger-ui");

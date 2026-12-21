@@ -18,7 +18,7 @@ import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 
 import java.time.LocalDate;
-import java.util.Date;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -172,11 +172,10 @@ class JobsEndpointTest {
     void shouldShowHowARunIsNow() {
         // given a yield run that already ended
         JobExecution execution = new JobExecution(EXECUTION_ID,
-                new JobParametersBuilder().addString(SavingsYieldJobLauncher.YIELD_DATE, "2026-12-10").toJobParameters(),
-                null);
+                new JobParametersBuilder().addString(SavingsYieldJobLauncher.YIELD_DATE, "2026-12-10").toJobParameters());
         execution.setStatus(BatchStatus.COMPLETED);
-        execution.setStartTime(new Date());
-        execution.setEndTime(new Date());
+        execution.setStartTime(LocalDateTime.now());
+        execution.setEndTime(LocalDateTime.now());
         when(history.findRun(SavingsYieldJobLauncher.NAME, EXECUTION_ID)).thenReturn(Optional.of(execution));
 
         // when

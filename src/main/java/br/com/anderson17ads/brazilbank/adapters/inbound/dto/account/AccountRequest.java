@@ -4,7 +4,7 @@ import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
-import javax.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 
 @Data

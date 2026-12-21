@@ -7,6 +7,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.batch.item.Chunk;
 
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -31,7 +32,7 @@ class SavingsYieldWriterTest {
         UUID second = UUID.randomUUID();
 
         // when
-        new SavingsYieldWriter(payDailyYieldUseCase, yieldDate).write(Arrays.asList(first, second));
+        new SavingsYieldWriter(payDailyYieldUseCase, yieldDate).write(new Chunk<>(Arrays.asList(first, second)));
 
         // then
         ArgumentCaptor<PayDailyYieldCommand> commands = ArgumentCaptor.forClass(PayDailyYieldCommand.class);

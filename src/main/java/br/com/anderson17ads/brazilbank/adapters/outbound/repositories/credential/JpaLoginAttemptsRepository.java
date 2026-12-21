@@ -4,11 +4,12 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaLoginAttemp
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.repository.query.Param;
 
-import javax.persistence.LockModeType;
+import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -18,11 +19,8 @@ public interface JpaLoginAttemptsRepository extends JpaRepository<JpaLoginAttemp
      * "ON CONFLICT DO NOTHING" lets the second one go on, instead of failing on the primary key.
      */
     @Modifying
-    @Query(
-            value = "INSERT INTO login_attempts (email_hash, failed_count) VALUES (:emailHash, 0) "
-                    + "ON CONFLICT (email_hash) DO NOTHING",
-            nativeQuery = true
-    )
+    @NativeQuery("INSERT INTO login_attempts (email_hash, failed_count) VALUES (:emailHash, 0) "
+                    + "ON CONFLICT (email_hash) DO NOTHING")
     void insertIfAbsent(@Param("emailHash") String emailHash);
 
     /**
@@ -30,13 +28,10 @@ public interface JpaLoginAttemptsRepository extends JpaRepository<JpaLoginAttemp
      */
     @Modifying
     @Transactional
-    @Query(
-            value = "DELETE FROM login_attempts WHERE email_hash IN (SELECT email_hash FROM login_attempts "
+    @NativeQuery("DELETE FROM login_attempts WHERE email_hash IN (SELECT email_hash FROM login_attempts "
                     + "WHERE (locked_until IS NULL OR locked_until <= :now) "
                     + "AND (first_failure_at IS NULL OR first_failure_at <= :failuresStartedBefore) "
-                    + "LIMIT :limit FOR UPDATE SKIP LOCKED)",
-            nativeQuery = true
-    )
+                    + "LIMIT :limit FOR UPDATE SKIP LOCKED)")
     int deleteInactive(
             @Param("now") LocalDateTime now,
             @Param("failuresStartedBefore") LocalDateTime failuresStartedBefore,

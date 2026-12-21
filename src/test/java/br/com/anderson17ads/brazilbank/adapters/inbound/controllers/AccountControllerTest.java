@@ -40,7 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -80,25 +80,25 @@ class AccountControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private CreateAccountUseCase createAccountUseCase;
 
-    @MockBean
+    @MockitoBean
     private ListAccountUseCase listAccountUseCase;
 
-    @MockBean
+    @MockitoBean
     private DepositAccountUseCase depositAccountUseCase;
 
-    @MockBean
+    @MockitoBean
     private WithdrawAccountUseCase withdrawAccountUseCase;
 
-    @MockBean
+    @MockitoBean
     private ListTransactionUseCase listTransactionUseCase;
 
-    @MockBean
+    @MockitoBean
     private FindByIdTransactionUseCase findByIdTransactionUseCase;
 
-    @MockBean
+    @MockitoBean
     private CloseAccountUseCase closeAccountUseCase;
 
     @Test

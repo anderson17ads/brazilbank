@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.transacti
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaTransactionEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
@@ -16,11 +16,8 @@ import java.util.UUID;
  * the rows already in order and stops after the limit, without sorting or counting.
  */
 public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEntity, UUID> {
-    @Query(
-            value = "SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit",
-            nativeQuery = true
-    )
+    @NativeQuery("SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
+                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
     List<JpaTransactionEntity> findNewest(@Param("accountId") String accountId, @Param("limit") int limit);
 
     /**
@@ -28,12 +25,9 @@ public interface JpaTransactionRepository extends JpaRepository<JpaTransactionEn
      * same instant with a smaller id. Written this way, PostgreSQL jumps straight to that point of the index.
      * Native SQL because JPQL has no such comparison; the ids go as text with CAST, the type PostgreSQL compares.
      */
-    @Query(
-            value = "SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
+    @NativeQuery("SELECT * FROM transactions WHERE account_id = CAST(:accountId AS uuid) "
                     + "AND (created_at, id) < (:createdAt, CAST(:id AS uuid)) "
-                    + "ORDER BY created_at DESC, id DESC LIMIT :limit",
-            nativeQuery = true
-    )
+                    + "ORDER BY created_at DESC, id DESC LIMIT :limit")
     List<JpaTransactionEntity> findOlderThan(
             @Param("accountId") String accountId,
             @Param("createdAt") LocalDateTime createdAt,

@@ -6,8 +6,6 @@ import org.springframework.batch.core.JobExecution;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.Date;
 
 /**
  * Turns the runs of Spring Batch into the answers of the jobs endpoint.
@@ -30,8 +28,7 @@ public final class InboundJobMapper {
                 execution.getStatus().name(), toText(execution.getStartTime()), toText(execution.getEndTime()));
     }
 
-    // Spring Batch 4 still uses java.util.Date; the API shows local date-times, like the rest of the bank
-    private static String toText(Date date) {
-        return date == null ? null : LocalDateTime.ofInstant(date.toInstant(), ZoneId.systemDefault()).toString();
+    private static String toText(LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.toString();
     }
 }

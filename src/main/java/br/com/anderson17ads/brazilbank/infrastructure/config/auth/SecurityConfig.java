@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.infrastructure.exception.UnauthorizedEntryPoint;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
 import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,11 +32,15 @@ public class SecurityConfig {
     ) throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .antMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN).permitAll()
-                        .antMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
+                        .requestMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN).permitAll()
+                        .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         // Health and metrics, for monitoring tools. They answer only on the management port, which
                         // is never published to the internet (see management.server.port).
                         .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()
+                        // The error page that answers a refused request (e.g. a suspicious address). Since Spring
+                        // Security 6, the internal forward to it also goes through these rules; without this line, a
+                        // 400 would become a 401. A client asking for /error directly still needs a token.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(server -> server
                         .jwt(jwt -> { })

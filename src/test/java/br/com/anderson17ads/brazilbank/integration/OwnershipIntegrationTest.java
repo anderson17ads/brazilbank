@@ -14,6 +14,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -82,9 +83,9 @@ class OwnershipIntegrationTest extends IntegrationTest {
             for (RequestMethod method : mapping.getMethodsCondition().getMethods()) {
                 for (String path : mapping.getPatternValues()) {
                     if (path.contains("{")) {
-                        HttpStatus status = call(intruder, method.name(), withIdsOfMaria(path), "{\"amount\": 1.00}")
+                        HttpStatusCode status = call(intruder, method.name(), withIdsOfMaria(path), "{\"amount\": 1.00}")
                                 .getStatusCode();
-                        (status == HttpStatus.NOT_FOUND ? refused : leaked).add(method + " " + path + " " + status);
+                        (HttpStatus.NOT_FOUND.equals(status) ? refused : leaked).add(method + " " + path + " " + status);
                     }
                 }
             }
@@ -116,7 +117,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
     @Test
     void shouldNotTakeMoneyFromTheAccountOfSomeoneElse() {
         // when
-        HttpStatus stealing = transfer(intruder, account, intruderAccount).getStatusCode();
+        HttpStatusCode stealing = transfer(intruder, account, intruderAccount).getStatusCode();
 
         // then
         assertThat(stealing).isEqualTo(HttpStatus.NOT_FOUND);

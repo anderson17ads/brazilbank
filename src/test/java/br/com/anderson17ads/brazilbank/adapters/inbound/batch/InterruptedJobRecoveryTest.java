@@ -15,9 +15,9 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,8 +115,8 @@ class InterruptedJobRecoveryTest {
         verify(jobRepository).update(interrupted);
     }
 
-    private JobExecution givenRunningExecution(Date jobLastUpdated, Date stepLastUpdated) {
-        JobExecution execution = new JobExecution(new JobInstance(1L, JOB), 1L, new JobParameters(), null);
+    private JobExecution givenRunningExecution(LocalDateTime jobLastUpdated, LocalDateTime stepLastUpdated) {
+        JobExecution execution = new JobExecution(new JobInstance(1L, JOB), 1L, new JobParameters());
         execution.setStatus(BatchStatus.STARTED);
         execution.setCreateTime(jobLastUpdated);
         execution.setLastUpdated(jobLastUpdated);
@@ -127,7 +127,7 @@ class InterruptedJobRecoveryTest {
         return execution;
     }
 
-    private static Date minutesAgo(int minutes) {
-        return new Date(System.currentTimeMillis() - Duration.ofMinutes(minutes).toMillis());
+    private static LocalDateTime minutesAgo(int minutes) {
+        return LocalDateTime.now().minusMinutes(minutes);
     }
 }

@@ -171,6 +171,28 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shouldContinueADayThatFailedBeforeTheSpringBatchUpgradeFromItsLastCommittedChunk() {
+        // given a day that failed after the 1st chunk, with the history as Spring Batch 4 wrote it: the execution
+        // context in JSON, without the version field that Spring Batch 5 adds
+        givenSavingsAccounts(250);
+        givenYieldFailsFor(accountIdsInReadOrder().get(150));
+        savingsYieldJobLauncher.launch(YESTERDAY);
+        jdbcTemplate.execute(FAILING_TRIGGER);
+        jdbcTemplate.update("UPDATE batch_step_execution_context"
+                + " SET short_context = (short_context::jsonb - 'batch.version')::text");
+        jdbcTemplate.update("UPDATE batch_job_execution_context"
+                + " SET short_context = (short_context::jsonb - 'batch.version')::text");
+
+        // when
+        BatchStatus restart = savingsYieldJobLauncher.launch(YESTERDAY);
+
+        // then the reader starts after the 1st chunk, read from the old context, and every account earned once
+        assertThat(restart).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(readCountOfLastRun()).isEqualTo(150);
+        assertThat(count("transactions")).isEqualTo(250);
+    }
+
+    @Test
     void shouldRestartARunWhoseProcessDiedOnceItIsMarkedFailed() {
         // given a run that committed the 1st chunk of 100 and then its process died (left STARTED, quiet for 1 hour)
         givenSavingsAccounts(250);

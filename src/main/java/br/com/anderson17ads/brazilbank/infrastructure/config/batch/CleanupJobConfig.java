@@ -8,13 +8,15 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttemp
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
 import org.springframework.batch.core.Job;
 import org.springframework.batch.core.Step;
-import org.springframework.batch.core.configuration.annotation.JobBuilderFactory;
-import org.springframework.batch.core.configuration.annotation.StepBuilderFactory;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -27,22 +29,23 @@ import java.util.function.IntUnaryOperator;
  */
 @Configuration
 public class CleanupJobConfig {
-    private final StepBuilderFactory steps;
+    private final JobRepository jobRepository;
+    private final PlatformTransactionManager transactionManager;
     private final int batchSize;
 
-    public CleanupJobConfig(StepBuilderFactory steps, @Value("${cleanup.batch-size}") int batchSize) {
-        this.steps = steps;
+    public CleanupJobConfig(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            @Value("${cleanup.batch-size}") int batchSize
+    ) {
+        this.jobRepository = jobRepository;
+        this.transactionManager = transactionManager;
         this.batchSize = batchSize;
     }
 
     @Bean
-    public Job cleanupJob(
-            JobBuilderFactory jobs,
-            Step purgeOutboxStep,
-            Step purgeLoginAttemptsStep,
-            Step purgeBatchHistoryStep
-    ) {
-        return jobs.get(CleanupJobLauncher.NAME)
+    public Job cleanupJob(Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeBatchHistoryStep) {
+        return new JobBuilder(CleanupJobLauncher.NAME, jobRepository)
                 .start(purgeOutboxStep)
                 .next(purgeLoginAttemptsStep)
                 .next(purgeBatchHistoryStep)
@@ -78,9 +81,13 @@ public class CleanupJobConfig {
         return new CleanupJobLauncher(jobStarter, cleanupJob);
     }
 
+    /**
+     * Each repetition of the tasklet runs in its own transaction (Spring Batch 5 asks for the transaction manager
+     * explicitly; 4.x took it from @EnableBatchProcessing).
+     */
     private Step purgeStep(String name, IntUnaryOperator purgeBatch) {
-        return steps.get(name)
-                .tasklet(new PurgeTasklet(purgeBatch, batchSize))
+        return new StepBuilder(name, jobRepository)
+                .tasklet(new PurgeTasklet(purgeBatch, batchSize), transactionManager)
                 .build();
     }
 }

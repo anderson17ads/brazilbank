@@ -10,7 +10,7 @@ import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.metrics.AutoConfigureMetrics;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.web.client.RestTemplateBuilder;
@@ -33,7 +33,7 @@ import java.util.UUID;
  */
 @Tag("integration")
 // Spring Boot turns metrics export off in tests; these run the application as it runs in production.
-@AutoConfigureMetrics
+@AutoConfigureObservability
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -82,8 +82,8 @@ abstract class IntegrationTest {
         registry.add("spring.rabbitmq.port", () -> RabbitContainer.getInstance().getAmqpPort());
         registry.add("spring.rabbitmq.username", () -> RabbitContainer.getInstance().getAdminUsername());
         registry.add("spring.rabbitmq.password", () -> RabbitContainer.getInstance().getAdminPassword());
-        registry.add("spring.redis.host", () -> RedisContainer.getInstance().getHost());
-        registry.add("spring.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
+        registry.add("spring.data.redis.host", () -> RedisContainer.getInstance().getHost());
+        registry.add("spring.data.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
     }
 
     @BeforeEach

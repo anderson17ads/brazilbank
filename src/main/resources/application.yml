@@ -30,13 +30,15 @@ spring:
           initial-interval: 1s
           multiplier: 2
 
-  redis:
-    host: ${REDIS_HOST:localhost}
-    port: ${REDIS_PORT:6379}
-    # Short on purpose: the cache must be faster than the database or give up. With the default (60 s), a Redis that
-    # stops answering would hold every request for a minute instead of letting it read from the database.
-    timeout: 200ms
-    connect-timeout: 200ms
+  # spring.redis until Spring Boot 2.7
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # Short on purpose: the cache must be faster than the database or give up. With the default (60 s), a Redis that
+      # stops answering would hold every request for a minute instead of letting it read from the database.
+      timeout: 200ms
+      connect-timeout: 200ms
 
   cache:
     type: redis
@@ -52,9 +54,9 @@ spring:
       # Spring Batch's tables come from a Flyway migration (V26), like the rest of the schema.
       initialize-schema: never
 
-  # The API only receives JSON and has no files of its own to serve. Turning off what it does not use closes the doors of
-  # known vulnerabilities in Spring Framework 5.3 that have no fix for Spring Boot 2.7 (see osv-scanner.toml): file upload
-  # (multipart) and the default static resource folders. The Swagger UI keeps working: springdoc serves it by itself.
+  # The API only receives JSON and has no files of its own to serve. Turning off what it does not use closes doors that
+  # vulnerabilities have used before (file upload and the default static resource folders): fewer features, fewer
+  # vulnerabilities that reach the API (see osv-scanner.toml). The Swagger UI keeps working: springdoc serves it by itself.
   servlet:
     multipart:
       enabled: false

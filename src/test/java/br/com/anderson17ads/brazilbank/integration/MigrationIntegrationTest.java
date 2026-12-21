@@ -6,6 +6,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.DefaultJobKeyGenerator;
+import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -109,6 +112,56 @@ class MigrationIntegrationTest {
         assertThat(countWhere("transfers", "idempotency_key = id")).isEqualTo(1);
         assertThat(countWhere("transactions", "transfer_id IS NULL AND idempotency_key = id")).isEqualTo(2);
         assertThat(countWhere("transactions", "transfer_id IS NOT NULL AND idempotency_key IS NULL")).isEqualTo(1);
+    }
+
+    @Test
+    void shouldKeepTheJobHistoryReadableAfterUpgradingSpringBatch() {
+        // given a yield day paid with Spring Batch 4: its parameters and its key in the 4.x format
+        migrateTo("30");
+        insertBatch4Run(1L, "savingsYieldJob", "yieldDate", "2026-12-10");
+        jdbcTemplate.update("INSERT INTO BATCH_JOB_EXECUTION_PARAMS (JOB_EXECUTION_ID, TYPE_CD, KEY_NAME, LONG_VAL,"
+                + " IDENTIFYING) VALUES (1, 'LONG', 'attempt', 3, 'N')");
+
+        // when
+        migrateTo("31");
+
+        // then the type is a Java class name and the value stays, as Spring Batch 5 reads them
+        assertThat(jdbcTemplate.queryForList("SELECT PARAMETER_NAME || '=' || PARAMETER_VALUE || ':' || PARAMETER_TYPE"
+                + " FROM BATCH_JOB_EXECUTION_PARAMS ORDER BY PARAMETER_NAME", String.class))
+                .containsExactly("attempt=3:java.lang.Long", "yieldDate=2026-12-10:java.lang.String");
+        // and the key is the one Spring Batch 5 makes for the same day: launching it again finds the finished run
+        JobParameters sameDay = new JobParametersBuilder().addString("yieldDate", "2026-12-10").toJobParameters();
+        assertThat(jdbcTemplate.queryForObject("SELECT JOB_KEY FROM BATCH_JOB_INSTANCE", String.class))
+                .isEqualTo(new DefaultJobKeyGenerator().generateKey(sameDay));
+        // and old steps were created when they started
+        assertThat(countWhere("BATCH_STEP_EXECUTION", "CREATE_TIME = START_TIME")).isEqualTo(1);
+    }
+
+    @Test
+    void shouldStopTheSpringBatchUpgradeWhenADateParameterExists() {
+        // given
+        migrateTo("30");
+        insertBatch4Run(1L, "someJob", "day", "2026-12-10");
+        jdbcTemplate.update("UPDATE BATCH_JOB_EXECUTION_PARAMS SET TYPE_CD = 'DATE', DATE_VAL = now()");
+
+        // when / then: nothing is changed, so the history can be converted by hand
+        assertThatThrownBy(() -> migrateTo("31"))
+                .isInstanceOf(FlywayException.class)
+                .hasMessageContaining("Job parameters of type DATE found");
+        assertThat(countWhere("BATCH_JOB_EXECUTION_PARAMS", "TYPE_CD = 'DATE'")).isEqualTo(1);
+    }
+
+    private void insertBatch4Run(long id, String jobName, String parameter, String value) {
+        jdbcTemplate.update("INSERT INTO BATCH_JOB_INSTANCE (JOB_INSTANCE_ID, VERSION, JOB_NAME, JOB_KEY)"
+                + " VALUES (?, 0, ?, md5(? || '=' || ? || ';'))", id, jobName, parameter, value);
+        jdbcTemplate.update("INSERT INTO BATCH_JOB_EXECUTION (JOB_EXECUTION_ID, VERSION, JOB_INSTANCE_ID, CREATE_TIME,"
+                + " START_TIME, END_TIME, STATUS, EXIT_CODE, LAST_UPDATED)"
+                + " VALUES (?, 2, ?, now(), now(), now(), 'COMPLETED', 'COMPLETED', now())", id, id);
+        jdbcTemplate.update("INSERT INTO BATCH_JOB_EXECUTION_PARAMS (JOB_EXECUTION_ID, TYPE_CD, KEY_NAME, STRING_VAL,"
+                + " IDENTIFYING) VALUES (?, 'STRING', ?, ?, 'Y')", id, parameter, value);
+        jdbcTemplate.update("INSERT INTO BATCH_STEP_EXECUTION (STEP_EXECUTION_ID, VERSION, STEP_NAME, JOB_EXECUTION_ID,"
+                + " START_TIME, END_TIME, STATUS, LAST_UPDATED) VALUES (?, 3, 'step', ?, now() - interval '1 minute',"
+                + " now(), 'COMPLETED', now())", id, id);
     }
 
     private void migrateTo(String version) {

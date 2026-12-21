@@ -27,7 +27,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 
 ## 🛠 Tech Stack
 - **Java 17** (moving to Java 25)
-- **Spring Boot 2.7.x**, being migrated to Java 25 + Spring Boot 4.2, step by step: see [the migration log](docs/migration/README.md)
+- **Spring Boot 3.5**, being migrated to Java 25 + Spring Boot 4.2, step by step: see [the migration log](docs/migration/README.md)
 - **Spring Data JPA**
 - **PostgreSQL**
 - **RabbitMQ**

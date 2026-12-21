@@ -13,10 +13,10 @@ import java.util.Optional;
  */
 public class JobHistory {
     private static final String LAST_COMPLETED_DATE =
-            "SELECT MAX(p.STRING_VAL) FROM BATCH_JOB_EXECUTION_PARAMS p"
+            "SELECT MAX(p.PARAMETER_VALUE) FROM BATCH_JOB_EXECUTION_PARAMS p"
                     + " JOIN BATCH_JOB_EXECUTION e ON e.JOB_EXECUTION_ID = p.JOB_EXECUTION_ID"
                     + " JOIN BATCH_JOB_INSTANCE i ON i.JOB_INSTANCE_ID = e.JOB_INSTANCE_ID"
-                    + " WHERE i.JOB_NAME = ? AND e.STATUS = 'COMPLETED' AND p.KEY_NAME = ?";
+                    + " WHERE i.JOB_NAME = ? AND e.STATUS = 'COMPLETED' AND p.PARAMETER_NAME = ?";
 
     private final JdbcTemplate jdbcTemplate;
     private final JobExplorer jobExplorer;

@@ -14,8 +14,8 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
-import org.springdoc.core.SpringDocUtils;
-import org.springdoc.core.customizers.OpenApiCustomiser;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -62,7 +62,7 @@ public class OpenApiConfig {
      * so controllers only describe when their own errors happen.
      */
     @Bean
-    public OpenApiCustomiser errorResponsesCustomiser() {
+    public OpenApiCustomizer errorResponsesCustomizer() {
         return openApi -> {
             ModelConverters.getInstance().readAll(ErrorResponse.class)
                     .forEach(openApi.getComponents()::addSchemas);

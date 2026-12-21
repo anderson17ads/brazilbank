@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '2.7.18'
+    id 'org.springframework.boot' version '3.5.16'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -23,38 +23,29 @@ configurations {
     otelAgent
 }
 
-// Libraries with known vulnerabilities (CVEs) in the versions chosen by Spring Boot 2.7, moved forward by Spring Boot's
-// own version properties to the newest release that still works with it and fixes them. The ones without such a fix
-// are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
-ext['postgresql.version'] = '42.7.15'
-ext['tomcat.version'] = '9.0.125'
-ext['jackson-bom.version'] = '2.18.13'
-ext['snakeyaml.version'] = '2.3'
-ext['netty.version'] = '4.1.142.Final'
-ext['logback.version'] = '1.2.13'
-ext['spring-framework.version'] = '5.3.39'
-ext['spring-security.version'] = '5.7.14'
-ext['rabbit-amqp-client.version'] = '5.39.0'
-ext['commons-lang3.version'] = '3.18.0'
-ext['log4j2.version'] = '2.25.6'
-ext['assertj.version'] = '3.27.7'
-ext['json-path.version'] = '2.9.0'
-ext['xmlunit2.version'] = '2.10.4'
-
 // Every resolved version is written to gradle.lockfile, the list the CI scans for vulnerabilities. A build that resolves
 // something different fails: after changing a dependency, run ./gradlew dependencies --write-locks.
 dependencyLocking {
     lockAllConfigurations()
 }
 
+// Libraries with known vulnerabilities (CVEs) in the versions chosen by Spring Boot 3.5.16, moved forward by Spring
+// Boot's own version properties to the newest release of the same line, which fixes them. The ones without such a fix
+// are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
+ext['postgresql.version'] = '42.7.15'
+ext['tomcat.version'] = '10.1.63'
+ext['jackson-bom.version'] = '2.21.10'
+ext['netty.version'] = '4.1.142.Final'
+ext['rabbit-amqp-client.version'] = '5.39.0'
+ext['commons-lang3.version'] = '3.18.0'
+ext['log4j2.version'] = '2.25.6'
+
 dependencyManagement {
     imports {
         mavenBom 'io.opentelemetry:opentelemetry-bom:1.69.1'
     }
     dependencies {
-        // Libraries Spring Boot does not manage (so they have no version property), moved forward for the same reason:
-        // the JWT library of Spring Security and a library of the Testcontainers.
-        dependency 'com.nimbusds:nimbus-jose-jwt:9.37.4'
+        // Comes with Testcontainers (tests only); Spring Boot does not manage its version
         dependency 'org.apache.commons:commons-compress:1.28.0'
     }
 }
@@ -69,8 +60,9 @@ dependencies {
     // Banco de dados PostgreSQL
     runtimeOnly 'org.postgresql:postgresql'
 
-    // Migrations versionadas do banco (src/main/resources/db/migration)
+    // Migrations versionadas do banco (src/main/resources/db/migration). Desde o Flyway 10, cada banco é um módulo à parte
     implementation 'org.flywaydb:flyway-core'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 
     // RabbitMQ (mensageria)
     implementation 'org.springframework.boot:spring-boot-starter-amqp'
@@ -82,8 +74,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
-    // Logs em JSON (LOG_FORMAT=json). A 7.3+ exige Logback 1.3; o Boot 2.7 usa a 1.2
-    implementation 'net.logstash.logback:logstash-logback-encoder:7.2'
+    // Logs em JSON (LOG_FORMAT=json). A 8.x é a da linha do Logback 1.5, usada pelo Spring Boot 3
+    implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
 
     // Tracing: a API do OpenTelemetry, só para levar o trace através do outbox. Sem o agente, ela não faz nada
     implementation 'io.opentelemetry:opentelemetry-api'
@@ -99,8 +91,8 @@ dependencies {
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
-    // Documentação OpenAPI e Swagger UI (1.8: última versão para Spring Boot 2)
-    implementation 'org.springdoc:springdoc-openapi-ui:1.8.0'
+    // Documentação OpenAPI e Swagger UI (a 2.x é a do Spring Boot 3)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
 
     // Lombok para reduzir boilerplate
     compileOnly 'org.projectlombok:lombok'
@@ -113,13 +105,9 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.batch:spring-batch-test'
 
-    // PostgreSQL, RabbitMQ e Redis descartáveis em Docker para os testes de integração (a 2.x exige um Jackson mais novo que o do Boot 2.7)
-    testImplementation platform('org.testcontainers:testcontainers-bom:1.21.4')
+    // PostgreSQL, RabbitMQ e Redis descartáveis em Docker para os testes de integração (versão escolhida pelo Spring Boot)
     testImplementation 'org.testcontainers:postgresql'
     testImplementation 'org.testcontainers:rabbitmq'
-
-    // Cliente HTTP dos testes: o padrão do Java lança exceção ao receber 401 em um POST
-    testImplementation 'org.apache.httpcomponents:httpclient'
 
     // Espera por resultados assíncronos nos testes
     testImplementation 'org.awaitility:awaitility'

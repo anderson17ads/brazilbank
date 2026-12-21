@@ -19,7 +19,8 @@ COPY src src
 RUN ./gradlew --no-daemon bootJar copyOtelAgent
 
 # Splits the jar into layers, from the one that changes least (libraries) to the one that changes most (our code).
-RUN java -Djarmode=layertools -jar build/libs/*.jar extract --destination extracted
+# --launcher keeps Spring Boot's launcher, started below (jarmode=layertools until Spring Boot 3.2).
+RUN java -Djarmode=tools -jar build/libs/*.jar extract --layers --launcher --destination extracted
 
 
 FROM eclipse-temurin:17-jre-jammy AS runtime
@@ -62,4 +63,4 @@ HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
 # Secrets (JWT_SECRET, DB_PASSWORD...) come from environment variables when the container starts, never from the image.
 # MaxRAMPercentage: the heap follows the memory limit of the container, not the memory of the machine.
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-javaagent:/app/opentelemetry-javaagent.jar", \
-            "org.springframework.boot.loader.JarLauncher"]
+            "org.springframework.boot.loader.launch.JarLauncher"]

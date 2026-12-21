@@ -3,11 +3,12 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.batch;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.InterruptedJobRecovery;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStarter;
-import org.springframework.batch.core.configuration.annotation.EnableBatchProcessing;
 import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.launch.support.SimpleJobLauncher;
+import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
+import org.springframework.batch.core.repository.ExecutionContextSerializer;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.repository.dao.Jackson2ExecutionContextStringSerializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,17 +18,28 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.Duration;
 
 /**
- * What every job shares: Spring Batch itself (job repository, launcher, builders), the {@link JobStarter}, the
- * {@link JobHistory} and the {@link InterruptedJobRecovery}.
+ * What every job shares: the {@link JobStarter}, the {@link JobHistory} and the {@link InterruptedJobRecovery}.
+ * Spring Batch itself (job repository, launcher, explorer) comes from Spring Boot. No @EnableBatchProcessing: since
+ * Spring Boot 3 it turns that configuration off, together with the spring.batch.* properties.
  */
 @Configuration
-@EnableBatchProcessing
 public class BatchConfig {
     private static final String BACKGROUND_THREAD_PREFIX = "job-";
 
     @Bean
     public JobStarter jobStarter(JobLauncher jobLauncher, JobRepository jobRepository) throws Exception {
         return new JobStarter(jobLauncher, backgroundJobLauncher(jobRepository));
+    }
+
+    /**
+     * The execution context (e.g. where the reader stopped) is saved as JSON, as Spring Batch 4 did. Spring Batch 5
+     * changed the default to Java serialization: it could not read the runs saved before the upgrade (a failed day
+     * would no longer restart), and reading Java objects back from a database is a known attack path. Spring Boot
+     * uses this bean instead of the default.
+     */
+    @Bean
+    public ExecutionContextSerializer executionContextSerializer() {
+        return new Jackson2ExecutionContextStringSerializer();
     }
 
     @Bean
@@ -48,7 +60,7 @@ public class BatchConfig {
         SimpleAsyncTaskExecutor executor = new SimpleAsyncTaskExecutor(BACKGROUND_THREAD_PREFIX);
         executor.setDaemon(true);
 
-        SimpleJobLauncher launcher = new SimpleJobLauncher();
+        TaskExecutorJobLauncher launcher = new TaskExecutorJobLauncher();
         launcher.setJobRepository(jobRepository);
         launcher.setTaskExecutor(executor);
         launcher.afterPropertiesSet();

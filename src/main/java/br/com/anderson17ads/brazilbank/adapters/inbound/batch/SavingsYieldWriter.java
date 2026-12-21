@@ -2,10 +2,10 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
 import br.com.anderson17ads.brazilbank.application.command.account.PayDailyYieldCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
+import org.springframework.batch.item.Chunk;
 import org.springframework.batch.item.ItemWriter;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -23,7 +23,7 @@ public class SavingsYieldWriter implements ItemWriter<UUID> {
     }
 
     @Override
-    public void write(List<? extends UUID> accountIds) {
+    public void write(Chunk<? extends UUID> accountIds) {
         for (UUID accountId : accountIds) {
             payDailyYieldUseCase.execute(new PayDailyYieldCommand(accountId, yieldDate));
         }
