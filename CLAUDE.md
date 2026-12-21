@@ -19,7 +19,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Spring Boot | 2.7.18 | Última linha compatível com Java 8. Usa `javax.*`, **não** `jakarta.*` |
 | Spring Data JPA / Hibernate | via Boot | Somente na camada `adapters/outbound` |
 | Bean Validation | `javax.validation` | Somente nos DTOs de entrada |
-| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`) |
+| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (`ext['postgresql.version']` no `build.gradle`): o 42.3.8 do Boot 2.7 tem CVEs. Biblioteca com CVE sobe pela propriedade de versão do Boot, não por `implementation` com versão solta |
 | Flyway | 8.5 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate` |
 | RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
 | Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.redis`, `cache.*`) e em `infrastructure/config/cache` |

@@ -23,6 +23,10 @@ configurations {
     otelAgent
 }
 
+// The PostgreSQL driver chosen by Spring Boot 2.7 (42.3.8) has known vulnerabilities (CVE-2024-1597, CVE-2026-42198).
+// Spring Boot lets one library be moved forward by this property; the 42.7 line still runs on Java 8.
+ext['postgresql.version'] = '42.7.15'
+
 dependencyManagement {
     imports {
         mavenBom 'io.opentelemetry:opentelemetry-bom:1.69.1'
