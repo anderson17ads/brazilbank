@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.explore.JobExplorer;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
@@ -17,9 +19,20 @@ public class JobHistory {
                     + " WHERE i.JOB_NAME = ? AND e.STATUS = 'COMPLETED' AND p.KEY_NAME = ?";
 
     private final JdbcTemplate jdbcTemplate;
+    private final JobExplorer jobExplorer;
 
-    public JobHistory(JdbcTemplate jdbcTemplate) {
+    public JobHistory(JdbcTemplate jdbcTemplate, JobExplorer jobExplorer) {
         this.jdbcTemplate = jdbcTemplate;
+        this.jobExplorer = jobExplorer;
+    }
+
+    /**
+     * A run of the given job, as it is now (running, completed, failed...). Empty when the id does not exist or
+     * belongs to another job.
+     */
+    public Optional<JobExecution> findRun(String jobName, long executionId) {
+        return Optional.ofNullable(jobExplorer.getJobExecution(executionId))
+                .filter(execution -> jobName.equals(execution.getJobInstance().getJobName()));
     }
 
     /**

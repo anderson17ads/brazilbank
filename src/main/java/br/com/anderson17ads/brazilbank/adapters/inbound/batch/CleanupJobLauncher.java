@@ -24,9 +24,19 @@ public class CleanupJobLauncher {
     }
 
     public BatchStatus launch(LocalDate runDate) {
-        JobParameters parameters = new JobParametersBuilder()
+        return jobStarter.start(job, parametersOf(runDate));
+    }
+
+    /**
+     * Runs the cleanup without waiting for the end: the answer has the id of the run, to follow it in the history.
+     */
+    public JobStart launchInBackground(LocalDate runDate) {
+        return jobStarter.startInBackground(job, parametersOf(runDate));
+    }
+
+    private static JobParameters parametersOf(LocalDate runDate) {
+        return new JobParametersBuilder()
                 .addString(RUN_DATE, runDate.toString())
                 .toJobParameters();
-        return jobStarter.start(job, parameters);
     }
 }

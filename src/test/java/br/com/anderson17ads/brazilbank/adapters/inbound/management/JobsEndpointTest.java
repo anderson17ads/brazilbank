@@ -1,6 +1,8 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.management;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
+import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStart;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.job.JobRunResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,12 +13,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.JobParametersBuilder;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 
 import java.time.LocalDate;
+import java.util.Date;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -25,6 +33,7 @@ import static org.mockito.Mockito.when;
 class JobsEndpointTest {
 
     private static final LocalDate TODAY = LocalDate.now();
+    private static final long EXECUTION_ID = 42L;
 
     @Mock
     private SavingsYieldJobLauncher savingsYieldJobLauncher;
@@ -32,40 +41,58 @@ class JobsEndpointTest {
     @Mock
     private CleanupJobLauncher cleanupJobLauncher;
 
+    @Mock
+    private JobHistory history;
+
     private JobsEndpoint endpoint;
 
     @BeforeEach
     void setUp() {
-        endpoint = new JobsEndpoint(savingsYieldJobLauncher, cleanupJobLauncher);
+        endpoint = new JobsEndpoint(savingsYieldJobLauncher, cleanupJobLauncher, history);
     }
 
     @Test
-    void shouldPayTheYieldOfTheRequestedDay() {
+    void shouldAcceptTheYieldOfTheRequestedDayWithoutWaitingForTheEnd() {
         // given
         LocalDate tenDaysAgo = TODAY.minusDays(10);
-        when(savingsYieldJobLauncher.launch(tenDaysAgo)).thenReturn(BatchStatus.COMPLETED);
+        when(savingsYieldJobLauncher.launchInBackground(tenDaysAgo)).thenReturn(created(BatchStatus.STARTING));
 
         // when
         WebEndpointResponse<Object> response = endpoint.run(SavingsYieldJobLauncher.NAME, tenDaysAgo.toString());
 
         // then
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).isEqualTo(202);
         JobRunResponse body = (JobRunResponse) response.getBody();
         assertThat(body.getJob()).isEqualTo(SavingsYieldJobLauncher.NAME);
         assertThat(body.getDate()).isEqualTo(tenDaysAgo.toString());
-        assertThat(body.getStatus()).isEqualTo("COMPLETED");
+        assertThat(body.getExecutionId()).isEqualTo(EXECUTION_ID);
+        assertThat(body.getStatus()).isEqualTo("STARTING");
+        verify(savingsYieldJobLauncher, never()).launch(any());
     }
 
     @Test
     void shouldPayYesterdayWhenNoDateIsGiven() {
         // given
-        when(savingsYieldJobLauncher.launch(TODAY.minusDays(1))).thenReturn(BatchStatus.COMPLETED);
+        when(savingsYieldJobLauncher.launchInBackground(TODAY.minusDays(1))).thenReturn(created(BatchStatus.STARTING));
 
         // when
         WebEndpointResponse<Object> response = endpoint.run(SavingsYieldJobLauncher.NAME, null);
 
         // then
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).isEqualTo(202);
+    }
+
+    @Test
+    void shouldAnswerAcceptedEvenWhenAQuickRunAlreadyEnded() {
+        // given the background thread finished before the answer was written
+        when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(created(BatchStatus.COMPLETED));
+
+        // when
+        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
+
+        // then the run was created by this call: still 202, with its id
+        assertThat(response.getStatus()).isEqualTo(202);
+        assertThat(((JobRunResponse) response.getBody()).getExecutionId()).isEqualTo(EXECUTION_ID);
     }
 
     @Test
@@ -77,19 +104,19 @@ class JobsEndpointTest {
         // then
         assertThat(today.getStatus()).isEqualTo(400);
         assertThat(tomorrow.getStatus()).isEqualTo(400);
-        verify(savingsYieldJobLauncher, never()).launch(any());
+        verify(savingsYieldJobLauncher, never()).launchInBackground(any());
     }
 
     @Test
     void shouldCleanUpTodayWhenNoDateIsGiven() {
         // given
-        when(cleanupJobLauncher.launch(TODAY)).thenReturn(BatchStatus.COMPLETED);
+        when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(created(BatchStatus.STARTING));
 
         // when
         WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
 
         // then
-        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(response.getStatus()).isEqualTo(202);
         assertThat(((JobRunResponse) response.getBody()).getDate()).isEqualTo(TODAY.toString());
     }
 
@@ -100,7 +127,7 @@ class JobsEndpointTest {
 
         // then
         assertThat(response.getStatus()).isEqualTo(400);
-        verify(cleanupJobLauncher, never()).launch(any());
+        verify(cleanupJobLauncher, never()).launchInBackground(any());
     }
 
     @Test
@@ -110,29 +137,76 @@ class JobsEndpointTest {
 
         // then
         assertThat(response.getStatus()).isEqualTo(400);
-        verify(savingsYieldJobLauncher, never()).launch(any());
+        verify(savingsYieldJobLauncher, never()).launchInBackground(any());
     }
 
     @Test
     void shouldAnswerNotFoundForAnUnknownJob() {
         // when
-        WebEndpointResponse<Object> response = endpoint.run("dropEverythingJob", null);
+        WebEndpointResponse<Object> run = endpoint.run("dropEverythingJob", null);
+        WebEndpointResponse<Object> find = endpoint.findRun("dropEverythingJob", EXECUTION_ID);
+
+        // then
+        assertThat(run.getStatus()).isEqualTo(404);
+        assertThat(find.getStatus()).isEqualTo(404);
+        verify(history, never()).findRun(anyString(), anyLong());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"COMPLETED, 200", "STARTED, 409", "UNKNOWN, 503"})
+    void shouldSayWhyNoRunWasCreated(BatchStatus reason, int httpStatus) {
+        // given
+        when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(JobStart.notCreated(reason));
+
+        // when
+        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
+
+        // then the body still says what happened, without an id
+        assertThat(response.getStatus()).isEqualTo(httpStatus);
+        JobRunResponse body = (JobRunResponse) response.getBody();
+        assertThat(body.getStatus()).isEqualTo(reason.name());
+        assertThat(body.getExecutionId()).isNull();
+    }
+
+    @Test
+    void shouldShowHowARunIsNow() {
+        // given a yield run that already ended
+        JobExecution execution = new JobExecution(EXECUTION_ID,
+                new JobParametersBuilder().addString(SavingsYieldJobLauncher.YIELD_DATE, "2026-12-10").toJobParameters(),
+                null);
+        execution.setStatus(BatchStatus.COMPLETED);
+        execution.setStartTime(new Date());
+        execution.setEndTime(new Date());
+        when(history.findRun(SavingsYieldJobLauncher.NAME, EXECUTION_ID)).thenReturn(Optional.of(execution));
+
+        // when
+        WebEndpointResponse<Object> response = endpoint.findRun(SavingsYieldJobLauncher.NAME, EXECUTION_ID);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(200);
+        JobRunResponse body = (JobRunResponse) response.getBody();
+        assertThat(body.getDate()).isEqualTo("2026-12-10");
+        assertThat(body.getExecutionId()).isEqualTo(EXECUTION_ID);
+        assertThat(body.getStatus()).isEqualTo("COMPLETED");
+        assertThat(body.getStartedAt()).isNotNull();
+        assertThat(body.getEndedAt()).isNotNull();
+    }
+
+    @Test
+    void shouldAnswerNotFoundForARunThatIsNotOfTheJob() {
+        // given
+        when(history.findRun(CleanupJobLauncher.NAME, EXECUTION_ID)).thenReturn(Optional.empty());
+
+        // when
+        WebEndpointResponse<Object> response = endpoint.findRun(CleanupJobLauncher.NAME, EXECUTION_ID);
 
         // then
         assertThat(response.getStatus()).isEqualTo(404);
     }
 
-    @ParameterizedTest
-    @CsvSource({"FAILED, 500", "STARTED, 409", "UNKNOWN, 503"})
-    void shouldAnswerAnErrorWhenTheJobDoesNotComplete(BatchStatus status, int httpStatus) {
-        // given
-        when(cleanupJobLauncher.launch(TODAY)).thenReturn(status);
-
-        // when
-        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
-
-        // then the body still says what happened
-        assertThat(response.getStatus()).isEqualTo(httpStatus);
-        assertThat(((JobRunResponse) response.getBody()).getStatus()).isEqualTo(status.name());
+    private static JobStart created(BatchStatus status) {
+        JobExecution execution = new JobExecution(EXECUTION_ID);
+        execution.setStatus(status);
+        return JobStart.created(execution);
     }
 }

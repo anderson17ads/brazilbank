@@ -34,6 +34,9 @@ class SavingsYieldJobLauncherTest {
     private JobLauncher jobLauncher;
 
     @Mock
+    private JobLauncher backgroundJobLauncher;
+
+    @Mock
     private Job job;
 
     @Mock
@@ -43,7 +46,7 @@ class SavingsYieldJobLauncherTest {
 
     @BeforeEach
     void setUp() {
-        launcher = new SavingsYieldJobLauncher(new JobStarter(jobLauncher), job, history);
+        launcher = new SavingsYieldJobLauncher(new JobStarter(jobLauncher, backgroundJobLauncher), job, history);
     }
 
     @Test
@@ -109,6 +112,25 @@ class SavingsYieldJobLauncherTest {
 
         // then
         assertThat(launchedDates()).containsExactly("2026-12-15");
+    }
+
+    @Test
+    void shouldPayADayInTheBackground() throws Exception {
+        // given
+        JobExecution created = new JobExecution(7L);
+        created.setStatus(BatchStatus.STARTING);
+        when(backgroundJobLauncher.run(eq(job), any(JobParameters.class))).thenReturn(created);
+
+        // when
+        JobStart start = launcher.launchInBackground(LocalDate.of(2026, 12, 10));
+
+        // then the day goes to the background launcher, never to the one that waits
+        assertThat(start.getExecutionId()).contains(7L);
+        assertThat(start.getStatus()).isEqualTo(BatchStatus.STARTING);
+        ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
+        verify(backgroundJobLauncher).run(eq(job), parameters.capture());
+        assertThat(parameters.getValue().getString(SavingsYieldJobLauncher.YIELD_DATE)).isEqualTo("2026-12-10");
+        verify(jobLauncher, never()).run(any(), any());
     }
 
     private void givenEveryRunEndsWith(BatchStatus status) throws Exception {

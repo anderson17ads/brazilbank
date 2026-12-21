@@ -50,10 +50,20 @@ public class SavingsYieldJobLauncher {
      * FAILED when the run failed (running it again continues from where it stopped), UNKNOWN when it could not start
      */
     public BatchStatus launch(LocalDate yieldDate) {
-        JobParameters parameters = new JobParametersBuilder()
+        return jobStarter.start(job, parametersOf(yieldDate));
+    }
+
+    /**
+     * Pays the day without waiting for the end: the answer has the id of the run, to follow it in the history.
+     */
+    public JobStart launchInBackground(LocalDate yieldDate) {
+        return jobStarter.startInBackground(job, parametersOf(yieldDate));
+    }
+
+    private static JobParameters parametersOf(LocalDate yieldDate) {
+        return new JobParametersBuilder()
                 .addString(YIELD_DATE, yieldDate.toString())
                 .toJobParameters();
-        return jobStarter.start(job, parameters);
     }
 
     private List<LocalDate> pendingDates(LocalDate yesterday) {

@@ -9,14 +9,21 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * Running a job by hand through the management port, against the real database and Spring Batch.
@@ -24,9 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JobsEndpointIntegrationTest extends IntegrationTest {
 
     private static final LocalDate TEN_DAYS_AGO = LocalDate.now().minusDays(10);
+    private static final Duration TIMEOUT = Duration.ofSeconds(20);
 
     @Autowired
     private TestRestTemplate http;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @LocalManagementPort
     private int managementPort;
@@ -39,9 +50,41 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         // when
         ResponseEntity<JsonNode> response = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
 
-        // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("status").asText()).isEqualTo("COMPLETED");
+        // then the run is accepted, and its id tells how it ended
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        JsonNode run = awaitEnd(SavingsYieldJobLauncher.NAME, executionIdOf(response));
+        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(run.path("date").asText()).isEqualTo(TEN_DAYS_AGO.toString());
+        assertThat(run.path("started_at").isTextual()).isTrue();
+        assertThat(run.path("ended_at").isTextual()).isTrue();
+        assertThat(yieldDatesOf(savings)).containsExactly(TEN_DAYS_AGO.toString());
+    }
+
+    @Test
+    void shouldAnswerBeforeTheJobEnds() throws Exception {
+        // given a savings account locked by another transaction: the yield job will wait for it
+        UUID savings = givenSavingsAccount();
+        TransactionTemplate otherTransaction = new TransactionTemplate(transactionManager);
+
+        JsonNode runningRun = otherTransaction.execute(status -> {
+            jdbcTemplate.queryForObject("SELECT id FROM accounts WHERE id = ? FOR UPDATE", UUID.class, savings);
+
+            // when: if the call waited for the job, it would wait for this lock and never answer
+            ResponseEntity<JsonNode> response = answerWithin(() ->
+                    runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString()));
+
+            // then the answer comes while the job is still running
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+            JsonNode run = findRun(SavingsYieldJobLauncher.NAME, executionIdOf(response)).getBody();
+            assertThat(yieldDatesOf(savings)).isEmpty();
+            return run;
+        });
+
+        // and the job ends once the lock is released
+        assertThat(runningRun.path("status").asText()).isIn("STARTING", "STARTED");
+        assertThat(runningRun.has("ended_at")).isFalse();
+        JsonNode run = awaitEnd(SavingsYieldJobLauncher.NAME, runningRun.path("execution_id").asLong());
+        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
         assertThat(yieldDatesOf(savings)).containsExactly(TEN_DAYS_AGO.toString());
     }
 
@@ -49,14 +92,16 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     void shouldNotPayTheSameDayTwice() {
         // given
         UUID savings = givenSavingsAccount();
-        runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
+        awaitEnd(SavingsYieldJobLauncher.NAME,
+                executionIdOf(runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString())));
 
         // when
         ResponseEntity<JsonNode> again = runJob(SavingsYieldJobLauncher.NAME, TEN_DAYS_AGO.toString());
 
-        // then Spring Batch says the day is done, without running it
+        // then Spring Batch says the day is done, without creating another run
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(again.getBody().path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(again.getBody().has("execution_id")).isFalse();
         assertThat(yieldDatesOf(savings)).hasSize(1);
     }
 
@@ -71,9 +116,26 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         ResponseEntity<JsonNode> response = runJob(CleanupJobLauncher.NAME, null);
 
         // then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         assertThat(response.getBody().path("date").asText()).isEqualTo(LocalDate.now().toString());
+        JsonNode run = awaitEnd(CleanupJobLauncher.NAME, executionIdOf(response));
+        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
         assertThat(count("outbox_events")).isZero();
+    }
+
+    @Test
+    void shouldAnswerNotFoundForARunOfAnotherJobOrThatDoesNotExist() {
+        // given
+        long cleanupRun = executionIdOf(runJob(CleanupJobLauncher.NAME, null));
+        awaitEnd(CleanupJobLauncher.NAME, cleanupRun);
+
+        // when
+        ResponseEntity<JsonNode> otherJob = findRun(SavingsYieldJobLauncher.NAME, cleanupRun);
+        ResponseEntity<JsonNode> missing = findRun(CleanupJobLauncher.NAME, cleanupRun + 1000);
+
+        // then
+        assertThat(otherJob.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
@@ -112,7 +174,37 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
     private ResponseEntity<JsonNode> runJob(String name, String date) {
         Object body = date == null ? Collections.emptyMap() : Collections.singletonMap("date", date);
-        return http.postForEntity("http://localhost:" + managementPort + "/actuator/jobs/" + name, body, JsonNode.class);
+        return http.postForEntity(jobsUrl() + name, body, JsonNode.class);
+    }
+
+    private ResponseEntity<JsonNode> findRun(String name, long executionId) {
+        return http.getForEntity(jobsUrl() + name + "/" + executionId, JsonNode.class);
+    }
+
+    /**
+     * Asks for the run until it is no longer running, and answers how it ended.
+     */
+    private JsonNode awaitEnd(String name, long executionId) {
+        return await().atMost(TIMEOUT).until(
+                () -> findRun(name, executionId).getBody(),
+                run -> !run.path("status").asText().matches("STARTING|STARTED"));
+    }
+
+    private static long executionIdOf(ResponseEntity<JsonNode> response) {
+        assertThat(response.getBody().path("execution_id").isNumber()).as("execution_id in %s", response.getBody()).isTrue();
+        return response.getBody().path("execution_id").asLong();
+    }
+
+    private static <T> T answerWithin(Supplier<T> call) {
+        try {
+            return CompletableFuture.supplyAsync(call).get(TIMEOUT.getSeconds() / 2, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new AssertionError("No answer while the job was waiting: the call waited for the end of the job", e);
+        }
+    }
+
+    private String jobsUrl() {
+        return "http://localhost:" + managementPort + "/actuator/jobs/";
     }
 
     private UUID givenSavingsAccount() {

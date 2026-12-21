@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.Job;
+import org.springframework.batch.core.JobExecution;
 import org.springframework.batch.core.JobParameters;
 
 import java.time.LocalDate;
@@ -38,6 +39,22 @@ class CleanupJobLauncherTest {
         assertThat(status).isEqualTo(BatchStatus.COMPLETED);
         ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
         verify(jobStarter).start(eq(job), parameters.capture());
+        assertThat(parameters.getValue().getString(CleanupJobLauncher.RUN_DATE)).isEqualTo("2026-12-18");
+    }
+
+    @Test
+    void shouldRunTheDayInTheBackground() {
+        // given
+        JobStart created = JobStart.created(new JobExecution(7L));
+        when(jobStarter.startInBackground(eq(job), any(JobParameters.class))).thenReturn(created);
+
+        // when
+        JobStart start = new CleanupJobLauncher(jobStarter, job).launchInBackground(LocalDate.of(2026, 12, 18));
+
+        // then
+        assertThat(start).isSameAs(created);
+        ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
+        verify(jobStarter).startInBackground(eq(job), parameters.capture());
         assertThat(parameters.getValue().getString(CleanupJobLauncher.RUN_DATE)).isEqualTo("2026-12-18");
     }
 }

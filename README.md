@@ -110,7 +110,8 @@ the internal network. It must never be published to the internet; the public por
 | `GET /actuator/health/liveness` | The process is alive. Depends on nothing external, so a database outage does not restart the API |
 | `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) nor on Redis (reads go to the database) |
 | `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
-| `POST /actuator/jobs/{name}` | Runs a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). See below |
+| `POST /actuator/jobs/{name}` | Starts a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). See below |
+| `GET /actuator/jobs/{name}/{executionId}` | How a run started by hand is now: running, completed or failed |
 
 Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
 
@@ -118,11 +119,17 @@ The schedulers pay the savings yield of the last 7 days and clean up every night
 older than that, a cleanup after a missed night), run the job by hand:
 ```bash
 curl -X POST localhost:8081/actuator/jobs/savingsYieldJob -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
-# {"job":"savingsYieldJob","date":"2026-12-10","status":"COMPLETED"}
+# 202 {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"STARTING"}
+
+curl localhost:8081/actuator/jobs/savingsYieldJob/31
+# {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"COMPLETED",
+#  "started_at":"2026-12-21T09:15:02.123","ended_at":"2026-12-21T09:15:04.876"}
 ```
-The answer comes when the job ends: `200` completed (now, or already before: a day is never paid twice), `500` failed
-(see the logs; running it again continues from where it stopped), `409` running in another instance, `400` for a day
-that has not ended yet. There is no admin user: what protects it is that port `8081` stays in the internal network.
+The answer does not wait for the job, which may take longer than any HTTP client waits: `202` with the `execution_id`
+of the run, followed with `GET` until the status is `COMPLETED` or `FAILED` (see the logs; running the same day again
+continues from where it stopped). When no run is created: `200` the day already finished before (a day is never paid
+twice), `409` it is running in another instance, `400` for a day that has not ended yet. There is no admin user: what
+protects it is that port `8081` stays in the internal network.
 
 If the process dies in the middle of a job (`kill -9`, machine turned off), Spring Batch would keep the run as
 `STARTED` forever and refuse that day. A recovery task marks as failed any run with nothing written for 10 minutes,
