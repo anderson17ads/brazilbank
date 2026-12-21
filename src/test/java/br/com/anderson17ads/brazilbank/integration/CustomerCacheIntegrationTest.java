@@ -137,13 +137,32 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         assertThat(metric("brazilbank_cache_circuit_open")).isEqualTo(0.0);
     }
 
+    @Test
+    void shouldMeasureTheTimeOfEachRedisCommand() {
+        // when: the first read of a customer misses (GET) and writes it to the cache (SET)
+        getCustomer(givenCustomer());
+
+        // then: measured by the Redis client itself, one series per command
+        assertThat(metric("lettuce_seconds_count", "db_operation=\"GET\"")).isPositive();
+        assertThat(metric("lettuce_seconds_count", "db_operation=\"SET\"")).isPositive();
+    }
+
     private EntityExchangeResult<JsonNode> getCustomer(UUID customerId) {
         return loggedInAs(customerId).get().uri("/customers/" + customerId).exchange().returnResult(JsonNode.class);
     }
 
     private double metric(String name) {
-        Matcher matcher = Pattern.compile("(?m)^" + name + "(?:\\{[^}]*})? (\\S+)$").matcher(prometheus());
-        assertThat(matcher.find()).as(name).isTrue();
+        return metric(name, "");
+    }
+
+    /**
+     * The value of a metric, with a label (e.g. db_operation="GET") anywhere among the others, or with any labels.
+     */
+    private double metric(String name, String label) {
+        Matcher matcher = Pattern
+                .compile("(?m)^" + name + "(?:\\{(?=[^}]*" + Pattern.quote(label) + ")[^}]*})? (\\S+)$")
+                .matcher(prometheus());
+        assertThat(matcher.find()).as("%s{%s}", name, label).isTrue();
         return Double.parseDouble(matcher.group(1));
     }
 

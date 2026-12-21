@@ -55,9 +55,8 @@ public class CacheConfig {
     }
 
     /**
-     * 1 while the circuit is open or trying Redis again, 0 when the cache works. A bean of its own, and not built
-     * together with the circuit breaker: asking for the MeterRegistry there would create a cycle at startup
-     * (registry, our metrics, use cases, repository, circuit breaker, registry).
+     * 1 while the circuit is open or trying Redis again, 0 when the cache works. A MeterBinder, like the other metrics:
+     * the circuit breaker does not depend on the metrics registry, and is the same with or without it.
      */
     @Bean
     public MeterBinder cacheCircuitBreakerMetrics(CircuitBreaker cacheCircuitBreaker) {

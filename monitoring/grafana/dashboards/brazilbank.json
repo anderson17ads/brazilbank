@@ -674,6 +674,41 @@
       },
       "options": {},
       "id": 14
+    },
+    {
+      "type": "timeseries",
+      "title": "Redis: command time (average)",
+      "description": "How long Redis takes to answer each kind of command, in the last 5 minutes: GET reads a customer, SET writes one, UNLINK removes one. A few milliseconds is normal; near 200 ms (the timeout), Redis is struggling and the circuit breaker may turn the cache off. Measured by the Redis client (Lettuce), without code in the API",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (db_operation) (rate(lettuce_seconds_sum{job=\"brazilbank-api\", db_operation=~\"GET|SET|UNLINK\"}[5m])) / sum by (db_operation) (rate(lettuce_seconds_count{job=\"brazilbank-api\", db_operation=~\"GET|SET|UNLINK\"}[5m]))",
+          "legendFormat": "{{db_operation}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {},
+      "id": 15
     }
   ]
 }

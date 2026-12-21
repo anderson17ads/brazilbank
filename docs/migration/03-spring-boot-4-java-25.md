@@ -241,6 +241,27 @@ Java 21, a JVM avisa que isso será proibido. Correção, como a documentação 
 Mockito como agente ao iniciar a JVM dos testes (`-javaagent`, configuração `mockitoAgent` no `build.gradle`). O aviso
 sumiu.
 
+### Uma exclusão deixou de excluir (descoberto depois da etapa 4)
+
+O `application.yml` desligava as métricas dos comandos do Redis, por causa de um ciclo na subida no Spring Boot 2.7:
+
+```yaml
+spring.autoconfigure.exclude:
+  - org.springframework.boot.actuate.autoconfigure.metrics.redis.LettuceMetricsAutoConfiguration
+```
+
+No Spring Boot 4, essa classe não existe mais: as métricas do Lettuce vêm da API de *Observation*
+(`LettuceObservationAutoConfiguration`, no módulo `spring-boot-data-redis`), com outro nome (`lettuce_seconds`) e
+etiquetas no padrão do OpenTelemetry (`db_operation`). O Spring Boot **ignora sem aviso** a exclusão de uma classe
+que não existe (ele só reclama de uma classe que existe e não é de autoconfiguração). Resultado: desde esta etapa, as
+métricas estavam ligadas, o ciclo não voltou (a aplicação subia normalmente) e a exclusão era uma linha morta, que
+ainda documentava um problema inexistente.
+
+Só apareceu ao tratar o débito das métricas do Redis: a primeira coisa foi tirar a exclusão para ver o ciclo, e ele
+não veio; com a exclusão de volta, as métricas continuavam lá. Lição: ao migrar, conferir que cada `exclude` ainda
+aponta para uma classe que existe. Agora um teste de integração prende o comportamento (as métricas existem), em vez
+de um comentário.
+
 ### Mudanças de API nos testes
 
 Nenhum teste foi enfraquecido. Os que mudaram:

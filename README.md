@@ -326,7 +326,8 @@ findById ──► Redis has it? ── yes ──► answer
 - **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
   the use cases do not know it exists.
 - **Readable:** entries are JSON, e.g. `docker exec -it brazilbank-redis redis-cli get customers::<id>`. Hits and
-  misses are in `cache_gets_total` and in the Grafana dashboard.
+  misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds` (measured by the Redis
+  client, label `db_operation`); both are in the Grafana dashboard.
 
 Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys.
 

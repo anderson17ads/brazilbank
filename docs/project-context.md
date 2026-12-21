@@ -244,7 +244,6 @@ Itens identificados na análise do código. Resolver aos poucos, cada um em um c
 | 53 | Gatilho manual dos jobs (`/actuator/jobs`) | A proteção é só a rede interna | Se a porta de gestão um dia ficar exposta, qualquer um roda os jobs. Com mais operadores, o caminho seria um perfil de administrador no token, ou um usuário próprio da porta de gestão |
 | 54 | Cache (Redis) | O Redis não tem senha nem TLS e guarda dados pessoais (e-mail e CPF do cliente) em texto | Localmente, a porta só aceita conexões desta máquina. Em produção: senha (`requirepass` ou ACL, com `spring.redis.password` vindo de um segredo), TLS e rede interna; ou cifrar o valor antes de gravar |
 | 56 | Cache (Redis) | Uma leitura que começa antes de uma alteração pode gravar no cache a versão antiga depois de a alteração removê-la | Hoje nenhum caso de uso altera o cliente, então não acontece. Quando houver alteração, a versão antiga fica no cache até o tempo de vida (10 minutos). É a corrida clássica do *cache-aside*; o tempo de vida curto é a rede de segurança |
-| 57 | Métricas | As métricas de latência dos comandos do Redis (Lettuce) estão desligadas | Ligadas, criam um ciclo na subida (registro de métricas → nossas métricas → JPA → `CacheManager` → Redis → registro de métricas). Para tê-las, as nossas métricas teriam de buscar o use case só quando o Prometheus coleta (`ObjectProvider`) |
 
 ## Decisões de arquitetura (ADR resumido)
 

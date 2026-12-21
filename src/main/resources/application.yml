@@ -73,14 +73,6 @@ spring:
     resources:
       add-mappings: false
 
-  autoconfigure:
-    exclude:
-      # Latency of each Redis command. Turned off because it creates a cycle at startup: the metrics registry binds
-      # our metrics, which read the database (JPA); Spring Boot makes JPA wait for the cache manager; the cache manager
-      # needs the Redis client, and these metrics need the registry that is still being created. The cache hits and
-      # misses (cache_gets_total) are not affected.
-      - org.springframework.boot.actuate.autoconfigure.metrics.redis.LettuceMetricsAutoConfiguration
-
   profiles:
     active: ${ACTIVE_PROFILE:dev}
 
