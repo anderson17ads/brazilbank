@@ -1,6 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**

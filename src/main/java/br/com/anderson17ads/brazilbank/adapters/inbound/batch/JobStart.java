@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.job.JobExecution;
 
 import java.util.Optional;
 

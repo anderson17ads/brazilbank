@@ -2,9 +2,9 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
 import br.com.anderson17ads.brazilbank.infrastructure.exception.UnauthorizedEntryPoint;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
-import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
+import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

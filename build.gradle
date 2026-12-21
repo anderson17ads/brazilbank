@@ -1,6 +1,6 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.5.16'
+    id 'org.springframework.boot' version '4.2.1'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -10,7 +10,7 @@ description = 'Brazil Bank'
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 
@@ -21,6 +21,7 @@ repositories {
 // The OpenTelemetry agent is not a library of the application: it is attached to the JVM (-javaagent) when it starts.
 configurations {
     otelAgent
+    mockitoAgent
 }
 
 // Every resolved version is written to gradle.lockfile, the list the CI scans for vulnerabilities. A build that resolves
@@ -29,30 +30,15 @@ dependencyLocking {
     lockAllConfigurations()
 }
 
-// Libraries with known vulnerabilities (CVEs) in the versions chosen by Spring Boot 3.5.16, moved forward by Spring
-// Boot's own version properties to the newest release of the same line, which fixes them. The ones without such a fix
-// are listed, with the reason they do not affect this project, in osv-scanner.toml (checked by the CI).
-ext['postgresql.version'] = '42.7.15'
-ext['tomcat.version'] = '10.1.63'
-ext['jackson-bom.version'] = '2.21.10'
-ext['netty.version'] = '4.1.142.Final'
-ext['rabbit-amqp-client.version'] = '5.39.0'
-ext['commons-lang3.version'] = '3.18.0'
-ext['log4j2.version'] = '2.25.6'
-
 dependencyManagement {
     imports {
         mavenBom 'io.opentelemetry:opentelemetry-bom:1.69.1'
     }
-    dependencies {
-        // Comes with Testcontainers (tests only); Spring Boot does not manage its version
-        dependency 'org.apache.commons:commons-compress:1.28.0'
-    }
 }
 
 dependencies {
-    // Spring Boot Web (API REST)
-    implementation 'org.springframework.boot:spring-boot-starter-web'
+    // Spring MVC (API REST)
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 
     // Spring Data JPA (ORM)
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
@@ -61,21 +47,21 @@ dependencies {
     runtimeOnly 'org.postgresql:postgresql'
 
     // Migrations versionadas do banco (src/main/resources/db/migration). Desde o Flyway 10, cada banco é um módulo à parte
-    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
     runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 
-    // RabbitMQ (mensageria)
-    implementation 'org.springframework.boot:spring-boot-starter-amqp'
+    // RabbitMQ (mensageria). Desde o Spring Boot 4.2, o starter-amqp é o protocolo AMQP 1.0; o Spring Rabbit é este
+    implementation 'org.springframework.boot:spring-boot-starter-rabbitmq'
 
     // Spring Security: hash de senha, emissão e verificação dos tokens JWT
-    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 
     // Saúde da aplicação (/actuator/health) e métricas no formato do Prometheus (/actuator/prometheus)
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
 
-    // Logs em JSON (LOG_FORMAT=json). A 8.x é a da linha do Logback 1.5, usada pelo Spring Boot 3
-    implementation 'net.logstash.logback:logstash-logback-encoder:8.1'
+    // Logs em JSON (LOG_FORMAT=json). A 9.x é a do Jackson 3, usado pelo Spring Boot 4
+    implementation 'net.logstash.logback:logstash-logback-encoder:9.0'
 
     // Tracing: a API do OpenTelemetry, só para levar o trace através do outbox. Sem o agente, ela não faz nada
     implementation 'io.opentelemetry:opentelemetry-api'
@@ -85,35 +71,45 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-cache'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
 
-    // Processamento em lote (jobs com leitura em blocos, reinício de onde parou e histórico de execuções)
-    implementation 'org.springframework.boot:spring-boot-starter-batch'
+    // Processamento em lote (jobs com leitura em blocos, reinício de onde parou e histórico de execuções).
+    // "-jdbc": o histórico fica no banco. Sem ele, o Spring Boot 4 guarda o histórico em memória, e um dia já pago
+    // seria pago de novo depois de reiniciar a aplicação
+    implementation 'org.springframework.boot:spring-boot-starter-batch-jdbc'
 
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
-    // Documentação OpenAPI e Swagger UI (a 2.x é a do Spring Boot 3)
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.17'
+    // Documentação OpenAPI e Swagger UI (a 3.x é a do Spring Boot 4)
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0'
 
     // Lombok para reduzir boilerplate
     compileOnly 'org.projectlombok:lombok'
-    // Only for the compiler: Spring's @Nullable (optional parameter of an Actuator endpoint) refers to these annotations,
-    // and without them javac warns "unknown enum constant When.MAYBE". Nothing of it goes into the jar.
-    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     annotationProcessor 'org.projectlombok:lombok'
 
     // Testes
+    // Desde o Spring Boot 4, cada assunto tem o seu starter de teste (ex.: @WebMvcTest vem do webmvc-test)
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    // Spring Security no @WebMvcTest: sem ele, o @LoggedInCustomerId (@AuthenticationPrincipal) chega null aos controllers
+    testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-restclient-test'
+    testImplementation 'org.springframework.boot:spring-boot-micrometer-metrics-test'
     testImplementation 'org.springframework.batch:spring-batch-test'
 
     // PostgreSQL, RabbitMQ e Redis descartáveis em Docker para os testes de integração (versão escolhida pelo Spring Boot)
-    testImplementation 'org.testcontainers:postgresql'
-    testImplementation 'org.testcontainers:rabbitmq'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+    testImplementation 'org.testcontainers:testcontainers-rabbitmq'
 
     // Espera por resultados assíncronos nos testes
     testImplementation 'org.awaitility:awaitility'
 
     // SDK do OpenTelemetry com spans em memória, para os testes verem o trace sem o agente
     testImplementation 'io.opentelemetry:opentelemetry-sdk-testing'
+
+    // O Mockito como agente da JVM dos testes (ver tasks.withType(Test) abaixo)
+    mockitoAgent('org.mockito:mockito-core') {
+        transitive = false
+    }
 }
 
 // Copies the agent to build/otel, where bootRun and the Dockerfile find it under a fixed name.
@@ -143,6 +139,14 @@ tasks.named('bootRun') {
 }
 
 // Testes unitários e web: rápidos, sem Docker
+// Mockito changes classes while the tests run, through a Java agent. Attached by itself during the run, it makes the JVM
+// warn that this "will be disallowed by default in a future release" (JDK 21+); given at startup, it is allowed.
+// -Xshare:off: with an agent at startup, the JVM cannot share its class cache and warns about it at every test run.
+tasks.withType(Test).configureEach {
+    jvmArgumentProviders.add({ ["-javaagent:${configurations.mockitoAgent.singleFile}".toString()] } as CommandLineArgumentProvider)
+    jvmArgs '-Xshare:off'
+}
+
 tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'integration'

@@ -1,8 +1,8 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -29,8 +29,8 @@ class NotificationListingIntegrationTest extends IntegrationTest {
         String cursor = null;
         do {
             JsonNode body = page(client, customer, cursor, 7).getBody();
-            body.get("content").forEach(notification -> ids.add(notification.get("id").asText()));
-            cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asText();
+            body.get("content").forEach(notification -> ids.add(notification.get("id").asString()));
+            cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asString();
         } while (cursor != null);
 
         // then
@@ -46,11 +46,11 @@ class NotificationListingIntegrationTest extends IntegrationTest {
 
         // when
         JsonNode first = page(client, customer, null, 2).getBody();
-        JsonNode second = page(client, customer, first.get("next_cursor").asText(), 2).getBody();
+        JsonNode second = page(client, customer, first.get("next_cursor").asString(), 2).getBody();
 
         // then
-        assertThat(first.get("content").findValuesAsText("message")).containsExactly("5", "4");
-        assertThat(second.get("content").findValuesAsText("message")).containsExactly("3", "2");
+        assertThat(first.get("content").findValuesAsString("message")).containsExactly("5", "4");
+        assertThat(second.get("content").findValuesAsString("message")).containsExactly("3", "2");
         assertThat(second.get("next_cursor").isNull()).isFalse();
     }
 

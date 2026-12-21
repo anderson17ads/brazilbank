@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml/badge.svg)](https://github.com/anderson17ads/brazilbank/actions/workflows/ci.yml)
 
-**Brazil Bank** is a banking application built with **Java 17** and **Spring Boot**, following the **Hexagonal Architecture (Ports and Adapters)** approach.  
+**Brazil Bank** is a banking application built with **Java 25** and **Spring Boot 4**, following the **Hexagonal Architecture (Ports and Adapters)** approach.  
 The goal of this project is to provide a clean, maintainable, and scalable design where business rules are completely decoupled from frameworks and external dependencies.
 
 ---
@@ -26,8 +26,8 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 ---
 
 ## 🛠 Tech Stack
-- **Java 17** (moving to Java 25)
-- **Spring Boot 3.5**, being migrated to Java 25 + Spring Boot 4.2, step by step: see [the migration log](docs/migration/README.md)
+- **Java 25**
+- **Spring Boot 4.2**, migrated from Java 8 + Spring Boot 2.7 step by step: see [the migration log](docs/migration/README.md)
 - **Spring Data JPA**
 - **PostgreSQL**
 - **RabbitMQ**
@@ -36,7 +36,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - **Lombok**
 - **springdoc-openapi** (Swagger UI)
 - **Gradle**
-- **JUnit 5**, **Mockito** and **Testcontainers**
+- **JUnit 6**, **Mockito** and **Testcontainers**
 - **Spring Boot Actuator** and **Micrometer** (health and metrics)
 - **Prometheus**, **Grafana** and **Alertmanager** (dashboards, alerts and alert e-mails)
 - **Logback** with **logstash-logback-encoder** (JSON logs)

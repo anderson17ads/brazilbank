@@ -7,8 +7,8 @@ import br.com.anderson17ads.brazilbank.domain.account.exception.InsufficientBala
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferCompletedEvent;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,11 +58,11 @@ class TransferOutboxIntegrationTest extends IntegrationTest {
         assertThat(event.get("type")).isEqualTo("transfer.completed");
 
         JsonNode payload = objectMapper.readTree((String) event.get("payload"));
-        assertThat(payload.get("transfer_id").asText()).isEqualTo(transfer.getId().toString());
-        assertThat(payload.get("source_account_id").asText()).isEqualTo(source.toString());
-        assertThat(payload.get("target_account_id").asText()).isEqualTo(target.toString());
+        assertThat(payload.get("transfer_id").asString()).isEqualTo(transfer.getId().toString());
+        assertThat(payload.get("source_account_id").asString()).isEqualTo(source.toString());
+        assertThat(payload.get("target_account_id").asString()).isEqualTo(target.toString());
         assertThat(payload.get("amount").decimalValue()).isEqualByComparingTo("25.00");
-        assertThat(LocalDateTime.parse(payload.get("occurred_at").asText())).isEqualTo(transfer.getCreatedAt());
+        assertThat(LocalDateTime.parse(payload.get("occurred_at").asString())).isEqualTo(transfer.getCreatedAt());
     }
 
     @Test

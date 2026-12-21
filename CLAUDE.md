@@ -15,27 +15,27 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 
 | Tecnologia | Versão | Observação |
 |---|---|---|
-| Java | **17** (toolchain Gradle; o próprio Gradle também roda em 17: `gradle/gradle-daemon-jvm.properties`) | Em migração para o 25 (`docs/migration/`). O código continua no estilo do Java 8 — ver "Restrições do Java 8" |
-| Spring Boot | 3.5.16 | Em migração para o 4.2 (`docs/migration/`). Usa `jakarta.*`, **não** `javax.*` (só `javax.crypto`, que é do próprio Java) |
-| Spring Data JPA / Hibernate | via Boot (Hibernate 6.6) | Somente na camada `adapters/outbound`. Query nativa com `@NativeQuery` |
+| Java | **25** (toolchain Gradle; o próprio Gradle também roda em 25: `gradle/gradle-daemon-jvm.properties`) | Até a etapa 4 da migração (`docs/migration/`), o código continua no estilo do Java 8 — ver "Restrições do Java 8" |
+| Spring Boot | 4.2.1 | *Starters* por módulo (ex.: `starter-webmvc`, `starter-rabbitmq`, `starter-batch-jdbc`). Usa `jakarta.*`, **não** `javax.*` (só `javax.crypto`, que é do próprio Java) |
+| Spring Data JPA / Hibernate | via Boot (Hibernate 7.4) | Somente na camada `adapters/outbound`. Query nativa com `@NativeQuery` |
 | Bean Validation | `jakarta.validation` | Somente nos DTOs de entrada |
-| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (`ext['postgresql.version']` no `build.gradle`): o do Boot 3.5.16 tem CVEs |
-| Flyway | 11.7 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate`. O suporte ao PostgreSQL é o módulo `flyway-database-postgresql` |
-| RabbitMQ | 4.0 (Docker) | Spring AMQP, via Boot. Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
+| PostgreSQL | 14 (Docker) | `docker-compose.yml` + variáveis no `.env` (copiar de `.env.example`). Driver JDBC 42.7 (via Boot) |
+| Flyway | 12.11 (via Boot) | Migrations em `src/main/resources/db/migration`. Hibernate com `ddl-auto: validate`. Precisa do `spring-boot-starter-flyway` e do módulo `flyway-database-postgresql` |
+| RabbitMQ | 4.0 (Docker) | Spring AMQP 4.2, via Boot (`starter-rabbitmq`; o `starter-amqp` é o protocolo AMQP 1.0). Configuração em `application.yml` (`spring.rabbitmq`, `outbox.scheduler`) |
 | Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.data.redis`, `cache.*`) e em `infrastructure/config/cache` |
-| Spring Batch | 5.2 (via Boot) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pelas migrations V26 e V31 (`initialize-schema: never`). Montado pelo Spring Boot: **sem** `@EnableBatchProcessing`, que desliga essa configuração. Contexto das execuções em JSON (`BatchConfig`) |
-| Spring Security | 6.5 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
+| Spring Batch | 6.1 (via Boot, `starter-batch-jdbc`) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pelas migrations V26, V31 e V32 (`initialize-schema: never`). Montado pelo Spring Boot: **sem** `@EnableBatchProcessing`, que desliga essa configuração. Jobs iniciados pelo `JobOperator`. Contexto das execuções em JSON (`BatchConfig`). Sem o `-jdbc`, o histórico ficaria em memória |
+| Spring Security | 7.2 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
 | Lombok | via Boot | Permitido **apenas** em DTOs e entidades JPA. Nunca no `domain` |
-| Gradle | 8.14 (wrapper) | |
-| Testes | JUnit 5 + Mockito + AssertJ | Vêm com `spring-boot-starter-test` |
-| Testcontainers | 1.21 (via Boot) | PostgreSQL, RabbitMQ e Redis descartáveis nos testes de integração. A 2.x vem com o Spring Boot 4 (etapa 3) |
-| springdoc-openapi | 2.8 | Swagger UI em `/swagger-ui.html`. A 2.x é a do Spring Boot 3 |
+| Gradle | 9.9 (wrapper) | |
+| Testes | JUnit 6 + Mockito + AssertJ | Vêm com `spring-boot-starter-test`; o Mockito é ligado como agente da JVM dos testes (`mockitoAgent` no `build.gradle`) |
+| Testcontainers | 2.0 (via Boot) | PostgreSQL, RabbitMQ e Redis descartáveis nos testes de integração |
+| springdoc-openapi | 3.3 | Swagger UI em `/swagger-ui.html`. A 3.x é a do Spring Boot 4 |
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança |
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
 | Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). O Mailpit é um servidor de e-mail falso: as mensagens ficam em `localhost:8025` |
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`. Jaeger no profile `monitoring` |
-| Logs | Logback 1.5 + logstash-logback-encoder **8.1** | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker) |
-| Docker | imagem `eclipse-temurin:17` | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
+| Logs | Logback 1.6 + logstash-logback-encoder **9.0** (a do Jackson 3) | `logback-spring.xml`. `LOG_FORMAT=text` (padrão) ou `json` (imagem Docker) |
+| Docker | imagem `eclipse-temurin:25` (Ubuntu `noble`) | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
 | CI | GitHub Actions | `.github/workflows/ci.yml`: `./gradlew build` e `docker build` a cada push na `master` e em pull requests; o job `dependencies` (OSV-Scanner) procura vulnerabilidades no `gradle.lockfile` também toda semana |
 
 ## Comandos
@@ -141,7 +141,7 @@ HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(com
 
 ## Restrições do Java 8 (por convenção, durante a migração)
 
-> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). O código compila em Java 17 desde a etapa 1, então o compilador **não barra mais** estes recursos: até a etapa 4, quando estas regras viram as do Java 25, elas valem por convenção e na revisão (`/review-architecture`). Misturar estilos no meio da migração dificultaria a revisão. Cada etapa atualiza este arquivo no próprio commit.
+> Migração para Java 25 + Spring Boot 4.2 em andamento, em etapas (`docs/migration/`). O código compila em Java 17 desde a etapa 1 (em Java 25 desde a etapa 3), então o compilador **não barra mais** estes recursos: até a etapa 4, quando estas regras viram as do Java 25, elas valem por convenção e na revisão (`/review-architecture`). Misturar estilos no meio da migração dificultaria a revisão. Cada etapa atualiza este arquivo no próprio commit.
 
 Não usar: `var`, `record`, text blocks (`"""`), switch expressions, `instanceof` com pattern,
 `List.of`/`Set.of`/`Map.of`, `Stream.toList()`, `Optional.isEmpty()`, `Optional.orElseThrow()` sem argumento,
@@ -207,8 +207,8 @@ Recursos do Java 8 incentivados: lambdas, method references, Streams, `Optional`
 
 - Toda versão resolvida (inclusive as que vêm junto com outras) fica no `gradle.lockfile`, versionado. O build falha se ele estiver desatualizado: depois de mudar uma dependência, `./gradlew dependencies --write-locks`, no mesmo commit.
 - O CI procura cada versão do `gradle.lockfile` na base do OSV e falha em vulnerabilidade conhecida que não esteja no `osv-scanner.toml`.
-- Biblioteca com vulnerabilidade sobe pela propriedade de versão do Spring Boot (`ext['tomcat.version']`), ou, se o Boot não a gerencia, pelo `dependencyManagement` do `build.gradle`; nunca por `implementation` com versão solta. A versão nova precisa rodar em Java 17 (bytecode 61) e ser da mesma linha que o Spring Boot 3.5 escolheu (ex.: Tomcat 10.1.x, Jackson 2.21.x).
-- Só entra no `osv-scanner.toml` o que não tem correção compatível com o Spring Boot 3.5, com o motivo: por que a falha não alcança esta aplicação (o recurso não é usado) ou por que o risco é aceito. Desligar o recurso que não usamos (ex.: `spring.servlet.multipart.enabled: false`) é melhor do que só anotar. Nunca aceitar sem ler o alerta, e tirar do arquivo o que deixar de aparecer.
+- Biblioteca com vulnerabilidade sobe pela propriedade de versão do Spring Boot (`ext['tomcat.version']`), ou, se o Boot não a gerencia, pelo `dependencyManagement` do `build.gradle`; nunca por `implementation` com versão solta. A versão nova precisa ser da mesma linha que o Spring Boot 4.2 escolheu (ex.: Tomcat 11.0.x, Jackson 3.1.x).
+- Só entra no `osv-scanner.toml` o que não tem correção compatível com o Spring Boot 4.2, com o motivo: por que a falha não alcança esta aplicação (o recurso não é usado) ou por que o risco é aceito. Desligar o recurso que não usamos (ex.: `spring.servlet.multipart.enabled: false`) é melhor do que só anotar. Nunca aceitar sem ler o alerta, e tirar do arquivo o que deixar de aparecer.
 
 ## Banco de dados e migrations
 

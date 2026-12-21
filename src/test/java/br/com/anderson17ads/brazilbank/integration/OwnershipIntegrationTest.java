@@ -5,7 +5,7 @@ import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransf
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,8 +110,8 @@ class OwnershipIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(ofMaria.getStatusCode()).isEqualTo(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(ofMaria.getBody().get("message").asText().replace(account.toString(), "?"))
-                .isEqualTo(missing.getBody().get("message").asText().replace(unknown.toString(), "?"));
+        assertThat(ofMaria.getBody().get("message").asString().replace(account.toString(), "?"))
+                .isEqualTo(missing.getBody().get("message").asString().replace(unknown.toString(), "?"));
     }
 
     @Test
@@ -146,12 +146,12 @@ class OwnershipIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(opened.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(opened.getBody().get("customer_id").asText()).isEqualTo(intruder.toString());
+        assertThat(opened.getBody().get("customer_id").asString()).isEqualTo(intruder.toString());
 
         JsonNode accounts = call(intruder, "GET", "/accounts", null).getBody();
         assertThat(accounts.get("total_elements").asInt()).isEqualTo(2);
-        assertThat(accounts.get("content").findValuesAsText("id"))
-                .containsExactly(opened.getBody().get("id").asText(), intruderAccount.toString());
+        assertThat(accounts.get("content").findValuesAsString("id"))
+                .containsExactly(opened.getBody().get("id").asString(), intruderAccount.toString());
     }
 
     private String withIdsOfMaria(String path) {

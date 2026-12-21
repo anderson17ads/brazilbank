@@ -2,10 +2,10 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,10 +53,10 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         // then the run is accepted, and its id tells how it ended
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         JsonNode run = awaitEnd(SavingsYieldJobLauncher.NAME, executionIdOf(response));
-        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
-        assertThat(run.path("date").asText()).isEqualTo(TEN_DAYS_AGO.toString());
-        assertThat(run.path("started_at").isTextual()).isTrue();
-        assertThat(run.path("ended_at").isTextual()).isTrue();
+        assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
+        assertThat(run.path("date").asString()).isEqualTo(TEN_DAYS_AGO.toString());
+        assertThat(run.path("started_at").isString()).isTrue();
+        assertThat(run.path("ended_at").isString()).isTrue();
         assertThat(yieldDatesOf(savings)).containsExactly(TEN_DAYS_AGO.toString());
     }
 
@@ -81,10 +81,10 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         });
 
         // and the job ends once the lock is released
-        assertThat(runningRun.path("status").asText()).isIn("STARTING", "STARTED");
+        assertThat(runningRun.path("status").asString()).isIn("STARTING", "STARTED");
         assertThat(runningRun.has("ended_at")).isFalse();
         JsonNode run = awaitEnd(SavingsYieldJobLauncher.NAME, runningRun.path("execution_id").asLong());
-        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
         assertThat(yieldDatesOf(savings)).containsExactly(TEN_DAYS_AGO.toString());
     }
 
@@ -100,7 +100,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
         // then Spring Batch says the day is done, without creating another run
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(again.getBody().path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(again.getBody().path("status").asString()).isEqualTo("COMPLETED");
         assertThat(again.getBody().has("execution_id")).isFalse();
         assertThat(yieldDatesOf(savings)).hasSize(1);
     }
@@ -117,9 +117,9 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        assertThat(response.getBody().path("date").asText()).isEqualTo(LocalDate.now().toString());
+        assertThat(response.getBody().path("date").asString()).isEqualTo(LocalDate.now().toString());
         JsonNode run = awaitEnd(CleanupJobLauncher.NAME, executionIdOf(response));
-        assertThat(run.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(run.path("status").asString()).isEqualTo("COMPLETED");
         assertThat(count("outbox_events")).isZero();
     }
 
@@ -148,7 +148,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().path("message").asText()).contains("date must be before");
+        assertThat(response.getBody().path("message").asString()).contains("date must be before");
         assertThat(yieldDatesOf(savings)).isEmpty();
     }
 
@@ -187,7 +187,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     private JsonNode awaitEnd(String name, long executionId) {
         return await().atMost(TIMEOUT).until(
                 () -> findRun(name, executionId).getBody(),
-                run -> !run.path("status").asText().matches("STARTING|STARTED"));
+                run -> !run.path("status").asString().matches("STARTING|STARTED"));
     }
 
     private static long executionIdOf(ResponseEntity<JsonNode> response) {

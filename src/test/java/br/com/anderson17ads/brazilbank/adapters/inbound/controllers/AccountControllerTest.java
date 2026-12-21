@@ -38,8 +38,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.MediaType;
@@ -201,7 +201,7 @@ class AccountControllerTest {
 
         // when / then
         mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON).content(validRequestBody()))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.status").value(422));
     }
 
@@ -316,7 +316,7 @@ class AccountControllerTest {
         // when / then
         mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": -1}"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value("Deposit amount must be greater than zero"));
     }
 
@@ -380,7 +380,7 @@ class AccountControllerTest {
         // when / then
         mockMvc.perform(post("/accounts/{id}/withdrawals", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 150.00}"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(String.format(
                         "Insufficient balance in account %s: requested 150.00, available 100.00", ACCOUNT_ID
                 )));
@@ -549,7 +549,7 @@ class AccountControllerTest {
 
         // when / then
         mockMvc.perform(delete("/accounts/{id}", ACCOUNT_ID))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(String.format(
                         "Account %s cannot be closed with balance 10.00: withdraw or transfer it first", ACCOUNT_ID
                 )));
@@ -564,7 +564,7 @@ class AccountControllerTest {
         // when / then
         mockMvc.perform(post("/accounts/{id}/deposits", ACCOUNT_ID).header("Idempotency-Key", KEY)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 10.00}"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value(String.format("Account %s is closed", ACCOUNT_ID)));
     }
 

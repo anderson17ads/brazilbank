@@ -2,8 +2,8 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
 import br.com.anderson17ads.brazilbank.application.command.account.ListYieldEligibleAccountsCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCase;
-import org.springframework.batch.item.ExecutionContext;
-import org.springframework.batch.item.ItemStreamReader;
+import org.springframework.batch.infrastructure.item.ExecutionContext;
+import org.springframework.batch.infrastructure.item.ItemStreamReader;
 
 import java.time.LocalDate;
 import java.util.ArrayDeque;

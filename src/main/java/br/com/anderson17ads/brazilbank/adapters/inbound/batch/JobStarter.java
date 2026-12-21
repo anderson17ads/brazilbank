@@ -4,12 +4,12 @@ import net.logstash.logback.argument.StructuredArguments;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecutionException;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
-import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecutionException;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobInstanceAlreadyCompleteException;
+import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.dao.DataAccessException;
 
 /**
@@ -23,16 +23,16 @@ import org.springframework.dao.DataAccessException;
 public class JobStarter {
     private static final Logger LOGGER = LoggerFactory.getLogger(JobStarter.class);
 
-    private final JobLauncher jobLauncher;
-    private final JobLauncher backgroundJobLauncher;
+    private final JobOperator jobOperator;
+    private final JobOperator backgroundJobOperator;
 
     /**
-     * @param jobLauncher           runs the job in the calling thread
-     * @param backgroundJobLauncher creates the run and hands it to another thread
+     * @param jobOperator           runs the job in the calling thread
+     * @param backgroundJobOperator creates the run and hands it to another thread
      */
-    public JobStarter(JobLauncher jobLauncher, JobLauncher backgroundJobLauncher) {
-        this.jobLauncher = jobLauncher;
-        this.backgroundJobLauncher = backgroundJobLauncher;
+    public JobStarter(JobOperator jobOperator, JobOperator backgroundJobOperator) {
+        this.jobOperator = jobOperator;
+        this.backgroundJobOperator = backgroundJobOperator;
     }
 
     /**
@@ -40,19 +40,19 @@ public class JobStarter {
      * STARTED when another run (e.g. another instance) is running them, UNKNOWN when the run could not be created
      */
     public BatchStatus start(Job job, JobParameters parameters) {
-        return launch(jobLauncher, job, parameters).getStatus();
+        return launch(jobOperator, job, parameters).getStatus();
     }
 
     /**
      * The same checks as {@link #start} (they happen before the run is created), but without waiting for the end.
      */
     public JobStart startInBackground(Job job, JobParameters parameters) {
-        return launch(backgroundJobLauncher, job, parameters);
+        return launch(backgroundJobOperator, job, parameters);
     }
 
-    private JobStart launch(JobLauncher launcher, Job job, JobParameters parameters) {
+    private JobStart launch(JobOperator operator, Job job, JobParameters parameters) {
         try {
-            return JobStart.created(launcher.run(job, parameters));
+            return JobStart.created(operator.start(job, parameters));
         } catch (JobInstanceAlreadyCompleteException e) {
             LOGGER.info("Job already completed for these parameters",
                     StructuredArguments.kv("job", job.getName()), StructuredArguments.kv("parameters", parameters));

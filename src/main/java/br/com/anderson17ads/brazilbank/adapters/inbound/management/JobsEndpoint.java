@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStart;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundJobMapper;
 import net.logstash.logback.argument.StructuredArguments;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
@@ -15,7 +16,6 @@ import org.springframework.boot.actuate.endpoint.annotation.WriteOperation;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 import org.springframework.boot.actuate.endpoint.web.annotation.WebEndpoint;
 import org.springframework.http.HttpStatus;
-import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;

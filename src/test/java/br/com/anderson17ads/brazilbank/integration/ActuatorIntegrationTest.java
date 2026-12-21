@@ -2,12 +2,12 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,9 +45,9 @@ class ActuatorIntegrationTest extends IntegrationTest {
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode body = response.getBody();
-        assertThat(body.path("status").asText()).isEqualTo("UP");
-        assertThat(body.path("components").path("db").path("status").asText()).isEqualTo("UP");
-        assertThat(body.path("components").path("rabbit").path("status").asText()).isEqualTo("UP");
+        assertThat(body.path("status").asString()).isEqualTo("UP");
+        assertThat(body.path("components").path("db").path("status").asString()).isEqualTo("UP");
+        assertThat(body.path("components").path("rabbit").path("status").asString()).isEqualTo("UP");
         assertThat(body.path("components").path("db").has("details")).isFalse();
     }
 
@@ -59,7 +59,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("status").asText()).isEqualTo("UP");
+        assertThat(response.getBody().path("status").asString()).isEqualTo("UP");
     }
 
     @Test

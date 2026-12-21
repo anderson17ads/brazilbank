@@ -5,9 +5,9 @@ import br.com.anderson17ads.brazilbank.domain.account.Account;
 import br.com.anderson17ads.brazilbank.domain.account.AccountNumber;
 import br.com.anderson17ads.brazilbank.domain.account.AccountType;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class InboundAccountMapperTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper objectMapper = new JsonMapper();
 
     @Test
     void shouldExposeTimestampsInSnakeCaseWhenSerializingAccountResponse() throws Exception {
@@ -39,8 +39,8 @@ class InboundAccountMapperTest {
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(response));
 
         // then
-        assertThat(json.get("customer_id").asText()).isEqualTo(account.getCustomerId().toString());
-        assertThat(json.get("created_at").asText()).isEqualTo("2025-09-30 01:07:05");
+        assertThat(json.get("customer_id").asString()).isEqualTo(account.getCustomerId().toString());
+        assertThat(json.get("created_at").asString()).isEqualTo("2025-09-30 01:07:05");
         assertThat(json.get("updated_at").isNull()).isTrue();
         assertThat(json.get("deleted_at").isNull()).isTrue();
     }

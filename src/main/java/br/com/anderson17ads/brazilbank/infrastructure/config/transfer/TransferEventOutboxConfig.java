@@ -4,7 +4,7 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox.Jpa
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.outbox.JpaTransferEventOutboxAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

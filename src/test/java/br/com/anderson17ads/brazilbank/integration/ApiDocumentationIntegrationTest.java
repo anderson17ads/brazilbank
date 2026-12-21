@@ -1,10 +1,10 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -40,8 +40,8 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
                     String name = operation.getKey() + " " + path.getKey();
                     JsonNode responses = operation.getValue().get("responses");
 
-                    assertThat(operation.getValue().path("summary").asText()).as("summary of " + name).isNotEmpty();
-                    assertThat(responses.at("/400/content/application~1json/schema/$ref").asText())
+                    assertThat(operation.getValue().path("summary").asString()).as("summary of " + name).isNotEmpty();
+                    assertThat(responses.at("/400/content/application~1json/schema/$ref").asString())
                             .as("400 of " + name).isEqualTo(ERROR_SCHEMA);
                     assertThat(responses.has("401")).as("401 of " + name).isEqualTo(!name.equals("post /customers"));
                     assertThat(operation.getValue().has("security")).as("public " + name)
@@ -58,14 +58,14 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldAskForTheTokenUnlessTheOperationIsPublic() {
-        assertThat(documentation.at("/components/securitySchemes/access_token/scheme").asText()).isEqualTo("bearer");
+        assertThat(documentation.at("/components/securitySchemes/access_token/scheme").asString()).isEqualTo("bearer");
         assertThat(documentation.at("/security/0").has("access_token")).isTrue();
         assertThat(documentation.at("/paths/~1auth~1login/post/security")).isEmpty();
     }
 
     @Test
     void shouldNotAskForTheCustomerIdThatComesFromTheToken() {
-        assertThat(documentation.get("paths").findValuesAsText("name"))
+        assertThat(documentation.get("paths").findValuesAsString("name"))
                 .contains("id", "Idempotency-Key")
                 .doesNotContain("customerId", "requesterId");
         assertThat(documentation.at("/components/schemas/AccountRequest/properties").has("customer_id")).isFalse();
@@ -77,7 +77,7 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
 
         assertThat(account.has("customer_id")).isTrue();
         assertThat(account.has("customerId")).isFalse();
-        assertThat(account.at("/created_at/example").asText()).isEqualTo("2025-09-30 01:07:05");
+        assertThat(account.at("/created_at/example").asString()).isEqualTo("2025-09-30 01:07:05");
     }
 
     @Test

@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -30,7 +30,7 @@ class ApiFlowIntegrationTest extends IntegrationTest {
                 + "\"document\": \"529.982.247-25\", \"phone\": \"11987654321\", \"birth_date\": \"1990-05-15\", "
                 + "\"password\": \"my-password-123\"}"));
         JsonNode login = post("/auth/login", "{\"email\": \"maria@example.com\", \"password\": \"my-password-123\"}").getBody();
-        restTemplate = clientWithToken(login.get("access_token").asText());
+        restTemplate = clientWithToken(login.get("access_token").asString());
         String source = created(post("/accounts", accountBody("100.00")));
         String target = created(post("/accounts", accountBody("0.00")));
 
@@ -44,12 +44,12 @@ class ApiFlowIntegrationTest extends IntegrationTest {
 
         // statement, newest first
         JsonNode statement = restTemplate.getForObject("/accounts/{id}/transactions", JsonNode.class, source);
-        assertThat(statement.get("content").findValuesAsText("type")).containsExactly("TRANSFER_OUT", "DEPOSIT");
+        assertThat(statement.get("content").findValuesAsString("type")).containsExactly("TRANSFER_OUT", "DEPOSIT");
         assertThat(statement.get("content").get(0).get("balance_after").decimalValue()).isZero();
 
         // closing: allowed for the empty account, refused for the one with money
         assertThat(delete("/accounts/" + source).getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
-        assertThat(delete("/accounts/" + target).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(delete("/accounts/" + target).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     private ResponseEntity<JsonNode> post(String path, String body) {
@@ -70,7 +70,7 @@ class ApiFlowIntegrationTest extends IntegrationTest {
 
     private static String created(ResponseEntity<JsonNode> response) {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        return response.getBody().get("id").asText();
+        return response.getBody().get("id").asString();
     }
 
     private static String accountBody(String balance) {

@@ -1,13 +1,13 @@
 package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.JwtAccessTokenIssuerAdapter;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -91,7 +91,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(response.getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Bearer");
         assertThat(response.getBody().get("status").asInt()).isEqualTo(401);
-        assertThat(response.getBody().get("message").asText()).isEqualTo("Missing, invalid or expired access token");
+        assertThat(response.getBody().get("message").asString()).isEqualTo("Missing, invalid or expired access token");
         assertThat(response.getBody().get("errors")).isEmpty();
         assertThat(response.getBody().has("timestamp")).isTrue();
     }
@@ -104,7 +104,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getHeaders().containsKey(HttpHeaders.SET_COOKIE)).isFalse();
+        assertThat(response.getHeaders().containsHeader(HttpHeaders.SET_COOKIE)).isFalse();
     }
 
     @Test
@@ -114,7 +114,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody().get("message").asText()).isEqualTo("No endpoint GET /unknown.");
+        assertThat(response.getBody().get("message").asString()).isEqualTo("No endpoint GET /unknown.");
     }
 
     @Test

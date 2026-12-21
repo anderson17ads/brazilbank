@@ -6,13 +6,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.batch.core.DefaultJobKeyGenerator;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.job.DefaultJobKeyGenerator;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.springframework.util.DigestUtils;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +36,7 @@ class MigrationIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        PostgreSQLContainer<?> postgres = PostgresContainer.getInstance();
+        PostgreSQLContainer postgres = PostgresContainer.getInstance();
         dataSource = new SingleConnectionDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword(), true
         );
@@ -129,10 +131,9 @@ class MigrationIntegrationTest {
         assertThat(jdbcTemplate.queryForList("SELECT PARAMETER_NAME || '=' || PARAMETER_VALUE || ':' || PARAMETER_TYPE"
                 + " FROM BATCH_JOB_EXECUTION_PARAMS ORDER BY PARAMETER_NAME", String.class))
                 .containsExactly("attempt=3:java.lang.Long", "yieldDate=2026-12-10:java.lang.String");
-        // and the key is the one Spring Batch 5 makes for the same day: launching it again finds the finished run
-        JobParameters sameDay = new JobParametersBuilder().addString("yieldDate", "2026-12-10").toJobParameters();
+        // and the key is the one Spring Batch 5 makes for the same day (DefaultJobKeyGenerator of 5.x)
         assertThat(jdbcTemplate.queryForObject("SELECT JOB_KEY FROM BATCH_JOB_INSTANCE", String.class))
-                .isEqualTo(new DefaultJobKeyGenerator().generateKey(sameDay));
+                .isEqualTo(md5("yieldDate={value=2026-12-10, type=class java.lang.String, identifying=true};"));
         // and old steps were created when they started
         assertThat(countWhere("BATCH_STEP_EXECUTION", "CREATE_TIME = START_TIME")).isEqualTo(1);
     }
@@ -151,6 +152,43 @@ class MigrationIntegrationTest {
         assertThat(countWhere("BATCH_JOB_EXECUTION_PARAMS", "TYPE_CD = 'DATE'")).isEqualTo(1);
     }
 
+    @Test
+    void shouldFindTheFinishedRunsAfterUpgradingToSpringBatch6() {
+        // given a yield day paid before Spring Batch 6
+        migrateTo("30");
+        insertBatch4Run(1L, "savingsYieldJob", "yieldDate", "2026-12-10");
+
+        // when
+        migrateTo("32");
+
+        // then the key is the one Spring Batch 6 makes for the same day: launching it again finds the finished run
+        JobParameters sameDay = new JobParametersBuilder().addString("yieldDate", "2026-12-10").toJobParameters();
+        assertThat(jdbcTemplate.queryForObject("SELECT JOB_KEY FROM BATCH_JOB_INSTANCE", String.class))
+                .isEqualTo(new DefaultJobKeyGenerator().generateKey(sameDay));
+        // and the sequence has its new name, keeping its value
+        assertThat(jdbcTemplate.queryForObject("SELECT nextval('batch_job_instance_seq')", Long.class)).isEqualTo(1L);
+    }
+
+    @Test
+    void shouldStopTheSpringBatch6UpgradeWhenAnIdentifyingParameterIsNotText() {
+        // given
+        migrateTo("30");
+        insertBatch4Run(1L, "someJob", "day", "2026-12-10");
+        migrateTo("31");
+        jdbcTemplate.update("UPDATE BATCH_JOB_EXECUTION_PARAMS SET PARAMETER_TYPE = 'java.util.Date'");
+
+        // when / then: nothing is changed, so the keys can be rebuilt by hand
+        assertThatThrownBy(() -> migrateTo("32"))
+                .isInstanceOf(FlywayException.class)
+                .hasMessageContaining("Identifying job parameters of another type found");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM pg_class WHERE relname = 'batch_job_seq'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    private static String md5(String text) {
+        return DigestUtils.md5DigestAsHex(text.getBytes(StandardCharsets.UTF_8));
+    }
+
     private void insertBatch4Run(long id, String jobName, String parameter, String value) {
         jdbcTemplate.update("INSERT INTO BATCH_JOB_INSTANCE (JOB_INSTANCE_ID, VERSION, JOB_NAME, JOB_KEY)"
                 + " VALUES (?, 0, ?, md5(? || '=' || ? || ';'))", id, jobName, parameter, value);
@@ -165,7 +203,7 @@ class MigrationIntegrationTest {
     }
 
     private void migrateTo(String version) {
-        PostgreSQLContainer<?> postgres = PostgresContainer.getInstance();
+        PostgreSQLContainer postgres = PostgresContainer.getInstance();
         Flyway.configure()
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .schemas(SCHEMA)

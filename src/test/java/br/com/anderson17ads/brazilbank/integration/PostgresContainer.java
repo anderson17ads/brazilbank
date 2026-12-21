@@ -1,6 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * One throwaway PostgreSQL shared by all integration tests (starting one per class would be slow).
@@ -8,7 +8,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
  */
 final class PostgresContainer {
     private static final String IMAGE = "postgres:14";
-    private static final PostgreSQLContainer<?> INSTANCE = new PostgreSQLContainer<>(IMAGE);
+    private static final PostgreSQLContainer INSTANCE = new PostgreSQLContainer(IMAGE);
 
     static {
         INSTANCE.start();
@@ -17,7 +17,7 @@ final class PostgresContainer {
     private PostgresContainer() {
     }
 
-    static PostgreSQLContainer<?> getInstance() {
+    static PostgreSQLContainer getInstance() {
         return INSTANCE;
     }
 }

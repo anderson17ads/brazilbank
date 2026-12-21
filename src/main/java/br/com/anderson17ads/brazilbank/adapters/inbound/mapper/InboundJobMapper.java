@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.mapper;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStart;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.job.JobRunResponse;
-import org.springframework.batch.core.JobExecution;
+import org.springframework.batch.core.job.JobExecution;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;

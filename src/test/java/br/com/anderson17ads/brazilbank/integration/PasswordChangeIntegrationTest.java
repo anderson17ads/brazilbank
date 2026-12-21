@@ -7,7 +7,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentP
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -59,7 +59,7 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
         // given: a stolen token is not enough to guess the password without limit
         for (int i = 0; i < LoginAttempts.MAX_FAILURES; i++) {
             assertThat(changePassword("wrong-password", NEW_PASSWORD).getStatusCode())
-                    .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+                    .isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         }
 
         // when
@@ -78,8 +78,8 @@ class PasswordChangeIntegrationTest extends IntegrationTest {
         ResponseEntity<String> same = changePassword(PASSWORD, PASSWORD);
 
         // then
-        assertThat(tooShort.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(same.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(tooShort.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+        assertThat(same.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(same.getBody()).contains("New password must be different from the current one");
         assertThat(login(PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
     }

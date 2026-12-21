@@ -1,7 +1,7 @@
 plugins {
     // Downloads the JDK the build asks for (toolchain and the JVM that runs Gradle) when it is not installed:
     // whoever clones the project only needs a Java to start the wrapper, not the right one.
-    id 'org.gradle.toolchains.foojay-resolver-convention' version '0.10.0'
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
 rootProject.name = 'BrazilBank'

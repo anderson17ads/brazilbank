@@ -6,11 +6,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.StepExecution;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.dao.OptimisticLockingFailureException;
 
@@ -34,17 +33,14 @@ class InterruptedJobRecoveryTest {
     private static final Duration STALE_AFTER = Duration.ofMinutes(10);
 
     @Mock
-    private JobExplorer jobExplorer;
-
-    @Mock
     private JobRepository jobRepository;
 
     private InterruptedJobRecovery recovery;
 
     @BeforeEach
     void setUp() {
-        recovery = new InterruptedJobRecovery(jobExplorer, jobRepository, STALE_AFTER);
-        when(jobExplorer.getJobNames()).thenReturn(Collections.singletonList(JOB));
+        recovery = new InterruptedJobRecovery(jobRepository, STALE_AFTER);
+        when(jobRepository.getJobNames()).thenReturn(Collections.singletonList(JOB));
     }
 
     @Test
@@ -99,7 +95,8 @@ class InterruptedJobRecoveryTest {
     void shouldNotTouchStepsThatAlreadyFinished() {
         // given the first step completed, the second was interrupted
         JobExecution execution = givenRunningExecution(minutesAgo(30), minutesAgo(28));
-        StepExecution interrupted = execution.createStepExecution("purgeLoginAttemptsStep");
+        StepExecution interrupted = new StepExecution(2L, "purgeLoginAttemptsStep", execution);
+        execution.addStepExecution(interrupted);
         interrupted.setLastUpdated(minutesAgo(25));
         StepExecution finished = execution.getStepExecutions().iterator().next();
         finished.setStatus(BatchStatus.COMPLETED);
@@ -116,14 +113,15 @@ class InterruptedJobRecoveryTest {
     }
 
     private JobExecution givenRunningExecution(LocalDateTime jobLastUpdated, LocalDateTime stepLastUpdated) {
-        JobExecution execution = new JobExecution(new JobInstance(1L, JOB), 1L, new JobParameters());
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, JOB), new JobParameters());
         execution.setStatus(BatchStatus.STARTED);
         execution.setCreateTime(jobLastUpdated);
         execution.setLastUpdated(jobLastUpdated);
-        StepExecution step = execution.createStepExecution("payYieldStep");
+        StepExecution step = new StepExecution(1L, "payYieldStep", execution);
+        execution.addStepExecution(step);
         step.setStatus(BatchStatus.STARTED);
         step.setLastUpdated(stepLastUpdated);
-        when(jobExplorer.findRunningJobExecutions(JOB)).thenReturn(new HashSet<>(Arrays.asList(execution)));
+        when(jobRepository.findRunningJobExecutions(JOB)).thenReturn(new HashSet<>(Arrays.asList(execution)));
         return execution;
     }
 

@@ -5,7 +5,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCreden
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
-import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import tools.jackson.databind.exc.InvalidFormatException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -73,7 +73,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<ErrorResponse> handleDomainException(DomainException e) {
-        return buildDomainErrorResponse(e, HttpStatus.UNPROCESSABLE_ENTITY);
+        return buildDomainErrorResponse(e, HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)
@@ -195,7 +195,6 @@ public class GlobalExceptionHandler {
 
         if (cause instanceof InvalidFormatException) {
             InvalidFormatException invalidFormat = (InvalidFormatException) cause;
-
             String message = buildInvalidFormatMessage(invalidFormat);
 
             ErrorResponse errorResponse = new ErrorResponse(
@@ -219,7 +218,7 @@ public class GlobalExceptionHandler {
     private static String buildInvalidFormatMessage(InvalidFormatException invalidFormat) {
         String fieldName = invalidFormat.getPath().isEmpty()
                 ? "unknow"
-                : invalidFormat.getPath().get(0).getFieldName();
+                : invalidFormat.getPath().get(0).getPropertyName();
 
         Class<?> targetClass = invalidFormat.getTargetType();
 

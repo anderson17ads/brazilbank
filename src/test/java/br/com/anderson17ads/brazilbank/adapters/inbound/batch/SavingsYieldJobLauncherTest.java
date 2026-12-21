@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
+import org.springframework.batch.core.job.JobInstance;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -7,10 +8,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.launch.JobLauncher;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.launch.JobOperator;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -31,10 +32,10 @@ class SavingsYieldJobLauncherTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 18);
 
     @Mock
-    private JobLauncher jobLauncher;
+    private JobOperator jobOperator;
 
     @Mock
-    private JobLauncher backgroundJobLauncher;
+    private JobOperator backgroundJobOperator;
 
     @Mock
     private Job job;
@@ -46,7 +47,7 @@ class SavingsYieldJobLauncherTest {
 
     @BeforeEach
     void setUp() {
-        launcher = new SavingsYieldJobLauncher(new JobStarter(jobLauncher, backgroundJobLauncher), job, history);
+        launcher = new SavingsYieldJobLauncher(new JobStarter(jobOperator, backgroundJobOperator), job, history);
     }
 
     @Test
@@ -71,7 +72,7 @@ class SavingsYieldJobLauncherTest {
         launcher.launchPending(TODAY);
 
         // then
-        verify(jobLauncher, never()).run(any(Job.class), any(JobParameters.class));
+        verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
     }
 
     @Test
@@ -117,9 +118,9 @@ class SavingsYieldJobLauncherTest {
     @Test
     void shouldPayADayInTheBackground() throws Exception {
         // given
-        JobExecution created = new JobExecution(7L);
+        JobExecution created = new JobExecution(7L, new JobInstance(1L, "job"), new JobParameters());
         created.setStatus(BatchStatus.STARTING);
-        when(backgroundJobLauncher.run(eq(job), any(JobParameters.class))).thenReturn(created);
+        when(backgroundJobOperator.start(eq(job), any(JobParameters.class))).thenReturn(created);
 
         // when
         JobStart start = launcher.launchInBackground(LocalDate.of(2026, 12, 10));
@@ -128,20 +129,20 @@ class SavingsYieldJobLauncherTest {
         assertThat(start.getExecutionId()).contains(7L);
         assertThat(start.getStatus()).isEqualTo(BatchStatus.STARTING);
         ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
-        verify(backgroundJobLauncher).run(eq(job), parameters.capture());
+        verify(backgroundJobOperator).start(eq(job), parameters.capture());
         assertThat(parameters.getValue().getString(SavingsYieldJobLauncher.YIELD_DATE)).isEqualTo("2026-12-10");
-        verify(jobLauncher, never()).run(any(), any());
+        verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
     }
 
     private void givenEveryRunEndsWith(BatchStatus status) throws Exception {
-        JobExecution execution = new JobExecution(1L);
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, "job"), new JobParameters());
         execution.setStatus(status);
-        when(jobLauncher.run(eq(job), any(JobParameters.class))).thenReturn(execution);
+        when(jobOperator.start(eq(job), any(JobParameters.class))).thenReturn(execution);
     }
 
     private List<String> launchedDates() throws Exception {
         ArgumentCaptor<JobParameters> parameters = ArgumentCaptor.forClass(JobParameters.class);
-        verify(jobLauncher, atLeastOnce()).run(eq(job), parameters.capture());
+        verify(jobOperator, atLeastOnce()).start(eq(job), parameters.capture());
         return parameters.getAllValues().stream()
                 .map(p -> p.getString(SavingsYieldJobLauncher.YIELD_DATE))
                 .collect(Collectors.toList());

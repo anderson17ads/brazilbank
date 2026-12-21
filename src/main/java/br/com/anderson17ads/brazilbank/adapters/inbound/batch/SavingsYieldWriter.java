@@ -2,8 +2,8 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
 import br.com.anderson17ads.brazilbank.application.command.account.PayDailyYieldCommand;
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
-import org.springframework.batch.item.Chunk;
-import org.springframework.batch.item.ItemWriter;
+import org.springframework.batch.infrastructure.item.Chunk;
+import org.springframework.batch.infrastructure.item.ItemWriter;
 
 import java.time.LocalDate;
 import java.util.UUID;

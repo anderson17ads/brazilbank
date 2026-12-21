@@ -1,8 +1,8 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -42,12 +42,12 @@ class StatementIntegrationTest extends IntegrationTest {
 
         // when a deposit arrives before the next page is read
         givenDeposits(account, 1, "TIMESTAMP '2025-10-01 00:00:00'");
-        JsonNode second = page(client, account, first.get("next_cursor").asText(), 4).getBody();
+        JsonNode second = page(client, account, first.get("next_cursor").asString(), 4).getBody();
 
         // then the second page continues where the first ended. With "skip 4", the new deposit would push the
         // 4th transaction to the 5th place, and it would show again on the second page.
-        List<String> firstIds = first.get("content").findValuesAsText("id");
-        List<String> secondIds = second.get("content").findValuesAsText("id");
+        List<String> firstIds = first.get("content").findValuesAsString("id");
+        List<String> secondIds = second.get("content").findValuesAsString("id");
         assertThat(secondIds).hasSize(4).doesNotContainAnyElementsOf(firstIds);
         assertThat(second.get("content").get(0).get("balance_after").asInt()).isEqualTo(6);
     }
@@ -62,7 +62,7 @@ class StatementIntegrationTest extends IntegrationTest {
 
         // when
         JsonNode first = page(client, account, null, 2).getBody();
-        JsonNode last = page(client, account, first.get("next_cursor").asText(), 2).getBody();
+        JsonNode last = page(client, account, first.get("next_cursor").asString(), 2).getBody();
 
         // then
         assertThat(last.get("content")).hasSize(2);
@@ -78,13 +78,13 @@ class StatementIntegrationTest extends IntegrationTest {
         givenDeposits(checking, 3, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
         givenDeposits(other, 3, "TIMESTAMP '2025-09-30 00:00:00' + n * INTERVAL '1 minute'");
         TestRestTemplate client = loggedInAs(customer);
-        String cursorOfOther = page(client, other, null, 1).getBody().get("next_cursor").asText();
+        String cursorOfOther = page(client, other, null, 1).getBody().get("next_cursor").asString();
 
         // when
         JsonNode body = page(client, checking, cursorOfOther, 10).getBody();
 
         // then: the cursor only says where to start; the account is the one in the URL
-        assertThat(body.get("content").findValuesAsText("account_id")).containsOnly(checking.toString());
+        assertThat(body.get("content").findValuesAsString("account_id")).containsOnly(checking.toString());
     }
 
     @Test
@@ -105,8 +105,8 @@ class StatementIntegrationTest extends IntegrationTest {
         String cursor = null;
         do {
             JsonNode body = page(client, account, cursor, size).getBody();
-            body.get("content").forEach(transaction -> ids.add(transaction.get("id").asText()));
-            cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asText();
+            body.get("content").forEach(transaction -> ids.add(transaction.get("id").asString()));
+            cursor = body.get("next_cursor").isNull() ? null : body.get("next_cursor").asString();
         } while (cursor != null);
         return ids;
     }

@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -184,7 +184,7 @@ class CustomerControllerTest {
 
         // when / then
         mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value("Customer maria.silva@example.com already exists"));
     }
 
@@ -196,7 +196,7 @@ class CustomerControllerTest {
 
         // when / then
         mockMvc.perform(post("/customers").contentType(MediaType.APPLICATION_JSON).content(VALID_CREATE_BODY))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value("Customer birth date cannot be in the future"));
     }
 

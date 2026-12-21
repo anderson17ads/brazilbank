@@ -1,14 +1,15 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
+import org.springframework.batch.core.job.JobInstance;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameters;
 
 import java.time.LocalDate;
 
@@ -45,7 +46,7 @@ class CleanupJobLauncherTest {
     @Test
     void shouldRunTheDayInTheBackground() {
         // given
-        JobStart created = JobStart.created(new JobExecution(7L));
+        JobStart created = JobStart.created(new JobExecution(7L, new JobInstance(1L, "job"), new JobParameters()));
         when(jobStarter.startInBackground(eq(job), any(JobParameters.class))).thenReturn(created);
 
         // when

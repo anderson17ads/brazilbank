@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.InterruptedJobRecovery;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,10 +90,10 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
                 .getForEntity("/accounts/{id}/transactions", JsonNode.class, savings);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         JsonNode yield = response.getBody().path("content").path(0);
-        assertThat(yield.path("type").asText()).isEqualTo("YIELD");
+        assertThat(yield.path("type").asString()).isEqualTo("YIELD");
         assertThat(yield.path("amount").decimalValue()).isEqualByComparingTo("0.16");
         assertThat(yield.path("balance_after").decimalValue()).isEqualByComparingTo("1000.16");
-        assertThat(yield.path("yield_date").asText()).isEqualTo(YESTERDAY.toString());
+        assertThat(yield.path("yield_date").asString()).isEqualTo(YESTERDAY.toString());
     }
 
     @Test
@@ -172,16 +172,19 @@ class SavingsYieldIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldContinueADayThatFailedBeforeTheSpringBatchUpgradeFromItsLastCommittedChunk() {
-        // given a day that failed after the 1st chunk, with the history as Spring Batch 4 wrote it: the execution
-        // context in JSON, without the version field that Spring Batch 5 adds
+        // given a day that failed after the 1st chunk, with the execution context exactly as Spring Batch 4 and 5 wrote
+        // it (Jackson 2: the type of the map in "@class"), with the reader stopped after the 100th account
         givenSavingsAccounts(250);
         givenYieldFailsFor(accountIdsInReadOrder().get(150));
         savingsYieldJobLauncher.launch(YESTERDAY);
         jdbcTemplate.execute(FAILING_TRIGGER);
-        jdbcTemplate.update("UPDATE batch_step_execution_context"
-                + " SET short_context = (short_context::jsonb - 'batch.version')::text");
-        jdbcTemplate.update("UPDATE batch_job_execution_context"
-                + " SET short_context = (short_context::jsonb - 'batch.version')::text");
+        jdbcTemplate.update("UPDATE batch_step_execution_context SET serialized_context = NULL, short_context ="
+                + " '{\"@class\":\"java.util.HashMap\",\"batch.version\":\"5.2.6\","
+                + "\"batch.taskletType\":\"org.springframework.batch.core.step.item.ChunkOrientedTasklet\","
+                + "\"batch.stepType\":\"org.springframework.batch.core.step.tasklet.TaskletStep\","
+                + "\"lastReadId\":\"' || ? || '\"}'", accountIdsInReadOrder().get(99).toString());
+        jdbcTemplate.update("UPDATE batch_job_execution_context SET serialized_context = NULL,"
+                + " short_context = '{\"@class\":\"java.util.HashMap\",\"batch.version\":\"5.2.6\"}'");
 
         // when
         BatchStatus restart = savingsYieldJobLauncher.launch(YESTERDAY);

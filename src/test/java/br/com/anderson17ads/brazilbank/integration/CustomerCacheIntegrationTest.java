@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
@@ -43,7 +43,7 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
         // then the answer comes from the cache, which still has the version it read
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("name").asText()).isEqualTo("Maria Silva");
+        assertThat(response.getBody().path("name").asString()).isEqualTo("Maria Silva");
     }
 
     @Test
@@ -94,7 +94,7 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
             // then: answered from the database, after waiting only the short Redis timeout
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(response.getBody().path("name").asText()).isEqualTo("Maria Silva");
+            assertThat(response.getBody().path("name").asString()).isEqualTo("Maria Silva");
             assertThat(elapsedMillis).isLessThan(3_000);
         } finally {
             RedisContainer.getInstance().getDockerClient().unpauseContainerCmd(containerId).exec();

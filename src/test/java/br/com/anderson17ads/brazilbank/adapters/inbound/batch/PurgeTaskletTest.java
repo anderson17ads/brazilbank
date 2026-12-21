@@ -1,12 +1,14 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.JobInstance;
 import org.junit.jupiter.api.Test;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.StepContribution;
-import org.springframework.batch.core.StepExecution;
+import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.scope.context.ChunkContext;
 import org.springframework.batch.core.scope.context.StepContext;
-import org.springframework.batch.repeat.RepeatStatus;
+import org.springframework.batch.core.step.StepContribution;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PurgeTaskletTest {
 
-    private final StepExecution stepExecution = new StepExecution("purgeStep", new JobExecution(1L));
+    private final StepExecution stepExecution = new StepExecution(1L, "purgeStep", new JobExecution(1L, new JobInstance(1L, "job"), new JobParameters()));
     private final List<Integer> limitsAsked = new ArrayList<>();
 
     @Test

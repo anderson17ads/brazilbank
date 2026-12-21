@@ -6,10 +6,10 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.messages.EventTypes;
 import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.domain.transfer.TransferCompletedEvent;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
 
 public class JpaTransferEventOutboxAdapter implements TransferEventOutbox {
     private final JpaOutboxEventRepository jpaOutboxEventRepository;
@@ -44,7 +44,7 @@ public class JpaTransferEventOutboxAdapter implements TransferEventOutbox {
     private String toJson(Object message) {
         try {
             return objectMapper.writeValueAsString(message);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Could not serialize event " + EventTypes.TRANSFER_COMPLETED, e);
         }
     }

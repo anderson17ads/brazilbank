@@ -1,25 +1,13 @@
 # Known vulnerabilities that the CI accepts on purpose (osv-scanner, over gradle.lockfile).
 #
-# Every library with a fixed version in the same line as Spring Boot 3.5 was moved forward in build.gradle. What is left
-# here has no such fix: the fixed versions exist only in Spring Framework 7 (Spring Boot 4) or in paid support. The
-# migration to Spring Boot 4.2 (docs/migration/) is meant to empty this list.
-# Each entry says why it does not reach this application.
+# Empty since Spring Boot 4.2 (migration step 3): every library in gradle.lockfile has no known vulnerability.
 #
 # A new vulnerability is not on this list, so it fails the build: someone must decide (upgrade, change the code or add
-# it here with a reason). Never add an entry without reading the advisory.
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Not reachable: the feature is not used. Spring Framework 6.2 (free fixes only in 7.0.9+)
-# ---------------------------------------------------------------------------------------------------------------------
-
-[[IgnoredVulns]]
-id = "GHSA-549f-4rpc-3rw9" # CVE-2026-59281, spring-web
-reason = "Only when rendering HTML with EscapedErrors; the API renders no HTML views."
-
-[[IgnoredVulns]]
-id = "GHSA-pc63-qcmh-9cmg" # CVE-2026-47884, spring-webmvc
-reason = "Only for XsltView with a view name taken from the URL; there are no views."
-
-[[IgnoredVulns]]
-id = "GHSA-j9f9-w8pj-32f8" # CVE-2026-47890, spring-webmvc
-reason = "Only for Server-Sent Events that render view fragments; the API has no SSE and no views."
+# it here with a reason). Never add an entry without reading the advisory. An entry says why the flaw does not reach
+# this application (the feature is not used) or why the risk is accepted, and leaves the file once the alert is gone.
+#
+# Format of an entry:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx" # CVE-yyyy-nnnnn, library
+# reason = "Only when ...; the API does not ..."

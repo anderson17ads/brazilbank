@@ -26,7 +26,8 @@ spring:
         default-requeue-rejected: false
         retry:
           enabled: true
-          max-attempts: 3
+          # 3 attempts in all: the first one and 2 retries (max-attempts: 3 until Spring Boot 3, which counted the first)
+          max-retries: 2
           initial-interval: 1s
           multiplier: 2
 

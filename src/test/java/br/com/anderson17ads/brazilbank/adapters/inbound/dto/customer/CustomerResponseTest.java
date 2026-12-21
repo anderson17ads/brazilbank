@@ -1,8 +1,8 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.dto.customer;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CustomerResponseTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper objectMapper = new JsonMapper();
 
     @Test
     void shouldSerializeCreatedAtAsYearMonthDayWhenConvertingToJson() throws Exception {
@@ -23,6 +23,6 @@ class CustomerResponseTest {
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(response));
 
         // then
-        assertThat(json.get("created_at").asText()).isEqualTo("2025-09-30 01:07:05");
+        assertThat(json.get("created_at").asString()).isEqualTo("2025-09-30 01:07:05");
     }
 }

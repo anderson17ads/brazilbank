@@ -12,7 +12,7 @@ import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.Publis
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.transfer.Transfer;
 import br.com.anderson17ads.brazilbank.infrastructure.config.messaging.RabbitConfig;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.AmqpAdmin;
@@ -221,7 +221,7 @@ class TransferNotificationIntegrationTest extends IntegrationTest {
     private List<String> notificationsSeenBy(UUID customerId) {
         JsonNode page = loggedInAs(customerId)
                 .getForObject("/customers/{id}/notifications", JsonNode.class, customerId);
-        return page.get("content").findValuesAsText("message");
+        return page.get("content").findValuesAsString("message");
     }
 
     private List<String> messages(String type) {

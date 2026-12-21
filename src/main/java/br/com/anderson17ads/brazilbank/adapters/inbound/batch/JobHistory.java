@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
@@ -19,11 +19,11 @@ public class JobHistory {
                     + " WHERE i.JOB_NAME = ? AND e.STATUS = 'COMPLETED' AND p.PARAMETER_NAME = ?";
 
     private final JdbcTemplate jdbcTemplate;
-    private final JobExplorer jobExplorer;
+    private final JobRepository jobRepository;
 
-    public JobHistory(JdbcTemplate jdbcTemplate, JobExplorer jobExplorer) {
+    public JobHistory(JdbcTemplate jdbcTemplate, JobRepository jobRepository) {
         this.jdbcTemplate = jdbcTemplate;
-        this.jobExplorer = jobExplorer;
+        this.jobRepository = jobRepository;
     }
 
     /**
@@ -31,7 +31,7 @@ public class JobHistory {
      * belongs to another job.
      */
     public Optional<JobExecution> findRun(String jobName, long executionId) {
-        return Optional.ofNullable(jobExplorer.getJobExecution(executionId))
+        return Optional.ofNullable(jobRepository.getJobExecution(executionId))
                 .filter(execution -> jobName.equals(execution.getJobInstance().getJobName()));
     }
 

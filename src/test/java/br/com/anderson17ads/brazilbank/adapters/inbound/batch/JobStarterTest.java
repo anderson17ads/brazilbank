@@ -1,16 +1,17 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.batch;
 
+import org.springframework.batch.core.job.JobInstance;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParameters;
-import org.springframework.batch.core.launch.JobLauncher;
-import org.springframework.batch.core.repository.JobExecutionAlreadyRunningException;
-import org.springframework.batch.core.repository.JobInstanceAlreadyCompleteException;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
+import org.springframework.batch.core.launch.JobInstanceAlreadyCompleteException;
+import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.dao.DuplicateKeyException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,26 +26,26 @@ class JobStarterTest {
     private static final JobParameters PARAMETERS = new JobParameters();
 
     @Mock
-    private JobLauncher jobLauncher;
+    private JobOperator jobOperator;
 
     @Mock
-    private JobLauncher backgroundJobLauncher;
+    private JobOperator backgroundJobOperator;
 
     @Mock
     private Job job;
 
     @Test
     void shouldAnswerTheStatusTheRunEndedWith() throws Exception {
-        JobExecution execution = new JobExecution(1L);
+        JobExecution execution = new JobExecution(1L, new JobInstance(1L, "job"), new JobParameters());
         execution.setStatus(BatchStatus.FAILED);
-        when(jobLauncher.run(job, PARAMETERS)).thenReturn(execution);
+        when(jobOperator.start(job, PARAMETERS)).thenReturn(execution);
 
         assertThat(start()).isEqualTo(BatchStatus.FAILED);
     }
 
     @Test
     void shouldAnswerCompletedWhenTheSameParametersAlreadyFinished() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+        when(jobOperator.start(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobInstanceAlreadyCompleteException("done"));
 
         assertThat(start()).isEqualTo(BatchStatus.COMPLETED);
@@ -52,7 +53,7 @@ class JobStarterTest {
 
     @Test
     void shouldAnswerStartedWhenAnotherRunIsRunningTheSameParameters() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+        when(jobOperator.start(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobExecutionAlreadyRunningException("running"));
 
         assertThat(start()).isEqualTo(BatchStatus.STARTED);
@@ -60,7 +61,7 @@ class JobStarterTest {
 
     @Test
     void shouldAnswerUnknownWhenTheRunCouldNotBeCreated() throws Exception {
-        when(jobLauncher.run(any(Job.class), any(JobParameters.class)))
+        when(jobOperator.start(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new DuplicateKeyException("another instance created it first"));
 
         assertThat(start()).isEqualTo(BatchStatus.UNKNOWN);
@@ -69,9 +70,9 @@ class JobStarterTest {
     @Test
     void shouldAnswerTheIdOfTheRunCreatedInTheBackground() throws Exception {
         // given the background launcher returns as soon as the run exists
-        JobExecution created = new JobExecution(42L);
+        JobExecution created = new JobExecution(42L, new JobInstance(1L, "job"), new JobParameters());
         created.setStatus(BatchStatus.STARTING);
-        when(backgroundJobLauncher.run(job, PARAMETERS)).thenReturn(created);
+        when(backgroundJobOperator.start(job, PARAMETERS)).thenReturn(created);
 
         // when
         JobStart start = starter().startInBackground(job, PARAMETERS);
@@ -79,13 +80,13 @@ class JobStarterTest {
         // then
         assertThat(start.getExecutionId()).contains(42L);
         assertThat(start.getStatus()).isEqualTo(BatchStatus.STARTING);
-        verify(jobLauncher, never()).run(any(), any());
+        verify(jobOperator, never()).start(any(Job.class), any(JobParameters.class));
     }
 
     @Test
     void shouldCreateNoRunInTheBackgroundWhenTheSameParametersAlreadyFinished() throws Exception {
         // given
-        when(backgroundJobLauncher.run(any(Job.class), any(JobParameters.class)))
+        when(backgroundJobOperator.start(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobInstanceAlreadyCompleteException("done"));
 
         // when
@@ -99,7 +100,7 @@ class JobStarterTest {
     @Test
     void shouldCreateNoRunInTheBackgroundWhenAnotherRunIsRunningTheSameParameters() throws Exception {
         // given
-        when(backgroundJobLauncher.run(any(Job.class), any(JobParameters.class)))
+        when(backgroundJobOperator.start(any(Job.class), any(JobParameters.class)))
                 .thenThrow(new JobExecutionAlreadyRunningException("running"));
 
         // when
@@ -115,6 +116,6 @@ class JobStarterTest {
     }
 
     private JobStarter starter() {
-        return new JobStarter(jobLauncher, backgroundJobLauncher);
+        return new JobStarter(jobOperator, backgroundJobOperator);
     }
 }

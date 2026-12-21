@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.management;
 
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.JobInstance;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobHistory;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStart;
@@ -13,8 +15,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobParametersBuilder;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 
 import java.time.LocalDate;
@@ -171,7 +173,7 @@ class JobsEndpointTest {
     @Test
     void shouldShowHowARunIsNow() {
         // given a yield run that already ended
-        JobExecution execution = new JobExecution(EXECUTION_ID,
+        JobExecution execution = new JobExecution(EXECUTION_ID, new JobInstance(1L, "savingsYieldJob"),
                 new JobParametersBuilder().addString(SavingsYieldJobLauncher.YIELD_DATE, "2026-12-10").toJobParameters());
         execution.setStatus(BatchStatus.COMPLETED);
         execution.setStartTime(LocalDateTime.now());
@@ -204,7 +206,7 @@ class JobsEndpointTest {
     }
 
     private static JobStart created(BatchStatus status) {
-        JobExecution execution = new JobExecution(EXECUTION_ID);
+        JobExecution execution = new JobExecution(EXECUTION_ID, new JobInstance(1L, "job"), new JobParameters());
         execution.setStatus(status);
         return JobStart.created(execution);
     }
