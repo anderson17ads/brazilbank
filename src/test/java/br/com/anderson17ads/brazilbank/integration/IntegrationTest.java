@@ -88,6 +88,7 @@ abstract class IntegrationTest {
         registry.add("spring.rabbitmq.password", () -> RabbitContainer.getInstance().getAdminPassword());
         registry.add("spring.data.redis.host", () -> RedisContainer.getInstance().getHost());
         registry.add("spring.data.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
+        registry.add("spring.data.redis.password", () -> RedisContainer.PASSWORD);
     }
 
     @BeforeEach

@@ -9,7 +9,10 @@ import org.testcontainers.utility.DockerImageName;
 final class RedisContainer {
     private static final String IMAGE = "redis:7.4-alpine";
     static final int PORT = 6379;
+    static final String PASSWORD = "only-for-tests";
+    // With a password, like docker-compose: a test that forgot it would fail here, not only in production
     private static final GenericContainer<?> INSTANCE = new GenericContainer<>(DockerImageName.parse(IMAGE))
+            .withCommand("redis-server", "--requirepass", PASSWORD)
             .withExposedPorts(PORT);
 
     static {

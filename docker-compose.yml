@@ -41,8 +41,19 @@ services:
   brazilbank-redis:
     image: redis:7.4-alpine
     container_name: brazilbank-redis
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
-    # Bound to 127.0.0.1: it has no password and holds personal data (see the technical debts).
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the .env file (see README)}
+      # redis-cli (the healthcheck) reads the password from this variable
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    # The password goes in through standard input ("-": read the configuration from it), not as an argument:
+    # arguments show up in ps to anyone on the machine. $$ is a $ that docker-compose leaves for the shell.
+    command:
+      - sh
+      - -c
+      - >-
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" |
+        exec redis-server - --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    # Bound to 127.0.0.1 as well: it holds personal data, in plain text (no TLS, see the technical debts).
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
@@ -76,6 +87,7 @@ services:
       # Not in depends_on: the API works without the cache, reading from the database.
       REDIS_HOST: brazilbank-redis
       REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       SERVER_PORT: 8080

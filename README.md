@@ -59,11 +59,13 @@ Copy the example file and adjust the values (the `.env` file is not versioned):
 ```bash
 cp .env.example .env
 ```
-`JWT_SECRET` is required: it is the key that signs the login tokens, and the application does not start without it.
-Generate your own and paste it in the `.env` file:
-```bash
-openssl rand -base64 32
-```
+Two values are required, and neither the application nor Docker Compose starts without them:
+
+- `JWT_SECRET`: the key that signs the login tokens. Generate it with `openssl rand -base64 32`.
+- `REDIS_PASSWORD`: the password of Redis, which keeps customers' e-mails and CPFs in the cache. Generate it with
+  `openssl rand -hex 32` (letters and digits only).
+
+Paste both in the `.env` file. An older `.env`, from before the Redis password, needs the new line.
 
 ### 3. Run PostgreSQL, RabbitMQ and Redis with Docker
 All three are managed via **Docker Compose**, which reads its values from the `.env` file.
@@ -331,7 +333,10 @@ findById ──► Redis has it? ── yes ──► answer
   misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds` (measured by the Redis
   client, label `db_operation`); both are in the Grafana dashboard.
 
-Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys.
+Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys. It
+requires a password (`REDIS_PASSWORD`), given to it through standard input instead of as an argument, which anyone on
+the machine would see with `ps`. With `redis-cli`, pass it in the `REDISCLI_AUTH` variable (already set in the
+container: `docker exec -it brazilbank-redis redis-cli`).
 
 ---
 

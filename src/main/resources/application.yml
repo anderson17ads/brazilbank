@@ -43,6 +43,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # Required, with no default (checked in CacheConfig): Redis holds personal data.
+      password: ${REDIS_PASSWORD:}
       # Short on purpose: the cache must be faster than the database or give up. With the default (60 s), a Redis that
       # stops answering would hold every request for a minute instead of letting it read from the database.
       timeout: 200ms

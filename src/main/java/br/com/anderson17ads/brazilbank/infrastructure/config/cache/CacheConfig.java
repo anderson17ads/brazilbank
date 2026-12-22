@@ -40,13 +40,27 @@ public class CacheConfig {
     @Bean
     public RedisCacheManagerBuilderCustomizer cacheCustomizer(
             ObjectMapper objectMapper,
-            @Value("${cache.customers.time-to-live}") Duration customersTimeToLive
+            @Value("${cache.customers.time-to-live}") Duration customersTimeToLive,
+            @Value("${spring.data.redis.password:}") String redisPassword
     ) {
+        requirePassword(redisPassword);
         return builder -> builder
                 .transactionAware()
                 .withCacheConfiguration(CachingCustomerRepository.CACHE_NAME, jsonCache(
                         CachedCustomer.class, objectMapper, customersTimeToLive
                 ));
+    }
+
+    /**
+     * Redis holds personal data (the e-mail and CPF of the cached customers). Without a password, anyone who reaches
+     * its port reads them. There is no default value on purpose, as with JWT_SECRET: it would be public in the
+     * repository. A missing password is a deploy mistake, so the application refuses to start instead of running
+     * without the cache (every command would be refused, and the cache would be off in silence).
+     */
+    static void requirePassword(String redisPassword) {
+        if (redisPassword.isBlank()) {
+            throw new IllegalStateException("Set REDIS_PASSWORD (environment or .env file). See README.");
+        }
     }
 
     @Bean
