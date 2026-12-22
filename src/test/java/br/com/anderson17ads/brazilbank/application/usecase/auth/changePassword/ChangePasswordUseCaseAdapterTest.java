@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidPasswordException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.SamePasswordException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
@@ -33,6 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -53,6 +55,9 @@ class ChangePasswordUseCaseAdapterTest {
 
     @Mock
     private CredentialRepository credentialRepository;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
     private LoginAttemptsRepository loginAttemptsRepository;
@@ -77,7 +82,8 @@ class ChangePasswordUseCaseAdapterTest {
         attempts = LoginAttempts.none(EMAIL);
         credential = new Credential(CUSTOMER_ID, HASH);
         useCase = new ChangePasswordUseCaseAdapter(
-                customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, unitOfWork
+                customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher,
+                refreshTokenRepository, unitOfWork
         );
     }
 
@@ -98,6 +104,8 @@ class ChangePasswordUseCaseAdapterTest {
         assertThat(credential.getUpdatedAt()).isNotNull();
         verify(credentialRepository).save(credential);
         verify(loginAttemptsRepository).deleteByEmail(EMAIL);
+        // every session ends, so a stolen refresh token stops working
+        verify(refreshTokenRepository).revokeAllOfCustomer(eq(CUSTOMER_ID), any(LocalDateTime.class));
     }
 
     @Test
@@ -151,7 +159,7 @@ class ChangePasswordUseCaseAdapterTest {
         // given
         givenCustomer();
         when(loginAttemptsRepository.lockByEmail(EMAIL)).thenReturn(attempts);
-        when(credentialRepository.findByCustomerId(CUSTOMER_ID)).thenReturn(Optional.empty());
+        when(credentialRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(command(CURRENT, NEW)))
@@ -186,7 +194,7 @@ class ChangePasswordUseCaseAdapterTest {
     private void givenCustomerWithCredential() {
         givenCustomer();
         when(loginAttemptsRepository.lockByEmail(EMAIL)).thenReturn(attempts);
-        when(credentialRepository.findByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(credential));
+        when(credentialRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(credential));
     }
 
     private void givenCustomer() {

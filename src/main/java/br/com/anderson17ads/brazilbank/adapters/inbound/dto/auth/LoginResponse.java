@@ -12,14 +12,20 @@ public record LoginResponse(
         String tokenType,
 
         @JsonProperty("expires_in")
-        @Schema(description = "Seconds until the token expires", example = "3600")
-        long expiresIn
+        @Schema(description = "Seconds until the access token expires", example = "900")
+        long expiresIn,
+
+        @JsonProperty("refresh_token")
+        @Schema(description = "Gets the next access token (POST /auth/refresh) without the password. Works once: "
+                + "keep the new one each refresh gives")
+        String refreshToken
 ) {
     /**
-     * Without this, the record would print every component, including accessToken, wherever the object is logged.
+     * Without this, the record would print every component, including the tokens, wherever the object is logged.
      */
     @Override
     public String toString() {
-        return "LoginResponse[accessToken=***, tokenType=" + tokenType + ", expiresIn=" + expiresIn + "]";
+        return "LoginResponse[accessToken=***, tokenType=" + tokenType + ", expiresIn=" + expiresIn
+                + ", refreshToken=***]";
     }
 }

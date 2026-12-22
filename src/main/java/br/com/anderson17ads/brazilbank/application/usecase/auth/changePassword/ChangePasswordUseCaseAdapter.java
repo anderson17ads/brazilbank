@@ -8,6 +8,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.SamePasswordException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentPasswordException;
@@ -23,12 +24,17 @@ import java.util.Optional;
 /**
  * A wrong current password counts as a failed login of the customer's e-mail. Otherwise whoever got hold of a token
  * could guess the password here without limit, and then keep the account after the token expires.
+ * <p>
+ * A new password ends every session of the customer (all refresh tokens), this one included: whoever stole a token
+ * loses it, and every device logs in again with the new password. An access token already issued still works until
+ * it expires, a few minutes at most.
  */
 public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
     private final CustomerRepository customerRepository;
     private final CredentialRepository credentialRepository;
     private final LoginAttemptsRepository loginAttemptsRepository;
     private final PasswordHasher passwordHasher;
+    private final RefreshTokenRepository refreshTokenRepository;
     private final UnitOfWork unitOfWork;
 
     public ChangePasswordUseCaseAdapter(
@@ -36,12 +42,14 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
             CredentialRepository credentialRepository,
             LoginAttemptsRepository loginAttemptsRepository,
             PasswordHasher passwordHasher,
+            RefreshTokenRepository refreshTokenRepository,
             UnitOfWork unitOfWork
     ) {
         this.customerRepository = customerRepository;
         this.credentialRepository = credentialRepository;
         this.loginAttemptsRepository = loginAttemptsRepository;
         this.passwordHasher = passwordHasher;
+        this.refreshTokenRepository = refreshTokenRepository;
         this.unitOfWork = unitOfWork;
     }
 
@@ -66,6 +74,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
     /**
      * The lock on the e-mail's attempts also makes two changes of the same password take turns: the second one
      * reads the credential only after the first has saved, and finds its current password no longer valid.
+     * The credential is locked too: a refresh in progress finishes first, so the token it creates is revoked below.
      *
      * @return why the change was refused, if it was
      */
@@ -77,7 +86,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
             return Optional.of(new TooManyLoginAttemptsException(attempts.remainingLockAt(now)));
         }
 
-        Optional<Credential> credential = credentialRepository.findByCustomerId(customer.getId());
+        Optional<Credential> credential = credentialRepository.lockByCustomerId(customer.getId());
         if (credential.isEmpty() || !passwordHasher.matches(currentPassword, credential.get().getPasswordHash())) {
             attempts.registerFailureAt(now);
             loginAttemptsRepository.save(attempts);
@@ -91,6 +100,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
 
         credential.get().changePassword(passwordHasher.hash(newPassword));
         credentialRepository.save(credential.get());
+        refreshTokenRepository.revokeAllOfCustomer(customer.getId(), now);
         return Optional.empty();
     }
 }

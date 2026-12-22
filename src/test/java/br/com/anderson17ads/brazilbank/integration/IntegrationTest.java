@@ -100,7 +100,8 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, credentials, customers, "
+        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, refresh_tokens, "
+                + "credentials, customers, "
                 + "login_attempts, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");
         cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());

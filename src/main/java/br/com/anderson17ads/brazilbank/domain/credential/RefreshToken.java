@@ -1,0 +1,111 @@
+package br.com.anderson17ads.brazilbank.domain.credential;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Lets the client get a new access token without the password. Access tokens are short and cannot be cancelled;
+ * refresh tokens are kept here, so they can.
+ * <p>
+ * Each one is used once: using it gives the next one of the same session (rotation). The tokens of one login are a
+ * session (the family), which ends at the same moment for all of them, counted from the login. A token used a second
+ * time means that two clients have it, one of them a thief: the whole session is revoked (see the use case).
+ * <p>
+ * Holds only the hash of the secret the client keeps, never the secret.
+ */
+public class RefreshToken {
+    private final UUID id;
+    private final UUID customerId;
+    private final UUID familyId;
+    private final String tokenHash;
+    private final LocalDateTime createdAt;
+    private final LocalDateTime expiresAt;
+    private LocalDateTime usedAt;
+    private LocalDateTime revokedAt;
+
+    /**
+     * Rebuilds a token that was already recorded.
+     */
+    public RefreshToken(
+            UUID id, UUID customerId, UUID familyId, String tokenHash, LocalDateTime createdAt, LocalDateTime expiresAt,
+            LocalDateTime usedAt, LocalDateTime revokedAt
+    ) {
+        this.id = id;
+        this.customerId = customerId;
+        this.familyId = familyId;
+        this.tokenHash = tokenHash;
+        this.createdAt = createdAt;
+        this.expiresAt = expiresAt;
+        this.usedAt = usedAt;
+        this.revokedAt = revokedAt;
+    }
+
+    /**
+     * The first token of a new session (a login), which lasts {@code sessionDuration}.
+     */
+    public static RefreshToken startSession(UUID customerId, String tokenHash, LocalDateTime now, Duration sessionDuration) {
+        Objects.requireNonNull(customerId, "Customer id is required");
+        Objects.requireNonNull(tokenHash, "Token hash is required");
+        return new RefreshToken(UUID.randomUUID(), customerId, UUID.randomUUID(), tokenHash, now,
+                now.plus(sessionDuration), null, null);
+    }
+
+    /**
+     * Uses this token and gives the next one of the session. The session does not get longer: a stolen token kept
+     * alive by rotation still dies when the session ends.
+     */
+    public RefreshToken rotate(String nextTokenHash, LocalDateTime now) {
+        Objects.requireNonNull(nextTokenHash, "Token hash is required");
+        if (!isUsableAt(now)) {
+            throw new IllegalStateException("Only a usable refresh token can be rotated");
+        }
+        this.usedAt = now;
+        return new RefreshToken(UUID.randomUUID(), customerId, familyId, nextTokenHash, now, expiresAt, null, null);
+    }
+
+    public boolean isUsableAt(LocalDateTime now) {
+        return !isUsed() && !isRevoked() && now.isBefore(expiresAt);
+    }
+
+    public boolean isUsed() {
+        return usedAt != null;
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getCustomerId() {
+        return customerId;
+    }
+
+    public UUID getFamilyId() {
+        return familyId;
+    }
+
+    public String getTokenHash() {
+        return tokenHash;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public LocalDateTime getExpiresAt() {
+        return expiresAt;
+    }
+
+    public LocalDateTime getUsedAt() {
+        return usedAt;
+    }
+
+    public LocalDateTime getRevokedAt() {
+        return revokedAt;
+    }
+}

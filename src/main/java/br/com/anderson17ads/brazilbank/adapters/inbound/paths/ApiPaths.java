@@ -11,6 +11,8 @@ public final class ApiPaths {
     public static final String ACCOUNT_TRANSACTION = "/{id}/transactions/{transactionId}";
     public static final String AUTH = "/auth";
     public static final String AUTH_LOGIN = "/login";
+    public static final String AUTH_LOGOUT = "/logout";
+    public static final String AUTH_REFRESH = "/refresh";
     public static final String AUTH_PASSWORD = "/password";
     public static final String CUSTOMER = "/customers";
     public static final String CUSTOMER_NOTIFICATIONS = "/{id}/notifications";

@@ -45,7 +45,7 @@ class LoginIntegrationTest extends IntegrationTest {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(tokenSigningKey).build();
         Jwt jwt = decoder.decode(token);
         assertThat(jwt.getSubject()).isEqualTo(customerId.toString());
-        assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofHours(1));
+        assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
         assertThat(jwt.getClaims()).containsOnlyKeys("iss", "sub", "iat", "exp");
 
         // a token with any change is refused

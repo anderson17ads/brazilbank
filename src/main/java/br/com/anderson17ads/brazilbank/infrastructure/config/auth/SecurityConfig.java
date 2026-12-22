@@ -32,7 +32,10 @@ public class SecurityConfig {
     ) throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN).permitAll()
+                        // Refresh and logout carry their own proof (the refresh token), and are used when the
+                        // access token has expired.
+                        .requestMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN,
+                                ApiPaths.AUTH + ApiPaths.AUTH_REFRESH, ApiPaths.AUTH + ApiPaths.AUTH_LOGOUT).permitAll()
                         .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         // Health and metrics, for monitoring tools. They answer only on the management port, which
                         // is never published to the internet (see management.server.port). The jobs endpoint never

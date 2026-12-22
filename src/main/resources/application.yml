@@ -82,7 +82,13 @@ auth:
   token:
     # Signs the login tokens. No default on purpose: see TokenConfig.
     secret: ${JWT_SECRET:}
-    expiration: 1h
+    # Short: an access token cannot be revoked, so a stolen one works at most this long. The client renews it with
+    # the refresh token, without the password.
+    expiration: 15m
+  refresh-token:
+    # How long a login lasts. The refresh tokens of a session all end at this moment, counted from the login:
+    # rotating them never makes the session longer.
+    session-duration: 7d
 
 cache:
   customers:

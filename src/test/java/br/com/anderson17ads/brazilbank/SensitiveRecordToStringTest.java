@@ -26,7 +26,7 @@ class SensitiveRecordToStringTest {
 
     /** Component names that always hold sensitive data. */
     private static final Set<String> SENSITIVE_NAMES = Set.of(
-            "password", "currentPassword", "newPassword", "accessToken", "document", "email"
+            "password", "currentPassword", "newPassword", "accessToken", "refreshToken", "document", "email"
     );
 
     /** Components whose name says nothing, but whose value is a secret. */

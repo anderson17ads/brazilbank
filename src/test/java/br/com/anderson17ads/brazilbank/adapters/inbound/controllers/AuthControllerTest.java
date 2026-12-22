@@ -2,10 +2,16 @@ package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.ChangePasswordCommand;
 import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
+import br.com.anderson17ads.brazilbank.application.command.auth.LogoutCommand;
+import br.com.anderson17ads.brazilbank.application.command.auth.RefreshAccessTokenCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidRefreshTokenException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentPasswordException;
 import org.junit.jupiter.api.Test;
@@ -41,6 +47,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthControllerTest {
 
     private static final String BODY = "{\"email\": \"maria.silva@example.com\", \"password\": \"my-password-123\"}";
+    private static final String REFRESH_BODY = "{\"refresh_token\": \"old-secret\"}";
+    private static final AuthTokens TOKENS =
+            new AuthTokens(new AccessToken("a.b.c", Duration.ofMinutes(15)), "refresh-secret");
     private static final String CHANGE_BODY =
             "{\"current_password\": \"my-password-123\", \"new_password\": \"my-new-password-456\"}";
 
@@ -53,10 +62,64 @@ class AuthControllerTest {
     @MockitoBean
     private ChangePasswordUseCase changePasswordUseCase;
 
+    @MockitoBean
+    private RefreshAccessTokenUseCase refreshAccessTokenUseCase;
+
+    @MockitoBean
+    private LogoutUseCase logoutUseCase;
+
+    @Test
+    void shouldReturnNewTokensWhenTheRefreshTokenIsValid() throws Exception {
+        // given
+        when(refreshAccessTokenUseCase.execute(any(RefreshAccessTokenCommand.class))).thenReturn(TOKENS);
+
+        // when / then
+        mockMvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(REFRESH_BODY))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.access_token").value("a.b.c"))
+                .andExpect(jsonPath("$.refresh_token").value("refresh-secret"));
+
+        ArgumentCaptor<RefreshAccessTokenCommand> command = ArgumentCaptor.forClass(RefreshAccessTokenCommand.class);
+        verify(refreshAccessTokenUseCase).execute(command.capture());
+        assertThat(command.getValue().refreshToken()).isEqualTo("old-secret");
+    }
+
+    @Test
+    void shouldReturnUnauthorizedWhenTheRefreshTokenIsInvalid() throws Exception {
+        // given
+        when(refreshAccessTokenUseCase.execute(any(RefreshAccessTokenCommand.class)))
+                .thenThrow(new InvalidRefreshTokenException());
+
+        // when / then
+        mockMvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content(REFRESH_BODY))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid or expired refresh token. Log in again."));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenTheRefreshTokenIsMissing() throws Exception {
+        // when / then
+        mockMvc.perform(post("/auth/refresh").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verify(refreshAccessTokenUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldEndTheSessionWhenLoggingOut() throws Exception {
+        // when / then
+        mockMvc.perform(post("/auth/logout").contentType(MediaType.APPLICATION_JSON).content(REFRESH_BODY))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<LogoutCommand> command = ArgumentCaptor.forClass(LogoutCommand.class);
+        verify(logoutUseCase).execute(command.capture());
+        assertThat(command.getValue().refreshToken()).isEqualTo("old-secret");
+    }
+
     @Test
     void shouldReturnTokenWhenLoginSucceeds() throws Exception {
         // given
-        when(loginUseCase.execute(any(LoginCommand.class))).thenReturn(new AccessToken("a.b.c", Duration.ofHours(1)));
+        when(loginUseCase.execute(any(LoginCommand.class))).thenReturn(TOKENS);
 
         // when / then
         mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
@@ -64,7 +127,8 @@ class AuthControllerTest {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.access_token").value("a.b.c"))
                 .andExpect(jsonPath("$.token_type").value("Bearer"))
-                .andExpect(jsonPath("$.expires_in").value(3600));
+                .andExpect(jsonPath("$.expires_in").value(900))
+                .andExpect(jsonPath("$.refresh_token").value("refresh-secret"));
 
         ArgumentCaptor<LoginCommand> command = ArgumentCaptor.forClass(LoginCommand.class);
         verify(loginUseCase).execute(command.capture());

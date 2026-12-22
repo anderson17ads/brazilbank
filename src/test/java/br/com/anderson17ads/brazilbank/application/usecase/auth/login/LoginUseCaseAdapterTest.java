@@ -4,12 +4,16 @@ import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
+import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.domain.credential.Credential;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
@@ -19,6 +23,7 @@ import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -46,6 +51,7 @@ class LoginUseCaseAdapterTest {
     private static final String PASSWORD = "my-password-123";
     private static final String HASH = "stored-hash";
     private static final String DECOY_HASH = "decoy-hash";
+    private static final Duration SESSION_DURATION = Duration.ofDays(7);
 
     @Mock
     private CustomerRepository customerRepository;
@@ -61,6 +67,12 @@ class LoginUseCaseAdapterTest {
 
     @Mock
     private LoginAttemptsRepository loginAttemptsRepository;
+
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private RefreshTokenSecrets refreshTokenSecrets;
 
     private LoginAttempts attempts;
     private boolean ranInsideUnitOfWork;
@@ -80,7 +92,7 @@ class LoginUseCaseAdapterTest {
         when(loginAttemptsRepository.lockByEmail(EMAIL)).thenReturn(attempts);
         useCase = new LoginUseCaseAdapter(
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, accessTokenIssuer,
-                unitOfWork
+                refreshTokenRepository, refreshTokenSecrets, SESSION_DURATION, unitOfWork
         );
     }
 
@@ -90,16 +102,25 @@ class LoginUseCaseAdapterTest {
         givenCustomer();
         givenCredential();
         when(passwordHasher.matches(PASSWORD, HASH)).thenReturn(true);
-        AccessToken token = new AccessToken("token", Duration.ofHours(1));
+        AccessToken token = new AccessToken("token", Duration.ofMinutes(15));
         when(accessTokenIssuer.issue(CUSTOMER_ID)).thenReturn(token);
+        when(refreshTokenSecrets.generate()).thenReturn("refresh-secret");
+        when(refreshTokenSecrets.hash("refresh-secret")).thenReturn("refresh-hash");
 
         // when
-        AccessToken result = useCase.execute(new LoginCommand("Maria.Silva@Example.com", PASSWORD));
+        AuthTokens result = useCase.execute(new LoginCommand("Maria.Silva@Example.com", PASSWORD));
 
-        // then
-        assertThat(result).isSameAs(token);
+        // then the client gets the secret; only its hash is saved, in a new session
+        assertThat(result.accessToken()).isSameAs(token);
+        assertThat(result.refreshToken()).isEqualTo("refresh-secret");
         assertThat(ranInsideUnitOfWork).isTrue();
         verify(loginAttemptsRepository).deleteByEmail(EMAIL);
+        ArgumentCaptor<RefreshToken> saved = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(saved.capture());
+        assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(saved.getValue().getTokenHash()).isEqualTo("refresh-hash");
+        assertThat(Duration.between(saved.getValue().getCreatedAt(), saved.getValue().getExpiresAt()))
+                .isEqualTo(SESSION_DURATION);
     }
 
     @Test

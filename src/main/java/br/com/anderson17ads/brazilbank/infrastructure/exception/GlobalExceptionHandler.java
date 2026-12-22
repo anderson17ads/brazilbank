@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.exception;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InvalidCursorException;
 import br.com.anderson17ads.brazilbank.adapters.inbound.ratelimit.TooManyRequestsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidRefreshTokenException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
 import br.com.anderson17ads.brazilbank.domain.exception.NotFoundException;
@@ -55,6 +56,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleInvalidCredentialsException(InvalidCredentialsException e) {
+        return buildDomainErrorResponse(e, HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidRefreshTokenException(InvalidRefreshTokenException e) {
         return buildDomainErrorResponse(e, HttpStatus.UNAUTHORIZED);
     }
 

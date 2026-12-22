@@ -16,7 +16,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
-- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
+- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, job history)
 - Alerts sent by e-mail and Slack with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
@@ -392,6 +392,7 @@ Every day at 03:15 the `cleanupJob` deletes what is no longer needed, so no tabl
 |---|---|
 | `outbox_events` | Events sent more than 7 days ago (pending events are never deleted) |
 | `login_attempts` | Rows neither locked nor counting recent failures (they change nothing) |
+| `refresh_tokens` | Tokens of sessions that ended (7 days after the login) |
 | `batch_*` | Job runs finished more than 90 days ago |
 
 Rows are deleted 1000 at a time, each batch in its own short transaction, so the tables stay available while it runs.
@@ -465,10 +466,13 @@ Content-Type: application/json
 {
   "access_token": "eyJhbGciOiJIUzI1NiJ9...",
   "token_type": "Bearer",
-  "expires_in": 3600
+  "expires_in": 900,
+  "refresh_token": "hX3k9Qm2..."
 }
 ```
-The token identifies the customer and expires in 1 hour: log in again to get a new one, without sending the old token.
+The access token identifies the customer and expires in 15 minutes. Before or after that, the client gets a new one
+with the refresh token (`POST /auth/refresh`), without asking for the password again. A login lasts 7 days: then the
+refresh token stops working, and the customer logs in again. Keep the refresh token as safe as a password.
 
 **Errors**
 | Status | When |
@@ -477,6 +481,42 @@ The token identifies the customer and expires in 1 hour: log in again to get a n
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
 | `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing. Also: more than 30 logins from the same address (IPv6: the same /64 network) in 15 minutes, whatever the e-mails. Refused before checking anything, so it does not count as a failure of the e-mail |
+
+### Renew the access token
+Exchanges the refresh token for a new access token and a new refresh token. Public: the refresh token is the proof.
+```http
+POST /auth/refresh
+Content-Type: application/json
+
+{
+  "refresh_token": "hX3k9Qm2..."
+}
+```
+**Response:** `200 OK`, the same body as the login, with a **new** `refresh_token`.
+
+Each refresh token works once (rotation): keep the new one. Using one a second time means two clients have it, one
+of them probably a thief, so the whole session ends and every device of that login has to log in again. The session
+does not get longer with each refresh: it ends 7 days after the login.
+
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `refresh_token` missing |
+| `401` | Unknown, already used, revoked (logout or password change) or expired. The answer is the same for all of them: log in again |
+
+### Log out
+Ends the session of the refresh token, on this device only.
+```http
+POST /auth/logout
+Content-Type: application/json
+
+{
+  "refresh_token": "hX3k9Qm2..."
+}
+```
+**Response:** `204 No Content`, also for a token that is unknown or already ended (the answer reveals nothing).
+It does not need the access token, which may have expired. The access token already issued works until it expires
+(15 minutes at most): the client throws it away.
 
 ### Change password
 Changes the password of the logged-in customer, who confirms the current one.
@@ -493,7 +533,8 @@ Content-Type: application/json
 **Response:** `204 No Content`.
 
 A wrong current password counts as a failed login of the customer's e-mail: a stolen token is not enough to guess
-the password without limit. Tokens issued before the change stay valid until they expire (at most 1 hour).
+the password without limit. The change ends every session of the customer, on every device (all refresh tokens):
+they log in again with the new password. Access tokens already issued work until they expire (15 minutes at most).
 
 **Errors**
 | Status | When |

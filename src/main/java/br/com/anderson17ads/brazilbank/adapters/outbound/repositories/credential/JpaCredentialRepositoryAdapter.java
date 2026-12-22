@@ -26,4 +26,9 @@ public class JpaCredentialRepositoryAdapter implements CredentialRepository {
     public Optional<Credential> findByCustomerId(UUID customerId) {
         return jpaCredentialRepository.findById(customerId).map(OutboundCredentialMapper::toDomain);
     }
+
+    @Override
+    public Optional<Credential> lockByCustomerId(UUID customerId) {
+        return jpaCredentialRepository.findWithLockByCustomerId(customerId).map(OutboundCredentialMapper::toDomain);
+    }
 }

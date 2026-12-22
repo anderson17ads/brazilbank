@@ -1,15 +1,18 @@
 package br.com.anderson17ads.brazilbank.application.usecase.auth.login;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
-import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
+import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.domain.credential.Credential;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
+import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
@@ -26,15 +29,24 @@ public class LoginUseCaseAdapter implements LoginUseCase {
     private final LoginAttemptsRepository loginAttemptsRepository;
     private final PasswordHasher passwordHasher;
     private final AccessTokenIssuer accessTokenIssuer;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenSecrets refreshTokenSecrets;
+    private final Duration sessionDuration;
     private final UnitOfWork unitOfWork;
     private final String decoyHash;
 
+    /**
+     * @param sessionDuration how long the client may refresh its access token without logging in again
+     */
     public LoginUseCaseAdapter(
             CustomerRepository customerRepository,
             CredentialRepository credentialRepository,
             LoginAttemptsRepository loginAttemptsRepository,
             PasswordHasher passwordHasher,
             AccessTokenIssuer accessTokenIssuer,
+            RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenSecrets refreshTokenSecrets,
+            Duration sessionDuration,
             UnitOfWork unitOfWork
     ) {
         this.customerRepository = customerRepository;
@@ -42,6 +54,9 @@ public class LoginUseCaseAdapter implements LoginUseCase {
         this.loginAttemptsRepository = loginAttemptsRepository;
         this.passwordHasher = passwordHasher;
         this.accessTokenIssuer = accessTokenIssuer;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokenSecrets = refreshTokenSecrets;
+        this.sessionDuration = sessionDuration;
         this.unitOfWork = unitOfWork;
         this.decoyHash = passwordHasher.hash(Password.of(UUID.randomUUID().toString()));
     }
@@ -51,7 +66,7 @@ public class LoginUseCaseAdapter implements LoginUseCase {
      * undo the transaction, and the failed attempt would never be counted.
      */
     @Override
-    public AccessToken execute(LoginCommand command) {
+    public AuthTokens execute(LoginCommand command) {
         Email email = Email.of(command.email());
         return unitOfWork.execute(() -> attempt(email, command.password())).tokenOrThrow();
     }
@@ -75,7 +90,19 @@ public class LoginUseCaseAdapter implements LoginUseCase {
         }
 
         loginAttemptsRepository.deleteByEmail(email);
-        return LoginOutcome.success(accessTokenIssuer.issue(customerId.get()));
+        return LoginOutcome.success(startSession(customerId.get(), now));
+    }
+
+    /**
+     * A new session: the access token, and the first refresh token of the session. The client gets the secret; only
+     * its hash is saved.
+     */
+    private AuthTokens startSession(UUID customerId, LocalDateTime now) {
+        String secret = refreshTokenSecrets.generate();
+        refreshTokenRepository.save(RefreshToken.startSession(
+                customerId, refreshTokenSecrets.hash(secret), now, sessionDuration
+        ));
+        return new AuthTokens(accessTokenIssuer.issue(customerId), secret);
     }
 
     /**
@@ -101,15 +128,15 @@ public class LoginUseCaseAdapter implements LoginUseCase {
     }
 
     private static final class LoginOutcome {
-        private final AccessToken token;
+        private final AuthTokens token;
         private final Duration lockedFor;
 
-        private LoginOutcome(AccessToken token, Duration lockedFor) {
+        private LoginOutcome(AuthTokens token, Duration lockedFor) {
             this.token = token;
             this.lockedFor = lockedFor;
         }
 
-        static LoginOutcome success(AccessToken token) {
+        static LoginOutcome success(AuthTokens token) {
             return new LoginOutcome(token, null);
         }
 
@@ -121,7 +148,7 @@ public class LoginUseCaseAdapter implements LoginUseCase {
             return new LoginOutcome(null, lockedFor);
         }
 
-        AccessToken tokenOrThrow() {
+        AuthTokens tokenOrThrow() {
             if (lockedFor != null) {
                 throw new TooManyLoginAttemptsException(lockedFor);
             }

@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStarter;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.PurgeTasklet;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -23,7 +24,7 @@ import java.time.LocalDateTime;
 import java.util.function.IntUnaryOperator;
 
 /**
- * The cleanup job: three steps, one per table that would otherwise grow forever. Each step is a tasklet
+ * The cleanup job: four steps, one per table that would otherwise grow forever. Each step is a tasklet
  * (a piece of code repeated until it says it finished), not a chunk: there is nothing to read item by item,
  * only "delete the next batch".
  */
@@ -44,10 +45,13 @@ public class CleanupJobConfig {
     }
 
     @Bean
-    public Job cleanupJob(Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeBatchHistoryStep) {
+    public Job cleanupJob(
+            Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeRefreshTokensStep, Step purgeBatchHistoryStep
+    ) {
         return new JobBuilder(CleanupJobLauncher.NAME, jobRepository)
                 .start(purgeOutboxStep)
                 .next(purgeLoginAttemptsStep)
+                .next(purgeRefreshTokensStep)
                 .next(purgeBatchHistoryStep)
                 .build();
     }
@@ -60,6 +64,11 @@ public class CleanupJobConfig {
     @Bean
     public Step purgeLoginAttemptsStep(PurgeInactiveLoginAttemptsUseCase purgeInactiveLoginAttemptsUseCase) {
         return purgeStep("purgeLoginAttemptsStep", purgeInactiveLoginAttemptsUseCase::execute);
+    }
+
+    @Bean
+    public Step purgeRefreshTokensStep(PurgeExpiredRefreshTokensUseCase purgeExpiredRefreshTokensUseCase) {
+        return purgeStep("purgeRefreshTokensStep", purgeExpiredRefreshTokensUseCase::execute);
     }
 
     @Bean

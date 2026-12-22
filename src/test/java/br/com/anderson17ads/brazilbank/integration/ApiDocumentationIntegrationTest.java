@@ -17,7 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ApiDocumentationIntegrationTest extends IntegrationTest {
 
-    private static final List<String> PUBLIC_OPERATIONS = List.of("post /customers", "post /auth/login");
+    private static final List<String> PUBLIC_OPERATIONS = List.of(
+            "post /customers", "post /auth/login", "post /auth/refresh", "post /auth/logout"
+    );
+    /** Public, and with nothing to prove: they never answer 401. */
+    private static final List<String> NEVER_UNAUTHORIZED = List.of("post /customers", "post /auth/logout");
     private static final String ERROR_SCHEMA = "#/components/schemas/ErrorResponse";
 
     @Autowired
@@ -42,7 +46,7 @@ class ApiDocumentationIntegrationTest extends IntegrationTest {
                     assertThat(operation.getValue().path("summary").asString()).as("summary of " + name).isNotEmpty();
                     assertThat(responses.at("/400/content/application~1json/schema/$ref").asString())
                             .as("400 of " + name).isEqualTo(ERROR_SCHEMA);
-                    assertThat(responses.has("401")).as("401 of " + name).isEqualTo(!name.equals("post /customers"));
+                    assertThat(responses.has("401")).as("401 of " + name).isEqualTo(!NEVER_UNAUTHORIZED.contains(name));
                     assertThat(operation.getValue().has("security")).as("public " + name)
                             .isEqualTo(PUBLIC_OPERATIONS.contains(name));
                     if (path.getKey().contains("{")) {
