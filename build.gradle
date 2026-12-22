@@ -81,6 +81,9 @@ dependencies {
     // seria pago de novo depois de reiniciar a aplicação
     implementation 'org.springframework.boot:spring-boot-starter-batch-jdbc'
 
+    // Envio de e-mail (SMTP), para o código de recuperação de senha
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+
     // Validações (Bean Validation - @Valid, @NotNull, etc.)
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 

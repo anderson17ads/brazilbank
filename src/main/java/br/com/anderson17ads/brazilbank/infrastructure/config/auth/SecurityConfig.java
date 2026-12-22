@@ -35,7 +35,9 @@ public class SecurityConfig {
                         // Refresh and logout carry their own proof (the refresh token), and are used when the
                         // access token has expired.
                         .requestMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN,
-                                ApiPaths.AUTH + ApiPaths.AUTH_REFRESH, ApiPaths.AUTH + ApiPaths.AUTH_LOGOUT).permitAll()
+                                ApiPaths.AUTH + ApiPaths.AUTH_REFRESH, ApiPaths.AUTH + ApiPaths.AUTH_LOGOUT,
+                                ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET,
+                                ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET_CONFIRM).permitAll()
                         .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         // Health and metrics, for monitoring tools. They answer only on the management port, which
                         // is never published to the internet (see management.server.port). The jobs endpoint never

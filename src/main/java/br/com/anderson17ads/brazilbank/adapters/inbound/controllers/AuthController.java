@@ -1,8 +1,10 @@
 package br.com.anderson17ads.brazilbank.adapters.inbound.controllers;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.ChangePasswordRequest;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.ConfirmPasswordResetRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.LoginRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.LoginResponse;
+import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.PasswordResetRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.dto.auth.RefreshTokenRequest;
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InboundAuthMapper;
 import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
@@ -12,6 +14,8 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.C
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -28,7 +32,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 
 @Tag(name = "Authentication", description = "Login with the e-mail and password of a customer, renewal of the access "
-        + "token, logout and password change")
+        + "token, logout, password change and password reset")
 @RequestMapping(ApiPaths.AUTH)
 @RestController
 public class AuthController {
@@ -36,17 +40,23 @@ public class AuthController {
     private final RefreshAccessTokenUseCase refreshAccessTokenUseCase;
     private final LogoutUseCase logoutUseCase;
     private final ChangePasswordUseCase changePasswordUseCase;
+    private final RequestPasswordResetUseCase requestPasswordResetUseCase;
+    private final ResetPasswordUseCase resetPasswordUseCase;
 
     public AuthController(
             LoginUseCase loginUseCase,
             RefreshAccessTokenUseCase refreshAccessTokenUseCase,
             LogoutUseCase logoutUseCase,
-            ChangePasswordUseCase changePasswordUseCase
+            ChangePasswordUseCase changePasswordUseCase,
+            RequestPasswordResetUseCase requestPasswordResetUseCase,
+            ResetPasswordUseCase resetPasswordUseCase
     ) {
         this.loginUseCase = loginUseCase;
         this.refreshAccessTokenUseCase = refreshAccessTokenUseCase;
         this.logoutUseCase = logoutUseCase;
         this.changePasswordUseCase = changePasswordUseCase;
+        this.requestPasswordResetUseCase = requestPasswordResetUseCase;
+        this.resetPasswordUseCase = resetPasswordUseCase;
     }
 
     @Operation(summary = "Log in", description = "Returns an access token that identifies the customer for 15 minutes, "
@@ -104,6 +114,38 @@ public class AuthController {
             @Valid @RequestBody ChangePasswordRequest request
     ) {
         changePasswordUseCase.execute(InboundAuthMapper.toCommand(customerId, request));
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Ask for a password reset code", description = "Sends an 8-digit code to the e-mail, if it "
+            + "belongs to a customer. The code works once, for 15 minutes; a new one can be asked once a minute, and "
+            + "replaces the previous. Each address may try 20 requests or codes in 15 minutes.")
+    @ApiResponse(responseCode = "202", description = "Request accepted. The answer is the same whether the e-mail "
+            + "belongs to a customer or not, so it reveals nothing")
+    @ApiResponse(responseCode = "422", description = "Invalid e-mail format")
+    @ApiResponse(responseCode = "429", description = "Too many requests from this address. The Retry-After header "
+            + "says how many seconds are left")
+    @SecurityRequirements
+    @PostMapping(ApiPaths.AUTH_PASSWORD_RESET)
+    public ResponseEntity<Void> requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+        requestPasswordResetUseCase.execute(InboundAuthMapper.toCommand(request));
+
+        return ResponseEntity.accepted().build();
+    }
+
+    @Operation(summary = "Choose a new password with the code", description = "Sets a new password with the code sent "
+            + "by e-mail, without the current one. After 5 wrong codes, the code stops working: ask for a new one. "
+            + "Ends every session of the customer and unlocks the e-mail for logins.")
+    @ApiResponse(responseCode = "204", description = "Password changed")
+    @ApiResponse(responseCode = "422", description = "Code wrong, expired, already used or tried too many times (the "
+            + "answer does not tell which, nor whether the e-mail belongs to a customer), or the new password is invalid")
+    @ApiResponse(responseCode = "429", description = "Too many requests from this address. The Retry-After header "
+            + "says how many seconds are left")
+    @SecurityRequirements
+    @PostMapping(ApiPaths.AUTH_PASSWORD_RESET_CONFIRM)
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ConfirmPasswordResetRequest request) {
+        resetPasswordUseCase.execute(InboundAuthMapper.toCommand(request));
 
         return ResponseEntity.noContent().build();
     }

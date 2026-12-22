@@ -4,13 +4,18 @@ import br.com.anderson17ads.brazilbank.application.command.auth.ChangePasswordCo
 import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.command.auth.LogoutCommand;
 import br.com.anderson17ads.brazilbank.application.command.auth.RefreshAccessTokenCommand;
+import br.com.anderson17ads.brazilbank.application.command.auth.RequestPasswordResetCommand;
+import br.com.anderson17ads.brazilbank.application.command.auth.ResetPasswordCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCase;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
+import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidPasswordResetCodeException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidRefreshTokenException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentPasswordException;
@@ -37,6 +42,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -50,6 +56,8 @@ class AuthControllerTest {
     private static final String REFRESH_BODY = "{\"refresh_token\": \"old-secret\"}";
     private static final AuthTokens TOKENS =
             new AuthTokens(new AccessToken("a.b.c", Duration.ofMinutes(15)), "refresh-secret");
+    private static final String RESET_BODY = "{\"email\": \"maria.silva@example.com\", \"code\": \"04817263\", "
+            + "\"new_password\": \"my-new-password-456\"}";
     private static final String CHANGE_BODY =
             "{\"current_password\": \"my-password-123\", \"new_password\": \"my-new-password-456\"}";
 
@@ -67,6 +75,64 @@ class AuthControllerTest {
 
     @MockitoBean
     private LogoutUseCase logoutUseCase;
+
+    @MockitoBean
+    private RequestPasswordResetUseCase requestPasswordResetUseCase;
+
+    @MockitoBean
+    private ResetPasswordUseCase resetPasswordUseCase;
+
+    @Test
+    void shouldAcceptAPasswordResetRequestWithoutSayingWhetherTheEmailIsACustomer() throws Exception {
+        // when / then
+        mockMvc.perform(post("/auth/password-reset").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"maria.silva@example.com\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(content().string(""));
+
+        ArgumentCaptor<RequestPasswordResetCommand> command = ArgumentCaptor.forClass(RequestPasswordResetCommand.class);
+        verify(requestPasswordResetUseCase).execute(command.capture());
+        assertThat(command.getValue().email()).isEqualTo("maria.silva@example.com");
+    }
+
+    @Test
+    void shouldRefuseAPasswordResetRequestWithoutEmail() throws Exception {
+        mockMvc.perform(post("/auth/password-reset").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        verify(requestPasswordResetUseCase, never()).execute(any());
+    }
+
+    @Test
+    void shouldSetTheNewPasswordWhenTheCodeIsConfirmed() throws Exception {
+        // when / then
+        mockMvc.perform(post("/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON).content(RESET_BODY))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<ResetPasswordCommand> command = ArgumentCaptor.forClass(ResetPasswordCommand.class);
+        verify(resetPasswordUseCase).execute(command.capture());
+        assertThat(command.getValue().email()).isEqualTo("maria.silva@example.com");
+        assertThat(command.getValue().code()).isEqualTo("04817263");
+        assertThat(command.getValue().newPassword()).isEqualTo("my-new-password-456");
+    }
+
+    @Test
+    void shouldReturn422WhenTheResetCodeIsInvalid() throws Exception {
+        // given
+        doThrow(new InvalidPasswordResetCodeException()).when(resetPasswordUseCase).execute(any());
+
+        // when / then
+        mockMvc.perform(post("/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON).content(RESET_BODY))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value("Invalid or expired code. Ask for a new one."));
+    }
+
+    @Test
+    void shouldRefuseAResetWithoutTheCode() throws Exception {
+        mockMvc.perform(post("/auth/password-reset/confirm").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"maria.silva@example.com\", \"new_password\": \"my-new-password-456\"}"))
+                .andExpect(status().isBadRequest());
+        verify(resetPasswordUseCase, never()).execute(any());
+    }
 
     @Test
     void shouldReturnNewTokensWhenTheRefreshTokenIsValid() throws Exception {

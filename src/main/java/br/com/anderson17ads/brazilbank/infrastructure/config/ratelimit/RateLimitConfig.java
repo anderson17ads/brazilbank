@@ -20,6 +20,7 @@ import java.time.Duration;
 @Configuration
 public class RateLimitConfig {
     static final String LOGIN = "login";
+    static final String PASSWORD_RESET = "password-reset";
 
     /**
      * The same circuit breaker as the cache: it watches Redis, and when Redis fails, it fails for both.
@@ -35,16 +36,32 @@ public class RateLimitConfig {
     }
 
     /**
+     * One count for both routes: asking for codes and trying them.
+     */
+    @Bean
+    public RateLimiter passwordResetRateLimiter(
+            StringRedisTemplate redis,
+            CircuitBreaker cacheCircuitBreaker,
+            @Value("${rate-limit.password-reset.max-requests}") int maxRequests,
+            @Value("${rate-limit.password-reset.window}") Duration window
+    ) {
+        return new RedisRateLimiter(redis, cacheCircuitBreaker, PASSWORD_RESET, maxRequests, window);
+    }
+
+    /**
      * A bean method, not this class implementing WebMvcConfigurer: the controller tests (@WebMvcTest) pick up every
      * WebMvcConfigurer class, and would need Redis.
      */
     @Bean
-    public WebMvcConfigurer loginRateLimit(RateLimiter loginRateLimiter) {
+    public WebMvcConfigurer rateLimits(RateLimiter loginRateLimiter, RateLimiter passwordResetRateLimiter) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
                 registry.addInterceptor(new RateLimitInterceptor(loginRateLimiter))
                         .addPathPatterns(ApiPaths.AUTH + ApiPaths.AUTH_LOGIN);
+                registry.addInterceptor(new RateLimitInterceptor(passwordResetRateLimiter))
+                        .addPathPatterns(ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET,
+                                ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET_CONFIRM);
             }
         };
     }

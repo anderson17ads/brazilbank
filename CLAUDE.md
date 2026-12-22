@@ -25,6 +25,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | Redis | 7.4 (Docker) | Cache (`spring-boot-starter-data-redis` + `starter-cache`). Configuração em `application.yml` (`spring.data.redis`, `cache.*`) e em `infrastructure/config/cache`. Senha obrigatória (`REDIS_PASSWORD` no `.env`). *Circuit breaker* do Resilience4j 2.3 (só o módulo `resilience4j-circuitbreaker`, sem o *starter* nem anotações) |
 | Spring Batch | 6.1 (via Boot, `starter-batch-jdbc`) | Jobs em lote (ex.: rendimento da poupança). Tabelas criadas pelas migrations V26, V31 e V32 (`initialize-schema: never`). Montado pelo Spring Boot: **sem** `@EnableBatchProcessing`, que desliga essa configuração. Jobs iniciados pelo `JobOperator`. Contexto das execuções em JSON (`BatchConfig`). Sem o `-jdbc`, o histórico ficaria em memória |
 | Spring Security | 7.2 (via Boot) | Hash de senha e tokens JWT (`starter-oauth2-resource-server`). `JWT_SECRET` é obrigatório no `.env` |
+| Spring Mail | via Boot (`starter-mail`, Angus Mail 2.0) | E-mails ao cliente (código da recuperação de senha) pelo SMTP. Localmente, o Mailpit do `docker-compose` (`localhost:8025`). `MAIL_PASSWORD` é obrigatório no `.env` |
 | Lombok | via Boot | **Apenas** nas entidades JPA. DTOs são `record` |
 | Gradle | 9.9 (wrapper) | |
 | Testes | JUnit 6 + Mockito + AssertJ | Vêm com `spring-boot-starter-test`; o Mockito é ligado como agente da JVM dos testes (`mockitoAgent` no `build.gradle`) |
@@ -32,7 +33,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 | springdoc-openapi | 3.3 | Swagger UI em `/swagger-ui.html`. A 3.x é a do Spring Boot 4 |
 | Actuator + Micrometer | via Boot | Saúde e métricas (Prometheus) na porta de gestão `8081`, nunca na pública. Expor um endpoint novo do Actuator é decisão de segurança; o que altera algo (ex.: `/actuator/jobs`) exige o usuário de operação (`OperatorSecurityConfig`, HTTP Basic), e saúde e métricas ficam abertas para o monitoramento |
 | Prometheus + Grafana | 3.5 / 12.1 (Docker) | Profile `monitoring`. Configuração, alertas e painel em `monitoring/` (versionados; não editar o painel pelo navegador) |
-| Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring`. Envia os alertas por e-mail e pelo Slack, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). Localmente, todo destino é falso e fica na máquina: o Mailpit (servidor de e-mail que exige login; mensagens em `localhost:8025`), um Slack falso (nginx 1.30 que registra cada mensagem, `monitoring/slack`) e o *dead man's switch* falso do `Watchdog` (`monitoring/dead-mans-switch`). Para produção, só os arquivos de segredo e o `smtp_smarthost` mudam |
+| Alertmanager + Mailpit | 0.35 / 1.35 (Docker) | Profile `monitoring` (o Mailpit sobe sempre: a API também envia e-mails). Envia os alertas por e-mail e pelo Slack, conforme o `severity` (`monitoring/alertmanager/alertmanager.yml`). Localmente, todo destino é falso e fica na máquina: o Mailpit (servidor de e-mail que exige login; mensagens em `localhost:8025`), um Slack falso (nginx 1.30 que registra cada mensagem, `monitoring/slack`) e o *dead man's switch* falso do `Watchdog` (`monitoring/dead-mans-switch`). Para produção, só os arquivos de segredo e o `smtp_smarthost` mudam |
 | Tracing | Agente do OpenTelemetry 2.34 + API 1.69 / Collector 0.167 + Jaeger 2.23 (Docker) | O agente é ligado na JVM (`-javaagent`) pelo `bootRun` e pelo `Dockerfile`; envia os *traces* só com `OTEL_TRACES_EXPORTER=otlp`, ao Collector, que decide quais vão ao Jaeger (`monitoring/otel-collector`). Os dois no profile `monitoring` |
 | Logs | Logback 1.6 + logstash-logback-encoder **9.0** (a do Jackson 3) | `logback-spring.xml` inclui `logging/<LOG_FORMAT>.xml`: `text` (padrão) ou `json` (imagem Docker). No contêiner, toda linha é JSON desde a primeira |
 | Docker | imagem `eclipse-temurin:25` (Ubuntu `noble`) | `Dockerfile` em duas etapas (compila com JDK, roda com JRE), sem root. Serviço `brazilbank-app` no `docker-compose.yml`, só com `--profile app` |
@@ -41,7 +42,7 @@ O autor está aprendendo Java: ao propor uma mudança, **explique o porquê** (p
 ## Comandos
 
 ```bash
-docker-compose up -d          # sobe o PostgreSQL, o RabbitMQ e o Redis
+docker-compose up -d          # sobe o PostgreSQL, o RabbitMQ, o Redis e o Mailpit (e-mails em localhost:8025)
 ./gradlew bootRun             # roda a API (porta 8080, profile dev)
 docker-compose --profile app up -d --build   # roda a API em container, junto com o banco e o RabbitMQ
 docker-compose --profile monitoring up -d    # Prometheus (9090), Grafana (3000), Alertmanager (9093), Mailpit (8025), Collector (4318) e Jaeger (16686), em localhost
@@ -88,6 +89,7 @@ adapters/
     entities/              JpaXxxEntity (@Entity)
     repositories/<modulo>/ JpaXxxRepository (Spring Data) + JpaXxxRepositoryAdapter (implementa a porta do domínio)
     security/              Hash de senha e emissão de token (implementam PasswordHasher e AccessTokenIssuer)
+    mail/                  Envio de e-mail pelo SMTP (ex.: o código da recuperação de senha)
     messaging/             Envio ao RabbitMQ (implementa MessagePublisher)
     tracing/               OutboxTracing — leva o trace da operação através do outbox (OpenTelemetry)
     cache/                 Decoradores de repositório com cache (ex.: CachingCustomerRepository) e o formato gravado no Redis
@@ -203,6 +205,7 @@ Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca
 - Todo alerta tem `severity`: `critical` (alguém precisa agir agora; vai para o plantão a cada hora) ou `warning` (olhar hoje; vai para o time a cada 12 horas). A exceção é o `Watchdog` (`severity: none`), que dispara sempre e vai só ao *dead man's switch*: se ele parar de chegar, o Prometheus ou o Alertmanager pararam. Quem recebe é decidido no Alertmanager, nunca no alerta. Alerta novo ganha teste em `monitoring/prometheus/alerts-test.yml` (dispara quando deve e não dispara antes), rodado pelo CI com `promtool test rules`. Segredo (senha do SMTP, URL do Slack, endereço do *dead man's switch*) entra por arquivo (`*_file`), nunca escrito no YAML.
 - Rota em que o risco é adivinhar (ex.: login) tem limite por endereço (`RateLimitInterceptor`, contado no Redis para todas as instâncias), além da regra de negócio (a trava por e-mail). O endereço é o da conexão (`getRemoteAddr`), nunca um cabeçalho que o cliente escreve (`X-Forwarded-For`); atrás de um *proxy*, só com `server.forward-headers-strategy` e a lista dos *proxies* confiáveis. O endereço é dado pessoal: o Redis guarda só o hash. Sem o Redis, o limite deixa passar (a trava por e-mail, no banco, continua).
 - Sessão = token de acesso curto (JWT de 15 minutos, que não pode ser cancelado) + *refresh token* opaco (só o SHA-256 no banco, vale uma vez, e o reuso encerra a sessão). O que precisa cortar o acesso de alguém (logout, troca de senha e, no futuro, bloqueio da conta) revoga os *refresh tokens*, travando antes a credencial do cliente, a linha "dona" deles.
+- E-mail ao cliente sai **depois** da resposta, numa *thread* própria (`MailConfig`), nunca dentro do `unitOfWork` nem esperando o servidor de e-mail: só clientes recebem, e o tempo da resposta revelaria quem é cliente. O log nunca tem o endereço nem o segredo enviado. Código curto (que alguém digita) é guardado com hash lento (BCrypt), nunca SHA-256.
 - A API é **fechada por padrão**: todo endpoint exige token (`SecurityConfig`). Rota pública é exceção: entra na lista do `SecurityConfig`, no `AccessTokenIntegrationTest` e leva `@SecurityRequirements` vazio no controller (tira o cadeado no Swagger).
 - Cada cliente só acessa o que é seu. O id de quem está logado vem do token (`@LoggedInCustomerId` no controller), **nunca** do corpo ou da URL, e é o primeiro campo do `Command`. Use case que recebe o id de uma conta chama `CheckAccountOwnerPolicy` **antes** de travar ou ler qualquer coisa.
 - Recurso de outra pessoa responde **404**, igual ao que não existe (nunca 403, que confirmaria a existência). O `OwnershipIntegrationTest` tenta, como outro cliente, todas as rotas com `{id}`; rota com um tipo novo de recurso precisa ser ensinada a ele.

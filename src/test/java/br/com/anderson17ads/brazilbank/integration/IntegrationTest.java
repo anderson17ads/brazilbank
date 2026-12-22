@@ -96,13 +96,17 @@ abstract class IntegrationTest {
         registry.add("spring.data.redis.host", () -> RedisContainer.getInstance().getHost());
         registry.add("spring.data.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
         registry.add("spring.data.redis.password", () -> RedisContainer.PASSWORD);
+        registry.add("spring.mail.host", () -> MailpitContainer.getInstance().getHost());
+        registry.add("spring.mail.port", () -> MailpitContainer.getInstance().getMappedPort(MailpitContainer.SMTP_PORT));
+        registry.add("spring.mail.username", () -> MailpitContainer.USERNAME);
+        registry.add("spring.mail.password", () -> MailpitContainer.PASSWORD);
     }
 
     @BeforeEach
     void cleanDatabase() {
         jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, refresh_tokens, "
                 + "credentials, customers, "
-                + "login_attempts, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
+                + "login_attempts, password_resets, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");
         cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
         // Shared by every test (same Spring context): a test with Redis paused must not leave the cache off for others

@@ -93,6 +93,10 @@ services:
       # The same for the operator, who runs a job by hand (/actuator/jobs)
       JOBS_OPERATOR_USERNAME: ${JOBS_OPERATOR_USERNAME:-operator}
       JOBS_OPERATOR_PASSWORD: ${JOBS_OPERATOR_PASSWORD:-}
+      # Not in depends_on either: only the password reset needs it
+      MAIL_HOST: brazilbank-mailpit
+      MAIL_PORT: 1025
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       SERVER_PORT: 8080
       # Traces go to the collector (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without it
       # running, the agent would log an error every few seconds.
@@ -165,19 +169,21 @@ services:
     ports:
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
 
-  # Fake mail server: receives the alert e-mails and shows them at http://localhost:8025. Nothing leaves the machine.
+  # Fake mail server: receives the e-mails of the API (password reset codes) and of the alerts, and shows them at
+  # http://localhost:8025. Nothing leaves the machine. In every profile: the API sends e-mails too.
   brazilbank-mailpit:
     image: axllent/mailpit:v1.35.1
     container_name: brazilbank-mailpit
-    profiles: ["monitoring"]
-    # Requires a login, like a real mail server: the same user and password as monitoring/alertmanager/smtp-password.
-    # Both are for this fake only; a real server has its own, kept in a secret store. Without TLS, which a real server
-    # requires (see alertmanager.yml).
+    # Requires a login, like a real mail server, one user per sender: the alertmanager's is the one in
+    # monitoring/alertmanager/smtp-password (for this fake only); the API's comes from the .env. A real server has its
+    # own, kept in a secret store. Without TLS, which a real server requires (see alertmanager.yml).
     environment:
-      MP_SMTP_AUTH: "alertmanager:local-only-mailpit-password"
+      MP_SMTP_AUTH: "alertmanager:local-only-mailpit-password brazilbank:${MAIL_PASSWORD:?Set MAIL_PASSWORD in the .env file (see README)}"
       MP_SMTP_AUTH_ALLOW_INSECURE: "true"
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+      # SMTP, for the API running outside Docker (./gradlew bootRun)
+      - "127.0.0.1:${MAIL_PORT:-1025}:1025"
 
   # Fake Slack: receives the alert messages, as a Slack webhook would, and logs them (docker logs brazilbank-slack).
   brazilbank-slack:

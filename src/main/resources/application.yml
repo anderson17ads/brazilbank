@@ -38,6 +38,23 @@ spring:
           initial-interval: 1s
           multiplier: 2
 
+  # E-mails to customers (the password reset code). Locally, Mailpit (docker-compose), which shows them at
+  # http://localhost:8025. In production, the company's mail server or a provider (SES, SendGrid...), with TLS.
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:brazilbank}
+    # Required, with no default (checked in MailConfig)
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      # TLS whenever the server offers it (Mailpit does not, locally)
+      mail.smtp.starttls.enable: true
+      # The defaults wait forever: a stuck mail server would hold every mail thread
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
   # spring.redis until Spring Boot 2.7
   data:
     redis:
@@ -119,12 +136,20 @@ jobs:
       initial-delay: 60000
       delay: 300000
 
+mail:
+  from: ${MAIL_FROM:Brazil Bank <no-reply@brazilbank.local>}
+
 rate-limit:
   login:
     # Login requests per client address (IPv6: per /64 network), counted in Redis. Against guessing many passwords, or
     # a few passwords on many e-mails, which the lock per e-mail does not see. High enough for many people behind the
     # same address (an office, a mobile carrier).
     max-requests: 30
+    window: 15m
+  password-reset:
+    # Requests and codes tried per client address, both routes together. Each code accepts 5 tries and a new one can
+    # be asked once a minute per e-mail; this limits how many e-mails one address can go through.
+    max-requests: 20
     window: 15m
 
 savings:
@@ -172,7 +197,7 @@ management:
       show-details: never
       group:
         # Ready = can serve requests, so it depends on the database. Not on RabbitMQ: without it, transfers keep
-        # working and the events wait in the outbox. Nor on Redis: without the cache, reads go to the database. Liveness depends on nothing external: a database outage must
+        # working and the events wait in the outbox. Nor on Redis: without the cache, reads go to the database. Nor on the mail server: only the password reset needs it. Liveness depends on nothing external: a database outage must
         # not make the orchestrator restart every instance of the API.
         readiness:
           include: readinessState,db

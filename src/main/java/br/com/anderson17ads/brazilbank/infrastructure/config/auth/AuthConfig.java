@@ -4,12 +4,17 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaCredentialRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepositoryAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepository;
+import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepositoryAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.security.RandomPasswordResetCodesAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.RandomRefreshTokenSecretsAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.SpringPasswordHasherAdapter;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
+import br.com.anderson17ads.brazilbank.application.port.PasswordResetCodes;
+import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
 import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
@@ -20,12 +25,19 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUse
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -50,6 +62,19 @@ public class AuthConfig {
     @Bean
     public RefreshTokenRepository refreshTokenRepository(JpaRefreshTokenRepository jpaRefreshTokenRepository) {
         return new JpaRefreshTokenRepositoryAdapter(jpaRefreshTokenRepository);
+    }
+
+    @Bean
+    public PasswordResetRepository passwordResetRepository(JpaPasswordResetRepository jpaPasswordResetRepository) {
+        return new JpaPasswordResetRepositoryAdapter(jpaPasswordResetRepository);
+    }
+
+    /**
+     * The same encoder as the passwords (BCrypt): the code is short, and only a slow hash protects it.
+     */
+    @Bean
+    public PasswordResetCodes passwordResetCodes() {
+        return new RandomPasswordResetCodesAdapter(PasswordEncoderFactories.createDelegatingPasswordEncoder());
     }
 
     @Bean
@@ -119,6 +144,43 @@ public class AuthConfig {
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher,
                 refreshTokenRepository, unitOfWork
         );
+    }
+
+    @Bean
+    public RequestPasswordResetUseCase requestPasswordResetUseCase(
+            CustomerRepository customerRepository,
+            PasswordResetRepository passwordResetRepository,
+            PasswordResetCodes passwordResetCodes,
+            PasswordResetSender passwordResetSender,
+            UnitOfWork unitOfWork
+    ) {
+        return new RequestPasswordResetUseCaseAdapter(
+                customerRepository, passwordResetRepository, passwordResetCodes, passwordResetSender, unitOfWork
+        );
+    }
+
+    @Bean
+    public ResetPasswordUseCase resetPasswordUseCase(
+            CustomerRepository customerRepository,
+            PasswordResetRepository passwordResetRepository,
+            CredentialRepository credentialRepository,
+            LoginAttemptsRepository loginAttemptsRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordResetCodes passwordResetCodes,
+            PasswordHasher passwordHasher,
+            UnitOfWork unitOfWork
+    ) {
+        return new ResetPasswordUseCaseAdapter(
+                customerRepository, passwordResetRepository, credentialRepository, loginAttemptsRepository,
+                refreshTokenRepository, passwordResetCodes, passwordHasher, unitOfWork
+        );
+    }
+
+    @Bean
+    public PurgeExpiredPasswordResetsUseCase purgeExpiredPasswordResetsUseCase(
+            PasswordResetRepository passwordResetRepository
+    ) {
+        return new PurgeExpiredPasswordResetsUseCaseAdapter(passwordResetRepository);
     }
 
     @Bean

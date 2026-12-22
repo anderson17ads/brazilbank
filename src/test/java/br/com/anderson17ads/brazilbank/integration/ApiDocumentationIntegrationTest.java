@@ -18,10 +18,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApiDocumentationIntegrationTest extends IntegrationTest {
 
     private static final List<String> PUBLIC_OPERATIONS = List.of(
-            "post /customers", "post /auth/login", "post /auth/refresh", "post /auth/logout"
+            "post /customers", "post /auth/login", "post /auth/refresh", "post /auth/logout",
+            "post /auth/password-reset", "post /auth/password-reset/confirm"
     );
     /** Public, and with nothing to prove: they never answer 401. */
-    private static final List<String> NEVER_UNAUTHORIZED = List.of("post /customers", "post /auth/logout");
+    private static final List<String> NEVER_UNAUTHORIZED = List.of(
+            "post /customers", "post /auth/logout", "post /auth/password-reset", "post /auth/password-reset/confirm"
+    );
     private static final String ERROR_SCHEMA = "#/components/schemas/ErrorResponse";
 
     @Autowired

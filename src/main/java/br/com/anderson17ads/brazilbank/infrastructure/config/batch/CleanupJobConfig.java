@@ -5,6 +5,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.JobStarter;
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.PurgeTasklet;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
 import org.springframework.batch.core.job.Job;
@@ -46,12 +47,14 @@ public class CleanupJobConfig {
 
     @Bean
     public Job cleanupJob(
-            Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeRefreshTokensStep, Step purgeBatchHistoryStep
+            Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeRefreshTokensStep,
+            Step purgePasswordResetsStep, Step purgeBatchHistoryStep
     ) {
         return new JobBuilder(CleanupJobLauncher.NAME, jobRepository)
                 .start(purgeOutboxStep)
                 .next(purgeLoginAttemptsStep)
                 .next(purgeRefreshTokensStep)
+                .next(purgePasswordResetsStep)
                 .next(purgeBatchHistoryStep)
                 .build();
     }
@@ -69,6 +72,11 @@ public class CleanupJobConfig {
     @Bean
     public Step purgeRefreshTokensStep(PurgeExpiredRefreshTokensUseCase purgeExpiredRefreshTokensUseCase) {
         return purgeStep("purgeRefreshTokensStep", purgeExpiredRefreshTokensUseCase::execute);
+    }
+
+    @Bean
+    public Step purgePasswordResetsStep(PurgeExpiredPasswordResetsUseCase purgeExpiredPasswordResetsUseCase) {
+        return purgeStep("purgePasswordResetsStep", purgeExpiredPasswordResetsUseCase::execute);
     }
 
     @Bean

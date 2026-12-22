@@ -14,6 +14,8 @@ public final class ApiPaths {
     public static final String AUTH_LOGOUT = "/logout";
     public static final String AUTH_REFRESH = "/refresh";
     public static final String AUTH_PASSWORD = "/password";
+    public static final String AUTH_PASSWORD_RESET = "/password-reset";
+    public static final String AUTH_PASSWORD_RESET_CONFIRM = "/password-reset/confirm";
     public static final String CUSTOMER = "/customers";
     public static final String CUSTOMER_NOTIFICATIONS = "/{id}/notifications";
     public static final String TRANSFER = "/transfers";

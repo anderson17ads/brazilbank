@@ -13,10 +13,11 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
 - Password change confirmed by the current password, under the same attempt limit as the login
+- Password reset with a one-time code sent by e-mail (SMTP; locally, Mailpit), for whoever forgot the password
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
-- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, job history)
+- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, expired password reset codes, job history)
 - Alerts sent by e-mail and Slack with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
@@ -59,24 +60,28 @@ Copy the example file and adjust the values (the `.env` file is not versioned):
 ```bash
 cp .env.example .env
 ```
-Three values are required, and neither the application nor Docker Compose starts without them:
+Four values are required, and neither the application nor Docker Compose starts without them:
 
 - `JWT_SECRET`: the key that signs the login tokens. Generate it with `openssl rand -base64 32`.
 - `REDIS_PASSWORD`: the password of Redis, which keeps customers' e-mails and CPFs in the cache. Generate it with
   `openssl rand -hex 32` (letters and digits only).
 - `JOBS_OPERATOR_PASSWORD`: the password of the operator user, who runs a job by hand on the management port (see
   "Health and metrics"). At least 16 characters; generate it with `openssl rand -hex 32`.
+- `MAIL_PASSWORD`: the password of the API on the mail server, which sends the password reset codes. Locally, Mailpit
+  is created with it. Generate it with `openssl rand -hex 32`.
 
 Paste them in the `.env` file. An older `.env`, from before these passwords, needs the new lines.
 
-### 3. Run PostgreSQL, RabbitMQ and Redis with Docker
-All three are managed via **Docker Compose**, which reads its values from the `.env` file.
+### 3. Run PostgreSQL, RabbitMQ, Redis and Mailpit with Docker
+All four are managed via **Docker Compose**, which reads its values from the `.env` file.
 
 Start the containers:
 ```bash
 docker-compose up -d
 ```
 The RabbitMQ management page is at <http://localhost:15672> (user and password `guest`, unless changed in `.env`).
+The e-mails the API sends (password reset codes) arrive at **Mailpit**, a fake mail server: read them at
+<http://localhost:8025>. Nothing leaves the machine.
 
 ---
 
@@ -158,8 +163,8 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
 - **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail and to Slack.
   Alerts with the same name go in one message, and a new one says when the problem is gone. Silences (e.g. during a
   maintenance) are created on this page.
-- **Mailpit** at <http://localhost:8025>: a fake mail server that keeps the alert e-mails, so nothing leaves the
-  machine. Like a real one, it requires a login. With no API running, `ApiDown` arrives there in about 2 minutes.
+- **Mailpit** at <http://localhost:8025>: the fake mail server, which also keeps the alert e-mails, so nothing leaves
+  the machine. Like a real one, it requires a login. With no API running, `ApiDown` arrives there in about 2 minutes.
 - **A fake Slack**: logs each message, with the webhook (one per channel) and the text people would read
   (`docker logs -f brazilbank-slack`).
 
@@ -393,6 +398,7 @@ Every day at 03:15 the `cleanupJob` deletes what is no longer needed, so no tabl
 | `outbox_events` | Events sent more than 7 days ago (pending events are never deleted) |
 | `login_attempts` | Rows neither locked nor counting recent failures (they change nothing) |
 | `refresh_tokens` | Tokens of sessions that ended (7 days after the login) |
+| `password_resets` | Codes that expired (15 minutes after they were sent) |
 | `batch_*` | Job runs finished more than 90 days ago |
 
 Rows are deleted 1000 at a time, each batch in its own short transaction, so the tables stay available while it runs.
@@ -542,6 +548,43 @@ they log in again with the new password. Access tokens already issued work until
 | `400` | `current_password` or `new_password` missing |
 | `422` | The current password is wrong, or the new one is too short, too long or the same as the current one |
 | `429` | The e-mail is locked by too many failures, here or in the login. The `Retry-After` header says how many seconds are left |
+
+### Reset a forgotten password
+Two steps, without the current password nor a token. First, ask for a code:
+```http
+POST /auth/password-reset
+Content-Type: application/json
+
+{
+  "email": "joao.pereira@example.com"
+}
+```
+**Response:** `202 Accepted`, the same whether the e-mail belongs to a customer or not (the answer reveals nothing).
+
+A customer gets an e-mail with an 8-digit code (locally, at <http://localhost:8025>). It works once, for 15 minutes.
+A new code can be asked once a minute, and replaces the previous one. Then choose the new password with it:
+```http
+POST /auth/password-reset/confirm
+Content-Type: application/json
+
+{
+  "email": "joao.pereira@example.com",
+  "code": "04817263",
+  "new_password": "my-new-password-456"
+}
+```
+**Response:** `204 No Content`.
+
+After 5 wrong codes, the code stops working, even the right one: ask for a new one. The reset ends every session of
+the customer, as a password change does, and unlocks the e-mail if someone locked it guessing passwords. It also
+works for customers registered before passwords existed: it creates their password.
+
+**Errors**
+| Status | When |
+|---|---|
+| `400` | `email`, `code` or `new_password` missing |
+| `422` | The e-mail has an invalid format; the code is wrong, expired, already used or was tried too many times (the answer does not tell which, nor whether the e-mail belongs to a customer); or the new password is too short or too long |
+| `429` | More than 20 requests and codes from the same address in 15 minutes. The `Retry-After` header says how many seconds are left |
 
 ### Find customer by Id
 Only your own data: the `id` must be the one of the logged-in customer (`404` otherwise).

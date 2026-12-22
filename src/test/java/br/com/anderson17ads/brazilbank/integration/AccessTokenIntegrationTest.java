@@ -57,7 +57,7 @@ class AccessTokenIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void shouldRequireTokenInEveryEndpointExceptRegistrationLoginRefreshAndLogout() {
+    void shouldRequireTokenInEveryEndpointExceptThePublicOnes() {
         // when: the list comes from the application itself, so a new endpoint is checked too
         List<String> open = new ArrayList<>();
         List<String> closed = new ArrayList<>();
@@ -79,7 +79,8 @@ class AccessTokenIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(open).containsExactlyInAnyOrder(
-                "POST /customers", "POST /auth/login", "POST /auth/refresh", "POST /auth/logout"
+                "POST /customers", "POST /auth/login", "POST /auth/refresh", "POST /auth/logout",
+                "POST /auth/password-reset", "POST /auth/password-reset/confirm"
         );
         assertThat(closed).isNotEmpty();
     }
