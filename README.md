@@ -467,7 +467,7 @@ The token identifies the customer and expires in 1 hour: log in again to get a n
 | `400` | `email` or `password` missing |
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
-| `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing |
+| `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing. Also: more than 30 logins from the same address (IPv6: the same /64 network) in 15 minutes, whatever the e-mails. Refused before checking anything, so it does not count as a failure of the e-mail |
 
 ### Change password
 Changes the password of the logged-in customer, who confirms the current one.

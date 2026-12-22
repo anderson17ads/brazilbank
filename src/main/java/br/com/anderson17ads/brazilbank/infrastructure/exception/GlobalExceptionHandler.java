@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.exception;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.mapper.InvalidCursorException;
+import br.com.anderson17ads.brazilbank.adapters.inbound.ratelimit.TooManyRequestsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidCredentialsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.exception.DomainException;
@@ -30,6 +31,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -61,12 +63,25 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(TooManyLoginAttemptsException.class)
     public ResponseEntity<ErrorResponse> handleTooManyLoginAttemptsException(TooManyLoginAttemptsException e) {
-        long retryAfterSeconds = Math.max(1, (e.getRetryAfter().toMillis() + 999) / 1000);
+        return tooManyRequests(e.getRetryAfter(), ErrorMapper.toResponse(e, HttpStatus.TOO_MANY_REQUESTS));
+    }
+
+    /**
+     * Too many requests from one client address (RateLimitInterceptor), whatever e-mail they carried.
+     */
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequestsException(TooManyRequestsException e) {
+        return tooManyRequests(e.getRetryAfter(), new ErrorResponse(HttpStatus.TOO_MANY_REQUESTS.value(), e.getMessage()));
+    }
+
+    private static ResponseEntity<ErrorResponse> tooManyRequests(Duration retryAfter, ErrorResponse body) {
+        // Rounded up: answering 0 would invite the client to try again right away
+        long retryAfterSeconds = Math.max(1, (retryAfter.toMillis() + 999) / 1000);
 
         return ResponseEntity
                 .status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
-                .body(ErrorMapper.toResponse(e, HttpStatus.TOO_MANY_REQUESTS));
+                .body(body);
     }
 
     @ExceptionHandler(DomainException.class)

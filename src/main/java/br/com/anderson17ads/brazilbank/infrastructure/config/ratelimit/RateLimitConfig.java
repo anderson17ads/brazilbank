@@ -1,0 +1,51 @@
+package br.com.anderson17ads.brazilbank.infrastructure.config.ratelimit;
+
+import br.com.anderson17ads.brazilbank.adapters.inbound.paths.ApiPaths;
+import br.com.anderson17ads.brazilbank.adapters.inbound.ratelimit.RateLimitInterceptor;
+import br.com.anderson17ads.brazilbank.adapters.inbound.ratelimit.RateLimiter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.ratelimit.RedisRateLimiter;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.time.Duration;
+
+/**
+ * Limits per client address, in front of the routes where guessing is the risk.
+ */
+@Configuration
+public class RateLimitConfig {
+    static final String LOGIN = "login";
+
+    /**
+     * The same circuit breaker as the cache: it watches Redis, and when Redis fails, it fails for both.
+     */
+    @Bean
+    public RateLimiter loginRateLimiter(
+            StringRedisTemplate redis,
+            CircuitBreaker cacheCircuitBreaker,
+            @Value("${rate-limit.login.max-requests}") int maxRequests,
+            @Value("${rate-limit.login.window}") Duration window
+    ) {
+        return new RedisRateLimiter(redis, cacheCircuitBreaker, LOGIN, maxRequests, window);
+    }
+
+    /**
+     * A bean method, not this class implementing WebMvcConfigurer: the controller tests (@WebMvcTest) pick up every
+     * WebMvcConfigurer class, and would need Redis.
+     */
+    @Bean
+    public WebMvcConfigurer loginRateLimit(RateLimiter loginRateLimiter) {
+        return new WebMvcConfigurer() {
+            @Override
+            public void addInterceptors(InterceptorRegistry registry) {
+                registry.addInterceptor(new RateLimitInterceptor(loginRateLimiter))
+                        .addPathPatterns(ApiPaths.AUTH + ApiPaths.AUTH_LOGIN);
+            }
+        };
+    }
+}

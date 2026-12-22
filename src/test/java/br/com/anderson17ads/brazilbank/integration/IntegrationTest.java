@@ -11,6 +11,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -72,6 +73,9 @@ abstract class IntegrationTest {
     private CircuitBreaker cacheCircuitBreaker;
 
     @Autowired
+    private StringRedisTemplate redis;
+
+    @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
 
     @Autowired
@@ -102,6 +106,8 @@ abstract class IntegrationTest {
         cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
         // Shared by every test (same Spring context): a test with Redis paused must not leave the cache off for others
         cacheCircuitBreaker.reset();
+        // Every test logs in from the same address: the counts of one test must not refuse the logins of the next
+        redis.delete(redis.keys("rate-limit::*"));
     }
 
     protected UUID givenCustomer() {

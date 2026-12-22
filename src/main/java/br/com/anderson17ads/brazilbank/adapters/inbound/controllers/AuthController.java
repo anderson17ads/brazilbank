@@ -37,12 +37,13 @@ public class AuthController {
     }
 
     @Operation(summary = "Log in", description = "Returns a token that identifies the customer. "
-            + "After 5 failures in 15 minutes, the e-mail is locked for 15 minutes, even for the right password.")
+            + "After 5 failures in 15 minutes, the e-mail is locked for 15 minutes, even for the right password. "
+            + "Each address may try 30 logins in 15 minutes, whatever the e-mails.")
     @ApiResponse(responseCode = "200", description = "Logged in", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "401", description = "Wrong e-mail or password")
     @ApiResponse(responseCode = "422", description = "Invalid e-mail format")
-    @ApiResponse(responseCode = "429", description = "Too many failed attempts with this e-mail: locked for 15 minutes "
-            + "(the Retry-After header says how many seconds are left)")
+    @ApiResponse(responseCode = "429", description = "Too many failed attempts with this e-mail (locked for 15 minutes), "
+            + "or too many logins from this address. The Retry-After header says how many seconds are left")
     @SecurityRequirements
     @PostMapping(ApiPaths.AUTH_LOGIN)
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
