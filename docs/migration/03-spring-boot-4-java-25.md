@@ -262,6 +262,19 @@ não veio; com a exclusão de volta, as métricas continuavam lá. Lição: ao m
 aponta para uma classe que existe. Agora um teste de integração prende o comportamento (as métricas existem), em vez
 de um comentário.
 
+### A escrita no cache deixou de esperar o Redis (descoberto depois da etapa 4)
+
+No Spring Data Redis 4, o `put` e o `evict` do cache são enviados sem esperar a resposta do Redis (a opção
+`immediateWrites()` do `RedisCacheWriter` volta ao comportamento de esperar). Só a leitura e o `putIfAbsent` esperam.
+Apareceu num teste com o Redis congelado: a remoção de uma chave voltou "ok" em 15 ms, enquanto a leitura esperava o
+*timeout* de 200 ms e falhava.
+
+O efeito é bom para a API (gravar um cliente nunca espera o Redis), mas mudou duas suposições do código, que foi escrito
+como se a escrita esperasse: o `catch` da falha numa escrita quase nunca é acionado (uma escrita com o Redis fora se
+perde em silêncio), e o *circuit breaker* contava toda escrita como sucesso. Ao tratar a corrida do cache (débito #56),
+a leitura passou a gravar com `putIfAbsent`, que espera a resposta e passa pelo *circuit breaker* de verdade; a
+escrita feita ao gravar o cliente continua sem esperar, e os testes esperam que ela chegue ao Redis (Awaitility).
+
 ### Mudanças de API nos testes
 
 Nenhum teste foi enfraquecido. Os que mudaram:

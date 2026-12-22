@@ -75,18 +75,37 @@ class CachingCustomerRepositoryTest {
     }
 
     @Test
-    void shouldRemoveTheCustomerFromTheCacheWhenItIsSaved() {
-        // given
+    void shouldReplaceTheCachedCustomerWhenItIsSaved() {
+        // given a customer in the cache
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
-        when(database.save(any(Customer.class))).thenReturn(customer());
+        when(database.save(any(Customer.class))).thenReturn(changedCustomer());
         repository.findById(ID);
 
         // when
-        repository.save(customer());
-        repository.findById(ID);
+        repository.save(changedCustomer());
+        Optional<Customer> read = repository.findById(ID);
 
-        // then: the read after the save goes to the database again
-        verify(database, times(2)).findById(ID);
+        // then: the new version, from the cache
+        assertSameCustomer(read.get(), changedCustomer());
+        verify(database, times(1)).findById(ID);
+    }
+
+    @Test
+    void shouldKeepTheNewVersionWhenAReadThatStartedBeforeAChangeFinishesAfterIt() {
+        // given a read that gets the old version from the database, while a change saves the new one
+        when(database.save(any(Customer.class))).thenReturn(changedCustomer());
+        when(database.findById(ID)).thenAnswer(invocation -> {
+            repository.save(changedCustomer());
+            return Optional.of(customer());
+        });
+
+        // when the late read finishes, and the customer is read again
+        repository.findById(ID);
+        Optional<Customer> next = repository.findById(ID);
+
+        // then the late read did not put the old version back
+        assertSameCustomer(next.get(), changedCustomer());
+        verify(database, times(1)).findById(ID);
     }
 
     @Test
@@ -94,7 +113,7 @@ class CachingCustomerRepositoryTest {
         // given
         Cache broken = mock(Cache.class);
         when(broken.get(any(), eq(CachedCustomer.class))).thenThrow(new IllegalStateException("Redis is down"));
-        doThrow(new IllegalStateException("Redis is down")).when(broken).put(any(), any());
+        when(broken.putIfAbsent(any(), any())).thenThrow(new IllegalStateException("Redis is down"));
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
         CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker);
 
@@ -106,10 +125,10 @@ class CachingCustomerRepositoryTest {
     }
 
     @Test
-    void shouldSaveWhenTheCacheFailsToRemoveTheCustomer() {
+    void shouldSaveWhenTheCacheFailsToReplaceTheCustomer() {
         // given
         Cache broken = mock(Cache.class);
-        doThrow(new IllegalStateException("Redis is down")).when(broken).evict(any());
+        doThrow(new IllegalStateException("Redis is down")).when(broken).put(any(), any());
         when(database.save(any(Customer.class))).thenReturn(customer());
 
         // when
@@ -189,7 +208,7 @@ class CachingCustomerRepositoryTest {
     private static Cache brokenCache(RuntimeException failure) {
         Cache broken = mock(Cache.class);
         when(broken.get(any(), eq(CachedCustomer.class))).thenThrow(failure);
-        doThrow(failure).when(broken).put(any(), any());
+        when(broken.putIfAbsent(any(), any())).thenThrow(failure);
         return broken;
     }
 
@@ -197,6 +216,14 @@ class CachingCustomerRepositoryTest {
         return new Customer(
                 ID, "Maria Silva", Email.of("maria.silva@example.com"), Document.of("52998224725"), "11987654321",
                 LocalDate.of(1990, 5, 15), LocalDateTime.of(2026, 1, 2, 3, 4, 5), LocalDateTime.of(2026, 2, 3, 4, 5, 6),
+                null
+        );
+    }
+
+    private static Customer changedCustomer() {
+        return new Customer(
+                ID, "Maria Souza", Email.of("maria.silva@example.com"), Document.of("52998224725"), "11987654321",
+                LocalDate.of(1990, 5, 15), LocalDateTime.of(2026, 1, 2, 3, 4, 5), LocalDateTime.of(2026, 3, 4, 5, 6, 7),
                 null
         );
     }

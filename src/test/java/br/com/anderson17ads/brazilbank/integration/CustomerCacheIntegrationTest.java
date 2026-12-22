@@ -1,5 +1,9 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedCustomer;
+import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.domain.customer.Customer;
+import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -7,14 +11,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 
+import java.time.Duration;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * The customer read by id is kept in Redis, as JSON, and the API keeps answering when Redis stops.
@@ -32,6 +39,15 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
     @Autowired
     private CircuitBreaker cacheCircuitBreaker;
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    @Autowired
+    private UnitOfWork unitOfWork;
+
+    @Autowired
+    private CacheManager cacheManager;
 
     @Test
     void shouldServeTheCustomerFromTheCacheAfterTheFirstRead() {
@@ -69,8 +85,9 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldCountHitsAndMisses() {
-        // given
+        // given a customer not in the cache (saving it wrote it there)
         UUID customerId = givenCustomer();
+        removeFromCache(customerId);
         double hitsBefore = cacheGets("hit");
         double missesBefore = cacheGets("miss");
 
@@ -81,6 +98,36 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         // then
         assertThat(cacheGets("hit") - hitsBefore).isEqualTo(1.0);
         assertThat(cacheGets("miss") - missesBefore).isEqualTo(1.0);
+    }
+
+    @Test
+    void shouldWriteTheNewVersionToTheCacheWhenTheCustomerIsSaved() {
+        // given a customer in the cache
+        UUID customerId = givenCustomer();
+        Customer original = customerRepository.findById(customerId).orElseThrow();
+
+        // when a change is saved (no use case changes a customer yet, so straight through the repository)
+        unitOfWork.execute(() -> customerRepository.save(renamed(original, "Maria Souza")));
+
+        // then the cache has the new version: changed again behind the API's back, the API still answers from it
+        awaitInCache(customerId, "\"name\":\"Maria Souza\"");
+        jdbcTemplate.update("UPDATE customers SET name = 'Changed In The Database' WHERE id = ?", customerId);
+        assertThat(getCustomer(customerId).getResponseBody().path("name").asString()).isEqualTo("Maria Souza");
+    }
+
+    @Test
+    void shouldNotLetALateReadPutTheOldVersionBack() {
+        // given a read that got the old version from the database, and a change saved meanwhile
+        UUID customerId = givenCustomer();
+        Customer readBeforeTheChange = customerRepository.findById(customerId).orElseThrow();
+        unitOfWork.execute(() -> customerRepository.save(renamed(readBeforeTheChange, "Maria Souza")));
+        awaitInCache(customerId, "\"name\":\"Maria Souza\"");
+
+        // when the late read writes what it got, the way the repository does (SET NX in Redis)
+        cacheManager.getCache("customers").putIfAbsent(customerId.toString(), CachedCustomer.from(readBeforeTheChange));
+
+        // then the new version stays
+        assertThat(redis.opsForValue().get("customers::" + customerId)).contains("\"name\":\"Maria Souza\"");
     }
 
     @Test
@@ -145,6 +192,24 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         // then: measured by the Redis client itself, one series per command
         assertThat(metric("lettuce_seconds_count", "db_operation=\"GET\"")).isPositive();
         assertThat(metric("lettuce_seconds_count", "db_operation=\"SET\"")).isPositive();
+    }
+
+    private static Customer renamed(Customer customer, String name) {
+        return new Customer(customer.getId(), name, customer.getEmail(), customer.getDocument(), customer.getPhone(),
+                customer.getBirthDate(), customer.getCreatedAt(), customer.getUpdatedAt(), customer.getDeletedAt());
+    }
+
+    /**
+     * Since Spring Data Redis 4, a put is sent without waiting for the answer: the test waits for it to arrive.
+     */
+    private void awaitInCache(UUID customerId, String expected) {
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
+                assertThat(redis.opsForValue().get("customers::" + customerId)).contains(expected));
+    }
+
+    private void removeFromCache(UUID customerId) {
+        awaitInCache(customerId, "\"name\":\"Maria Silva\"");
+        redis.delete("customers::" + customerId);
     }
 
     private EntityExchangeResult<JsonNode> getCustomer(UUID customerId) {

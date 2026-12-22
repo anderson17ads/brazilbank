@@ -26,6 +26,17 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
  * <p>The cache only makes reads faster; it is never needed. If it fails (e.g. Redis is down), the customer is read
  * from the database as if it were not cached. After a few failures a circuit breaker stops trying it for a while
  * ({@link CacheCircuitBreaker}), so a Redis that does not answer costs its timeout only a few times, not at every read.
+ *
+ * <p>A read that started before a change must not put the old version back in the cache after it. Two rules close
+ * that race (the classic race of cache-aside):
+ * <pre>
+ *   reader: miss ── reads v1 ───────────────────────────── putIfAbsent(v1): v2 is there, ignored
+ *   writer:                  saves v2 ── commit ── put(v2)
+ * </pre>
+ * Saving writes the new version, instead of only removing the old one (a removal would leave the key empty for the
+ * late reader to fill with v1). And a read writes with putIfAbsent (SET NX in Redis): it only fills an empty key,
+ * never replaces what is there. What remains is the time to live: two changes of the same customer at the same
+ * moment, or a write lost while Redis is unreachable, leave a stale copy for at most that long.
  */
 public class CachingCustomerRepository implements CustomerRepository {
     public static final String CACHE_NAME = "customers";
@@ -43,15 +54,15 @@ public class CachingCustomerRepository implements CustomerRepository {
     }
 
     /**
-     * Removes the saved customer from the cache, so the next read gets the new version from the database.
-     * The removal waits for the commit (the cache is transaction aware): before it, the database still has the old one.
-     * It is tried even with the circuit open: skipping it would leave the old version in Redis for when it comes back,
-     * and saving is rare enough to afford the wait.
+     * Writes the saved customer to the cache, replacing the old version. The write waits for the commit (the cache is
+     * transaction aware): before it, the database still has the old version, and a rollback must not reach the cache.
+     * It is sent even with the circuit open, because skipping it would leave the old version in Redis for when it
+     * comes back. It never holds the request: since Spring Data Redis 4, put is sent without waiting for the answer.
      */
     @Override
     public Customer save(Customer customer) {
         Customer saved = database.save(customer);
-        evict(saved.getId());
+        replaceInCache(saved);
         return saved;
     }
 
@@ -62,7 +73,7 @@ public class CachingCustomerRepository implements CustomerRepository {
             return cached;
         }
         Optional<Customer> customer = database.findById(id);
-        customer.ifPresent(this::writeToCache);
+        customer.ifPresent(this::cacheIfAbsent);
         return customer;
     }
 
@@ -79,9 +90,14 @@ public class CachingCustomerRepository implements CustomerRepository {
         }
     }
 
-    private void writeToCache(Customer customer) {
+    /**
+     * Only fills an empty key: if a change wrote a newer version meanwhile, the version this read got is older.
+     * Unlike put, putIfAbsent waits for Redis's answer, so it goes through the circuit breaker like the reads.
+     */
+    private void cacheIfAbsent(Customer customer) {
         try {
-            circuitBreaker.executeRunnable(() -> cache.put(key(customer.getId()), CachedCustomer.from(customer)));
+            CachedCustomer cached = CachedCustomer.from(customer);
+            circuitBreaker.executeRunnable(() -> cache.putIfAbsent(key(customer.getId()), cached));
         } catch (CallNotPermittedException e) {
             // The circuit is open: the customer is simply not cached this time
         } catch (RuntimeException e) {
@@ -89,11 +105,11 @@ public class CachingCustomerRepository implements CustomerRepository {
         }
     }
 
-    private void evict(UUID id) {
+    private void replaceInCache(Customer customer) {
         try {
-            cache.evict(key(id));
+            cache.put(key(customer.getId()), CachedCustomer.from(customer));
         } catch (RuntimeException e) {
-            warnCacheFailure("evict", e);
+            warnCacheFailure("replace", e);
         }
     }
 

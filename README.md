@@ -322,7 +322,9 @@ findById ──► Redis has it? ── yes ──► answer
   read tries Redis again: if it answers, the cache is back. The log gets one line per change, not a warning per
   request, and the `CacheUnavailable` alert fires if the cache stays off for 5 minutes
   (`brazilbank_cache_circuit_open`). An unreadable entry does not count: it is a problem of that customer, not of Redis.
-- **A change removes the copy:** saving a customer removes it from the cache once the database commits.
+- **A change replaces the copy:** saving a customer writes the new version to the cache once the database commits,
+  and a read only fills an empty key (`putIfAbsent`, `SET NX` in Redis). So a read that started before the change
+  and finishes after it cannot put the old version back, the classic race of cache-aside.
 - **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
   the use cases do not know it exists.
 - **Readable:** entries are JSON, e.g. `docker exec -it brazilbank-redis redis-cli get customers::<id>`. Hits and
