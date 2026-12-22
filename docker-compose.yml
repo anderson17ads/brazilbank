@@ -152,6 +152,7 @@ services:
     profiles: ["monitoring"]
     depends_on:
       - brazilbank-mailpit
+      - brazilbank-slack
       - brazilbank-dead-mans-switch
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -169,8 +170,22 @@ services:
     image: axllent/mailpit:v1.35.1
     container_name: brazilbank-mailpit
     profiles: ["monitoring"]
+    # Requires a login, like a real mail server: the same user and password as monitoring/alertmanager/smtp-password.
+    # Both are for this fake only; a real server has its own, kept in a secret store. Without TLS, which a real server
+    # requires (see alertmanager.yml).
+    environment:
+      MP_SMTP_AUTH: "alertmanager:local-only-mailpit-password"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  # Fake Slack: receives the alert messages, as a Slack webhook would, and logs them (docker logs brazilbank-slack).
+  brazilbank-slack:
+    image: nginx:1.30.9-alpine
+    container_name: brazilbank-slack
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/slack/nginx.conf:/etc/nginx/nginx.conf:ro
 
   # Fake dead man's switch: receives the Watchdog alert every minute and logs it
   # (docker logs brazilbank-dead-mans-switch).

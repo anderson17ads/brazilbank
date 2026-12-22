@@ -17,7 +17,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, job history)
-- Alerts sent by e-mail with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
+- Alerts sent by e-mail and Slack with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
 - Decoupled infrastructure layer for persistence and external adapters
@@ -155,11 +155,13 @@ docker-compose --profile app --profile monitoring up -d   # or everything in con
   jobs (savings yield days owed, days since the last cleanup) and the share of customer reads answered by the cache.
 - **Prometheus** at <http://localhost:9090>: collects the metrics every 15 seconds and checks the alerts at
   [/alerts](http://localhost:9090/alerts).
-- **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail. Alerts with the
-  same name go in one e-mail, and a new e-mail says when the problem is gone. Silences (e.g. during a maintenance) are
-  created on this page.
+- **Alertmanager** at <http://localhost:9093>: receives the firing alerts and sends them by e-mail and to Slack.
+  Alerts with the same name go in one message, and a new one says when the problem is gone. Silences (e.g. during a
+  maintenance) are created on this page.
 - **Mailpit** at <http://localhost:8025>: a fake mail server that keeps the alert e-mails, so nothing leaves the
-  machine. With no API running, `ApiDown` arrives there in about 2 minutes.
+  machine. Like a real one, it requires a login. With no API running, `ApiDown` arrives there in about 2 minutes.
+- **A fake Slack**: logs each message, with the webhook (one per channel) and the text people would read
+  (`docker logs -f brazilbank-slack`).
 
 | Alert | Fires when |
 |---|---|
@@ -177,8 +179,8 @@ The `severity` label decides who is told and how often (`monitoring/alertmanager
 
 | Severity | Receiver | Repeats while firing |
 |---|---|---|
-| `critical` | `on-call@brazilbank.local` (someone must act now) | Every hour |
-| `warning` | `team@brazilbank.local` (look at it today) | Every 12 hours |
+| `critical` | `on-call@brazilbank.local` and `#brazilbank-on-call` on Slack (someone must act now) | Every hour |
+| `warning` | `team@brazilbank.local` and `#brazilbank-alerts` on Slack (look at it today) | Every 12 hours |
 
 **Who watches the watchers?** If Prometheus or Alertmanager stop, no alert fires, and the silence looks like
 "everything is fine". So the `Watchdog` alert fires all the time and goes, every minute, to a *dead man's switch*: an
@@ -188,8 +190,15 @@ of a real service (e.g. Healthchecks.io, period 1 minute, grace 5 minutes) in
 `monitoring/alertmanager/dead-mans-switch-url`. Measured: when Prometheus stops, the signals keep coming for about
 3 minutes (until the last alert it sent expires), so the warning would arrive about 10 minutes after the failure.
 
-For real e-mails, point `smtp_smarthost` at a mail server. For Slack, add a `slack_configs` receiver with
-`api_url_file` (the webhook URL is a secret: keep it in a file outside Git, never in the YAML).
+**In production**, the routes stay; only the destinations change. The secrets are files next to
+`alertmanager.yml`, never in the YAML. Locally, they point at the fakes; in production, they come from a secret store
+(e.g. a Kubernetes secret mounted in the same folder), not from Git:
+
+| File | Locally | In production |
+|---|---|---|
+| `smtp-password` | The fake password Mailpit expects | The password of the real mail server. Also set `smtp_smarthost` (and `smtp_auth_username`) to that server, and `smtp_require_tls: true`, so the password never crosses the network in plain text |
+| `slack-on-call-url`, `slack-alerts-url` | The fake Slack | One Slack incoming webhook URL per channel (a webhook posts only in the channel it was created for; whoever has the URL posts there) |
+| `dead-mans-switch-url` | The fake switch | The secret ping URL of the real service |
 
 All of them are bound to `127.0.0.1`, so only this machine reaches them. The DLQ size comes from RabbitMQ itself
 (its Prometheus plugin), without any code in the API. The CI checks the Prometheus and Alertmanager files

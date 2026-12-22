@@ -1,0 +1,15 @@
+{{/*
+  The Slack message: what is wrong, how serious, and one line per alert of the group.
+  The default message only lists the labels; the summary (an annotation of each alert in alerts.yml) is what tells
+  a person what happened.
+*/}}
+
+{{ define "slack.brazilbank.title" -}}
+[{{ .Status | toUpper }}{{ if eq .Status "firing" }}: {{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})
+{{- end }}
+
+{{ define "slack.brazilbank.text" -}}
+{{ range .Alerts -}}
+• {{ .Annotations.summary }}{{ if eq .Status "resolved" }} (resolved){{ end }}
+{{ end -}}
+{{- end }}

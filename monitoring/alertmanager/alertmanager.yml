@@ -1,12 +1,20 @@
 # Alertmanager receives the firing alerts from Prometheus and decides who is told, how and how often.
 # Prometheus only says "this is wrong now"; grouping, repeating and silencing are done here.
 #
-# E-mails go to Mailpit, a fake mail server that keeps every message and shows it at http://localhost:8025.
-# In production, point smtp_smarthost at a real server (and add smtp_auth_username / smtp_auth_password_file).
+# Locally, every destination is a fake that keeps the message on this machine:
+#   e-mails  -> Mailpit (http://localhost:8025), which requires the login in smtp-password
+#   Slack    -> an nginx that logs each message (docker logs brazilbank-slack)
+#   Watchdog -> an nginx that logs each signal (docker logs brazilbank-dead-mans-switch)
+# For production only the files change, never the routes: the secrets (SMTP password, Slack and dead man's switch
+# URLs) are read from files next to this one, which there come from a secret store instead of Git, and
+# smtp_smarthost points at the real mail server.
 global:
   smtp_smarthost: brazilbank-mailpit:1025
   smtp_from: alertmanager@brazilbank.local
-  # Mailpit does not speak TLS. A real server must.
+  smtp_auth_username: alertmanager
+  smtp_auth_password_file: /etc/alertmanager/smtp-password
+  # Mailpit does not speak TLS. A real server must, or the password and the alerts would cross the network in plain
+  # text: in production, true (the default).
   smtp_require_tls: false
 
 route:
@@ -46,12 +54,31 @@ receivers:
     webhook_configs:
       - url_file: /etc/alertmanager/dead-mans-switch-url
         send_resolved: false
+  # Each receiver is a group of people, reached by e-mail and by Slack: the e-mail stays as a record, the channel is
+  # where the conversation about the problem happens.
   - name: on-call
     email_configs:
       - to: on-call@brazilbank.local
         # Also tells when the problem is gone, so nobody keeps investigating something already fixed.
         send_resolved: true
+    slack_configs:
+      # A Slack webhook posts in one channel only (the one chosen when it is created): one URL per channel. The URL
+      # is the whole secret: whoever has it posts in the channel.
+      - api_url_file: /etc/alertmanager/slack-on-call-url
+        channel: '#brazilbank-on-call'
+        send_resolved: true
+        title: '{{ template "slack.brazilbank.title" . }}'
+        text: '{{ template "slack.brazilbank.text" . }}'
   - name: team
     email_configs:
       - to: team@brazilbank.local
         send_resolved: true
+    slack_configs:
+      - api_url_file: /etc/alertmanager/slack-alerts-url
+        channel: '#brazilbank-alerts'
+        send_resolved: true
+        title: '{{ template "slack.brazilbank.title" . }}'
+        text: '{{ template "slack.brazilbank.text" . }}'
+
+templates:
+  - /etc/alertmanager/templates/*.tmpl
