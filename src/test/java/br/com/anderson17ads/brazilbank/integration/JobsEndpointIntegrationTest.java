@@ -190,8 +190,9 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
     @Test
     void shouldNotShowARunWithoutTheOperatorPassword() {
-        // given
+        // given a finished run: one still running would cross the next test, which empties the Spring Batch tables
         long run = executionIdOf(runJob(CleanupJobLauncher.NAME, null));
+        awaitEnd(CleanupJobLauncher.NAME, run);
 
         // when
         EntityExchangeResult<String> response = http.get().uri(jobsUrl() + CleanupJobLauncher.NAME + "/" + run)
