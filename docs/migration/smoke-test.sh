@@ -4,8 +4,9 @@
 #   sign up two customers, log in, open accounts, deposit, transfer, read the statement by cursor,
 #   wait for the transfer notification (outbox -> RabbitMQ -> consumer) and run a job by hand.
 #
-# Usage: docs/migration/smoke-test.sh [api-url] [management-url]
-#        (defaults: http://localhost:8080 and http://localhost:8081)
+# Usage: JOBS_OPERATOR_PASSWORD=... docs/migration/smoke-test.sh [api-url] [management-url]
+#        (defaults: http://localhost:8080 and http://localhost:8081). The password is the one the application got:
+#        the job of step 11 requires the operator user.
 # Needs only curl. Run it against a disposable database: it creates customers and accounts.
 set -euo pipefail
 # A failure inside $(...) also stops the script
@@ -14,6 +15,7 @@ shopt -s inherit_errexit
 API=${1:-http://localhost:8080}
 MANAGEMENT=${2:-http://localhost:8081}
 RUN=$(date +%s)
+OPERATOR="${JOBS_OPERATOR_USERNAME:-operator}:${JOBS_OPERATOR_PASSWORD:?Set JOBS_OPERATOR_PASSWORD, as given to the application}"
 
 fail() { echo "FAILED: $*" >&2; exit 1; }
 field() { sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\).*/\1/p" | head -1; }
@@ -39,7 +41,12 @@ call() {
   # The body and, on a line of its own at the end, the status: no file in between. A fixed file (/tmp/...) was
   # sometimes left unwritten on Windows (locked for a moment after the last write), and the old body was read instead.
   local args=(-s -w '\n%{http_code}' -X "$method" -H 'Content-Type: application/json')
-  [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
+  # "operator": the operator user (HTTP Basic) instead of a customer token
+  if [ "$token" = operator ]; then
+    args+=(-u "$OPERATOR")
+  elif [ -n "$token" ]; then
+    args+=(-H "Authorization: Bearer $token")
+  fi
   [ -n "$key" ] && args+=(-H "Idempotency-Key: $key")
   [ -n "$body" ] && args+=(-d "$body")
   local response status
@@ -93,11 +100,11 @@ done
 [ "${NOTIFIED:-}" = yes ] || fail "Bia was not notified within 30 seconds"
 echo "11. cleanup job by hand"
 # 202 with the id of the run; 200 when today's cleanup already finished (e.g. a second run of this script)
-JOB=$(call '200|202' POST "$MANAGEMENT/actuator/jobs/cleanupJob" "" '{}')
+JOB=$(call '200|202' POST "$MANAGEMENT/actuator/jobs/cleanupJob" operator '{}')
 EXECUTION=$(echo "$JOB" | field execution_id)
 STATUS=$(echo "$JOB" | field status)
 for _ in $(seq 1 30); do
-  [ -z "$EXECUTION" ] || STATUS=$(call 200 GET "$MANAGEMENT/actuator/jobs/cleanupJob/$EXECUTION" | field status)
+  [ -z "$EXECUTION" ] || STATUS=$(call 200 GET "$MANAGEMENT/actuator/jobs/cleanupJob/$EXECUTION" operator | field status)
   [ "$STATUS" = COMPLETED ] && break
   sleep 1
 done

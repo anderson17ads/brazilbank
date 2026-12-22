@@ -45,13 +45,16 @@ import java.util.UUID;
                 "savings.yield.scheduler.enabled=false",
                 "cleanup.scheduler.enabled=false",
                 "jobs.recovery.scheduler.enabled=false",
-                "auth.token.secret=only-for-tests-0123456789-0123456789"
+                "auth.token.secret=only-for-tests-0123456789-0123456789",
+                "jobs.operator.password=" + IntegrationTest.OPERATOR_PASSWORD
         }
 )
 @Import(TestTracing.class)
 abstract class IntegrationTest {
 
     protected static final String PASSWORD = "my-password-123";
+    protected static final String OPERATOR_USERNAME = "operator";
+    protected static final String OPERATOR_PASSWORD = "only-for-tests-operator";
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;

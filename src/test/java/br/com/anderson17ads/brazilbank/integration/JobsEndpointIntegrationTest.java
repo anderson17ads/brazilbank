@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -172,13 +173,70 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
     }
 
+    @Test
+    void shouldNotRunAJobWithoutTheOperatorPassword() {
+        // when
+        EntityExchangeResult<String> withoutPassword = runJobAs(null, CleanupJobLauncher.NAME);
+        EntityExchangeResult<String> wrongPassword = runJobAs("not-the-operator-password", CleanupJobLauncher.NAME);
+        EntityExchangeResult<String> customerPassword = runJobAs(PASSWORD, CleanupJobLauncher.NAME);
+
+        // then
+        assertThat(withoutPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(withoutPassword.getResponseHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Basic");
+        assertThat(wrongPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(customerPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
+    }
+
+    @Test
+    void shouldNotShowARunWithoutTheOperatorPassword() {
+        // given
+        long run = executionIdOf(runJob(CleanupJobLauncher.NAME, null));
+
+        // when
+        EntityExchangeResult<String> response = http.get().uri(jobsUrl() + CleanupJobLauncher.NAME + "/" + run)
+                .exchange().returnResult(String.class);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        // only the error page, nothing about the run
+        assertThat(response.getResponseBody()).doesNotContain("execution_id", "COMPLETED");
+    }
+
+    @Test
+    void shouldNotAcceptACustomerTokenInPlaceOfTheOperatorPassword() {
+        // when: a valid customer token, on the management port
+        EntityExchangeResult<String> response = loggedInAs(givenCustomer()).post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+                .body(Collections.emptyMap()).exchange().returnResult(String.class);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
+    }
+
     private EntityExchangeResult<JsonNode> runJob(String name, String date) {
         Object body = date == null ? Collections.emptyMap() : Collections.singletonMap("date", date);
-        return http.post().uri(jobsUrl() + name).body(body).exchange().returnResult(JsonNode.class);
+        return http.post().uri(jobsUrl() + name).headers(JobsEndpointIntegrationTest::asOperator).body(body)
+                .exchange().returnResult(JsonNode.class);
+    }
+
+    private EntityExchangeResult<String> runJobAs(String password, String name) {
+        return http.post().uri(jobsUrl() + name)
+                .headers(headers -> {
+                    if (password != null) {
+                        headers.setBasicAuth(OPERATOR_USERNAME, password);
+                    }
+                })
+                .body(Collections.emptyMap()).exchange().returnResult(String.class);
     }
 
     private EntityExchangeResult<JsonNode> findRun(String name, long executionId) {
-        return http.get().uri(jobsUrl() + name + "/" + executionId).exchange().returnResult(JsonNode.class);
+        return http.get().uri(jobsUrl() + name + "/" + executionId).headers(JobsEndpointIntegrationTest::asOperator)
+                .exchange().returnResult(JsonNode.class);
+    }
+
+    private static void asOperator(HttpHeaders headers) {
+        headers.setBasicAuth(OPERATOR_USERNAME, OPERATOR_PASSWORD);
     }
 
     /**

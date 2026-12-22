@@ -35,7 +35,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, ApiPaths.CUSTOMER, ApiPaths.AUTH + ApiPaths.AUTH_LOGIN).permitAll()
                         .requestMatchers(HttpMethod.GET, DOCUMENTATION).permitAll()
                         // Health and metrics, for monitoring tools. They answer only on the management port, which
-                        // is never published to the internet (see management.server.port).
+                        // is never published to the internet (see management.server.port). The jobs endpoint never
+                        // gets here: OperatorSecurityConfig's chain, checked first, requires the operator user.
                         .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()
                         // The error page that answers a refused request (e.g. a suspicious address). Since Spring
                         // Security 6, the internal forward to it also goes through these rules; without this line, a

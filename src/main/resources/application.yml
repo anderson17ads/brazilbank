@@ -104,6 +104,10 @@ jobs:
     # A run with nothing written for this long is taken as dead (its process stopped) and marked FAILED, so it can be
     # restarted. Must be much longer than a chunk or a cleanup batch takes: a live run writes at every one of them.
     stale-after: 10m
+  operator:
+    # The user that may run a job by hand (/actuator/jobs, HTTP Basic). No default password: see OperatorSecurityConfig.
+    username: ${JOBS_OPERATOR_USERNAME:operator}
+    password: ${JOBS_OPERATOR_PASSWORD:}
     scheduler:
       enabled: true
       initial-delay: 60000
@@ -142,7 +146,7 @@ management:
     web:
       exposure:
         # Only what monitoring and operation need. Others, like env and heapdump, would show secrets and memory contents.
-        # jobs: runs a job by hand (JobsEndpoint). Safe only because this port never leaves the internal network.
+        # jobs: runs a job by hand (JobsEndpoint). Requires the operator user (OperatorSecurityConfig): it changes data.
         include: health,prometheus,jobs
   endpoint:
     health:

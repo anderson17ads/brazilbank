@@ -90,6 +90,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
+      # The same for the operator, who runs a job by hand (/actuator/jobs)
+      JOBS_OPERATOR_USERNAME: ${JOBS_OPERATOR_USERNAME:-operator}
+      JOBS_OPERATOR_PASSWORD: ${JOBS_OPERATOR_PASSWORD:-}
       SERVER_PORT: 8080
       # Traces go to the collector (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without it
       # running, the agent would log an error every few seconds.

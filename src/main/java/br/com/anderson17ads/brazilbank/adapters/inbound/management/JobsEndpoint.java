@@ -36,8 +36,8 @@ import java.util.function.UnaryOperator;
  * </ul>
  * For what the schedulers do not do alone: a yield day more than 7 days late, or a cleanup after a missed night.
  * <p>
- * It answers only on the management port, which stays in the internal network: there is no admin user, so the
- * network is the protection, as for health and metrics. The run goes through the same launchers as the schedulers,
+ * It answers only on the management port, which stays in the internal network, and requires the operator user
+ * (HTTP Basic, see OperatorSecurityConfig): network and password, not only the network. The run goes through the same launchers as the schedulers,
  * so Spring Batch still refuses a day that already finished, and a failed day continues from where it stopped.
  */
 @Component
