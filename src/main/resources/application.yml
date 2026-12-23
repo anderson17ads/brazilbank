@@ -127,14 +127,13 @@ jobs:
     # A run with nothing written for this long is taken as dead (its process stopped) and marked FAILED, so it can be
     # restarted. Must be much longer than a chunk or a cleanup batch takes: a live run writes at every one of them.
     stale-after: 10m
-  operator:
-    # The user that may run a job by hand (/actuator/jobs, HTTP Basic). No default password: see OperatorSecurityConfig.
-    username: ${JOBS_OPERATOR_USERNAME:operator}
-    password: ${JOBS_OPERATOR_PASSWORD:}
     scheduler:
       enabled: true
       initial-delay: 60000
       delay: 300000
+  # The operators who may run a job by hand (/actuator/jobs, HTTP Basic): one line per person, "name:bcrypt-hash",
+  # created with "htpasswd -nBC 12 <name>". Not versioned (.gitignore). See OperatorSecurityConfig and README.
+  operators-file: ${JOBS_OPERATORS_FILE:operators.htpasswd}
 
 mail:
   from: ${MAIL_FROM:Brazil Bank <no-reply@brazilbank.local>}

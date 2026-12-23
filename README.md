@@ -60,17 +60,24 @@ Copy the example file and adjust the values (the `.env` file is not versioned):
 ```bash
 cp .env.example .env
 ```
-Four values are required, and neither the application nor Docker Compose starts without them:
+Three values are required, and neither the application nor Docker Compose starts without them:
 
 - `JWT_SECRET`: the key that signs the login tokens. Generate it with `openssl rand -base64 32`.
 - `REDIS_PASSWORD`: the password of Redis, which keeps customers' e-mails and CPFs in the cache. Generate it with
   `openssl rand -hex 32` (letters and digits only).
-- `JOBS_OPERATOR_PASSWORD`: the password of the operator user, who runs a job by hand on the management port (see
-  "Health and metrics"). At least 16 characters; generate it with `openssl rand -hex 32`.
 - `MAIL_PASSWORD`: the password of the API on the mail server, which sends the password reset codes. Locally, Mailpit
   is created with it. Generate it with `openssl rand -hex 32`.
 
-Paste them in the `.env` file. An older `.env`, from before these passwords, needs the new lines.
+Paste them in the `.env` file. The operators, who run a job by hand on the management port (see "Health and
+metrics"), have a file of their own, one line per person. The API does not start without at least one:
+```bash
+cp operators.htpasswd.example operators.htpasswd
+# Each operator creates their own line: it asks for the password (16 characters or more) without showing it,
+# and prints "maria:$2y$12$...", which goes into operators.htpasswd
+docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 maria
+```
+The file keeps only BCrypt hashes (the `htpasswd` format of Apache and nginx), is not versioned, and is read when the
+API starts: a new operator, or one removed, takes effect after a restart. An older `.env`, from before these passwords, needs the new lines.
 
 ### 3. Run PostgreSQL, RabbitMQ, Redis and Mailpit with Docker
 All four are managed via **Docker Compose**, which reads its values from the `.env` file.
@@ -119,20 +126,20 @@ the internal network. It must never be published to the internet; the public por
 | `GET /actuator/health/liveness` | The process is alive. Depends on nothing external, so a database outage does not restart the API |
 | `GET /actuator/health/readiness` | The API can serve requests: depends on the database, but not on RabbitMQ (events wait in the outbox) nor on Redis (reads go to the database) |
 | `GET /actuator/prometheus` | Metrics in the Prometheus format: requests, response times, database connections, memory |
-| `POST /actuator/jobs/{name}` | Starts a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). Operator user only. See below |
-| `GET /actuator/jobs/{name}/{executionId}` | How a run started by hand is now: running, completed or failed. Operator user only |
+| `POST /actuator/jobs/{name}` | Starts a job by hand: `savingsYieldJob` (body `{"date": "2026-12-10"}`, default yesterday) or `cleanupJob` (default today). Operators only. See below |
+| `GET /actuator/jobs/{name}/{executionId}` | How a run started by hand is now: running, completed or failed. Operators only |
 
 Endpoints that would reveal secrets or memory contents (`env`, `heapdump`, `configprops`...) are not exposed.
 
 The schedulers pay the savings yield of the last 7 days and clean up every night. For anything else (a yield day
-older than that, a cleanup after a missed night), run the job by hand, as the operator user (HTTP Basic: `operator`,
-or `JOBS_OPERATOR_USERNAME`, and the `JOBS_OPERATOR_PASSWORD` of the `.env`):
+older than that, a cleanup after a missed night), run the job by hand, with your operator account (HTTP Basic, the name and password of your line in
+`operators.htpasswd`). The log of each run says who asked for it (`operator=maria`):
 ```bash
-# -u operator alone makes curl ask for the password, which then stays out of the shell history
-curl -u operator -X POST localhost:8081/actuator/jobs/savingsYieldJob -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
+# -u maria alone makes curl ask for the password, which then stays out of the shell history
+curl -u maria -X POST localhost:8081/actuator/jobs/savingsYieldJob -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
 # 202 {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"STARTING"}
 
-curl -u operator localhost:8081/actuator/jobs/savingsYieldJob/31
+curl -u maria localhost:8081/actuator/jobs/savingsYieldJob/31
 # {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"COMPLETED",
 #  "started_at":"2026-12-21T09:15:02.123","ended_at":"2026-12-21T09:15:04.876"}
 ```

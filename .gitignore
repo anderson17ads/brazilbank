@@ -43,3 +43,5 @@ bin/
 .DS_Store
 ### Environment ###
 .env
+# The operators' accounts (hashes only, but still not for the repository). See operators.htpasswd.example
+operators.htpasswd

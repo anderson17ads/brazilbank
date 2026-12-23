@@ -90,9 +90,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
-      # The same for the operator, who runs a job by hand (/actuator/jobs)
-      JOBS_OPERATOR_USERNAME: ${JOBS_OPERATOR_USERNAME:-operator}
-      JOBS_OPERATOR_PASSWORD: ${JOBS_OPERATOR_PASSWORD:-}
+      # The operators, who run a job by hand (/actuator/jobs): the file mounted below
+      JOBS_OPERATORS_FILE: /run/secrets/operators.htpasswd
       # Not in depends_on either: only the password reset needs it
       MAIL_HOST: brazilbank-mailpit
       MAIL_PORT: 1025
@@ -102,6 +101,15 @@ services:
       # running, the agent would log an error every few seconds.
       OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-none}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://brazilbank-otel-collector:4318
+    volumes:
+      # Read-only. The API runs without root, so on Linux the file must be readable by others (chmod 644): it holds
+      # only BCrypt hashes. Missing, compose stops with an error instead of creating an empty folder in its place.
+      - type: bind
+        source: ./operators.htpasswd
+        target: /run/secrets/operators.htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${SERVER_PORT:-8080}:8080"
 

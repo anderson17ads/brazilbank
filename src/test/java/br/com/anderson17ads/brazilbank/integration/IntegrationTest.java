@@ -47,7 +47,8 @@ import java.util.UUID;
                 "cleanup.scheduler.enabled=false",
                 "jobs.recovery.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789",
-                "jobs.operator.password=" + IntegrationTest.OPERATOR_PASSWORD
+                // Two operators, each with their own password (src/test/resources)
+                "jobs.operators-file=src/test/resources/operators-test.htpasswd"
         }
 )
 @Import(TestTracing.class)
@@ -56,6 +57,8 @@ abstract class IntegrationTest {
     protected static final String PASSWORD = "my-password-123";
     protected static final String OPERATOR_USERNAME = "operator";
     protected static final String OPERATOR_PASSWORD = "only-for-tests-operator";
+    protected static final String OTHER_OPERATOR_USERNAME = "maria";
+    protected static final String OTHER_OPERATOR_PASSWORD = "only-for-tests-maria-1";
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;

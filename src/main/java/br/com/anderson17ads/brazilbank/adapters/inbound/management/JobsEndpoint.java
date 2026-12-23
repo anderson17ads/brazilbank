@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.boot.actuate.endpoint.SecurityContext;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 import org.springframework.boot.actuate.endpoint.annotation.Selector;
 import org.springframework.boot.actuate.endpoint.annotation.WriteOperation;
@@ -36,8 +37,9 @@ import java.util.function.UnaryOperator;
  * </ul>
  * For what the schedulers do not do alone: a yield day more than 7 days late, or a cleanup after a missed night.
  * <p>
- * It answers only on the management port, which stays in the internal network, and requires the operator user
- * (HTTP Basic, see OperatorSecurityConfig): network and password, not only the network. The run goes through the same launchers as the schedulers,
+ * It answers only on the management port, which stays in the internal network, and requires an operator's own
+ * account (HTTP Basic, see OperatorSecurityConfig): network and password, not only the network. The log of each run
+ * says which operator asked for it. The run goes through the same launchers as the schedulers,
  * so Spring Batch still refuses a day that already finished, and a failed day continues from where it stopped.
  */
 @Component
@@ -63,7 +65,7 @@ public class JobsEndpoint {
     }
 
     @WriteOperation
-    public WebEndpointResponse<Object> run(@Selector String name, @Nullable String date) {
+    public WebEndpointResponse<Object> run(SecurityContext operator, @Selector String name, @Nullable String date) {
         ManualJob job = jobs.get(name);
         if (job == null) {
             return unknownJob();
@@ -82,7 +84,9 @@ public class JobsEndpoint {
         }
 
         JobStart start = job.launchInBackground.apply(runDate);
-        LOGGER.info("Job run asked by hand",
+        // The operator in the text too (operator=maria), not only as a JSON field: it is what this line is read for
+        LOGGER.info("Job run asked by hand by {}",
+                StructuredArguments.kv("operator", operatorName(operator)),
                 StructuredArguments.kv("job", name), StructuredArguments.kv("date", runDate.toString()),
                 StructuredArguments.kv("execution_id", start.getExecutionId().orElse(null)),
                 StructuredArguments.kv("status", start.getStatus().name()));
@@ -100,6 +104,13 @@ public class JobsEndpoint {
                         InboundJobMapper.toResponse(name, job.dateParameter, execution)))
                 .orElseGet(() -> error(WebEndpointResponse.STATUS_NOT_FOUND,
                         "No run " + executionId + " of " + name));
+    }
+
+    /**
+     * Who ran the job: the operator's own account, so the log answers "who did this?" without asking around.
+     */
+    private static String operatorName(SecurityContext operator) {
+        return operator.getPrincipal() == null ? null : operator.getPrincipal().getName();
     }
 
     private static int httpStatusOf(JobStart start) {

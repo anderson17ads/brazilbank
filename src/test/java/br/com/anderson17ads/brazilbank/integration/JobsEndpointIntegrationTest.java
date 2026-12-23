@@ -4,6 +4,9 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.CleanupJobLauncher
 import br.com.anderson17ads.brazilbank.adapters.inbound.batch.SavingsYieldJobLauncher;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -29,6 +32,7 @@ import static org.awaitility.Awaitility.await;
 /**
  * Running a job by hand through the management port, against the real database and Spring Batch.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class JobsEndpointIntegrationTest extends IntegrationTest {
 
     private static final LocalDate TEN_DAYS_AGO = LocalDate.now().minusDays(10);
@@ -185,6 +189,32 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         assertThat(withoutPassword.getResponseHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Basic");
         assertThat(wrongPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(customerPassword.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
+    }
+
+    @Test
+    void shouldLogWhichOperatorRanTheJob(CapturedOutput output) {
+        // when: another operator, with her own password
+        EntityExchangeResult<JsonNode> response = http.post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+                .headers(headers -> headers.setBasicAuth(OTHER_OPERATOR_USERNAME, OTHER_OPERATOR_PASSWORD))
+                .body(Collections.emptyMap()).exchange().returnResult(JsonNode.class);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.ACCEPTED);
+        awaitEnd(CleanupJobLauncher.NAME, executionIdOf(response));
+        assertThat(output).contains("Job run asked by hand").contains("operator=maria")
+                .doesNotContain(OTHER_OPERATOR_PASSWORD);
+    }
+
+    @Test
+    void shouldNotAcceptOneOperatorsPasswordForAnother() {
+        // when
+        EntityExchangeResult<String> response = http.post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+                .headers(headers -> headers.setBasicAuth(OTHER_OPERATOR_USERNAME, OPERATOR_PASSWORD))
+                .body(Collections.emptyMap()).exchange().returnResult(String.class);
+
+        // then
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM batch_job_instance", Integer.class)).isZero();
     }
 

@@ -17,8 +17,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.boot.actuate.endpoint.SecurityContext;
 import org.springframework.boot.actuate.endpoint.web.WebEndpointResponse;
 
+import java.security.Principal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -36,6 +38,17 @@ class JobsEndpointTest {
 
     private static final LocalDate TODAY = LocalDate.now();
     private static final long EXECUTION_ID = 42L;
+    private static final SecurityContext OPERATOR = new SecurityContext() {
+        @Override
+        public Principal getPrincipal() {
+            return () -> "maria";
+        }
+
+        @Override
+        public boolean isUserInRole(String role) {
+            return "OPERATOR".equals(role);
+        }
+    };
 
     @Mock
     private SavingsYieldJobLauncher savingsYieldJobLauncher;
@@ -60,7 +73,7 @@ class JobsEndpointTest {
         when(savingsYieldJobLauncher.launchInBackground(tenDaysAgo)).thenReturn(created(BatchStatus.STARTING));
 
         // when
-        WebEndpointResponse<Object> response = endpoint.run(SavingsYieldJobLauncher.NAME, tenDaysAgo.toString());
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, SavingsYieldJobLauncher.NAME, tenDaysAgo.toString());
 
         // then
         assertThat(response.getStatus()).isEqualTo(202);
@@ -78,7 +91,7 @@ class JobsEndpointTest {
         when(savingsYieldJobLauncher.launchInBackground(TODAY.minusDays(1))).thenReturn(created(BatchStatus.STARTING));
 
         // when
-        WebEndpointResponse<Object> response = endpoint.run(SavingsYieldJobLauncher.NAME, null);
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, SavingsYieldJobLauncher.NAME, null);
 
         // then
         assertThat(response.getStatus()).isEqualTo(202);
@@ -90,7 +103,7 @@ class JobsEndpointTest {
         when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(created(BatchStatus.COMPLETED));
 
         // when
-        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, CleanupJobLauncher.NAME, null);
 
         // then the run was created by this call: still 202, with its id
         assertThat(response.getStatus()).isEqualTo(202);
@@ -100,8 +113,8 @@ class JobsEndpointTest {
     @Test
     void shouldRefuseTheYieldOfADayThatHasNotEnded() {
         // when
-        WebEndpointResponse<Object> today = endpoint.run(SavingsYieldJobLauncher.NAME, TODAY.toString());
-        WebEndpointResponse<Object> tomorrow = endpoint.run(SavingsYieldJobLauncher.NAME, TODAY.plusDays(1).toString());
+        WebEndpointResponse<Object> today = endpoint.run(OPERATOR, SavingsYieldJobLauncher.NAME, TODAY.toString());
+        WebEndpointResponse<Object> tomorrow = endpoint.run(OPERATOR, SavingsYieldJobLauncher.NAME, TODAY.plusDays(1).toString());
 
         // then
         assertThat(today.getStatus()).isEqualTo(400);
@@ -115,7 +128,7 @@ class JobsEndpointTest {
         when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(created(BatchStatus.STARTING));
 
         // when
-        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, CleanupJobLauncher.NAME, null);
 
         // then
         assertThat(response.getStatus()).isEqualTo(202);
@@ -125,7 +138,7 @@ class JobsEndpointTest {
     @Test
     void shouldRefuseACleanupForAFutureDay() {
         // when
-        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, TODAY.plusDays(1).toString());
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, CleanupJobLauncher.NAME, TODAY.plusDays(1).toString());
 
         // then
         assertThat(response.getStatus()).isEqualTo(400);
@@ -135,7 +148,7 @@ class JobsEndpointTest {
     @Test
     void shouldRefuseADateInAnotherFormat() {
         // when
-        WebEndpointResponse<Object> response = endpoint.run(SavingsYieldJobLauncher.NAME, "10/12/2026");
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, SavingsYieldJobLauncher.NAME, "10/12/2026");
 
         // then
         assertThat(response.getStatus()).isEqualTo(400);
@@ -145,7 +158,7 @@ class JobsEndpointTest {
     @Test
     void shouldAnswerNotFoundForAnUnknownJob() {
         // when
-        WebEndpointResponse<Object> run = endpoint.run("dropEverythingJob", null);
+        WebEndpointResponse<Object> run = endpoint.run(OPERATOR, "dropEverythingJob", null);
         WebEndpointResponse<Object> find = endpoint.findRun("dropEverythingJob", EXECUTION_ID);
 
         // then
@@ -161,7 +174,7 @@ class JobsEndpointTest {
         when(cleanupJobLauncher.launchInBackground(TODAY)).thenReturn(JobStart.notCreated(reason));
 
         // when
-        WebEndpointResponse<Object> response = endpoint.run(CleanupJobLauncher.NAME, null);
+        WebEndpointResponse<Object> response = endpoint.run(OPERATOR, CleanupJobLauncher.NAME, null);
 
         // then the body still says what happened, without an id
         assertThat(response.getStatus()).isEqualTo(httpStatus);

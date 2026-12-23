@@ -4,9 +4,9 @@
 #   sign up two customers, log in, open accounts, deposit, transfer, read the statement by cursor,
 #   wait for the transfer notification (outbox -> RabbitMQ -> consumer) and run a job by hand.
 #
-# Usage: JOBS_OPERATOR_PASSWORD=... docs/migration/smoke-test.sh [api-url] [management-url]
-#        (defaults: http://localhost:8080 and http://localhost:8081). The password is the one the application got:
-#        the job of step 11 requires the operator user.
+# Usage: JOBS_OPERATOR=name:password docs/migration/smoke-test.sh [api-url] [management-url]
+#        (defaults: http://localhost:8080 and http://localhost:8081). An operator of the operators.htpasswd file:
+#        the job of step 11 requires one.
 # Needs only curl. Run it against a disposable database: it creates customers and accounts.
 set -euo pipefail
 # A failure inside $(...) also stops the script
@@ -15,7 +15,7 @@ shopt -s inherit_errexit
 API=${1:-http://localhost:8080}
 MANAGEMENT=${2:-http://localhost:8081}
 RUN=$(date +%s)
-OPERATOR="${JOBS_OPERATOR_USERNAME:-operator}:${JOBS_OPERATOR_PASSWORD:?Set JOBS_OPERATOR_PASSWORD, as given to the application}"
+OPERATOR="${JOBS_OPERATOR:?Set JOBS_OPERATOR=name:password, of an operator in operators.htpasswd}"
 
 fail() { echo "FAILED: $*" >&2; exit 1; }
 field() { sed -n "s/.*\"$1\":\"\{0,1\}\([^\",}]*\).*/\1/p" | head -1; }
@@ -41,7 +41,7 @@ call() {
   # The body and, on a line of its own at the end, the status: no file in between. A fixed file (/tmp/...) was
   # sometimes left unwritten on Windows (locked for a moment after the last write), and the old body was read instead.
   local args=(-s -w '\n%{http_code}' -X "$method" -H 'Content-Type: application/json')
-  # "operator": the operator user (HTTP Basic) instead of a customer token
+  # "operator": an operator (HTTP Basic) instead of a customer token
   if [ "$token" = operator ]; then
     args+=(-u "$OPERATOR")
   elif [ -n "$token" ]; then
