@@ -8,7 +8,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 ---
 
 ## 🚀 Features
-- Account domain with business rules separated in services
+- Business rules in a framework-free domain: each rule is its own policy class, tested without starting Spring
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
