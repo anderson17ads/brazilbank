@@ -6,6 +6,15 @@ spring:
   config:
     import: optional:file:.env[.properties]
 
+  ssl:
+    bundle:
+      pem:
+        # The authority that signed the certificate of Redis. Locally, created by redis/tls/generate-certs.sh; in
+        # production, the company's or the cloud provider's. Not a secret: a certificate is public.
+        redis:
+          truststore:
+            certificate: ${REDIS_CA_CERT:file:redis/tls/ca.crt}
+
   datasource:
     hikari:
       data-source-properties:
@@ -60,8 +69,17 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # The API's user in Redis (redis/redis.conf), which can only use the keys and commands of the cache and of the
+      # rate limit. Not a secret: the password is.
+      username: ${REDIS_USERNAME:brazilbank}
       # Required, with no default (checked in CacheConfig): Redis holds personal data.
       password: ${REDIS_PASSWORD:}
+      # Only TLS (checked in CacheConfig): without it, the password and the cached e-mails and CPFs would cross the
+      # network in plain text. The certificate of Redis must be signed by the authority of the "redis" bundle and be
+      # valid for REDIS_HOST.
+      ssl:
+        enabled: true
+        bundle: redis
       # Short on purpose: the cache must be faster than the database or give up. With the default (60 s), a Redis that
       # stops answering would hold every request for a minute instead of letting it read from the database.
       timeout: 200ms

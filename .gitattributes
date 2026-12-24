@@ -1,2 +1,4 @@
 # The Gradle wrapper runs inside the Linux image: with Windows line endings (CRLF) it would fail with "not found".
 gradlew text eol=lf
+# Read by Redis and by sh inside Linux containers: a CR at the end of a line would become part of the value
+redis/** text eol=lf

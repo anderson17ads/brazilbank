@@ -21,4 +21,17 @@ class CacheConfigTest {
     void shouldAcceptARedisPassword() {
         assertThatCode(() -> CacheConfig.requirePassword("a-password")).doesNotThrowAnyException();
     }
+
+    @Test
+    void shouldRefuseToStartWhenRedisIsReachedWithoutTls() {
+        assertThatThrownBy(() -> CacheConfig.requireTls(false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.data.redis.ssl.enabled=true")
+                .hasMessageContaining("REDIS_CA_CERT");
+    }
+
+    @Test
+    void shouldAcceptRedisThroughTls() {
+        assertThatCode(() -> CacheConfig.requireTls(true)).doesNotThrowAnyException();
+    }
 }

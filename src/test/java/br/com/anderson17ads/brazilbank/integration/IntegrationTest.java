@@ -11,11 +11,9 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,13 +68,7 @@ abstract class IntegrationTest {
     private RestTestClient restTestClient;
 
     @Autowired
-    private CacheManager cacheManager;
-
-    @Autowired
     private CircuitBreaker cacheCircuitBreaker;
-
-    @Autowired
-    private StringRedisTemplate redis;
 
     @Autowired
     private CreateCustomerUseCase createCustomerUseCase;
@@ -98,7 +90,9 @@ abstract class IntegrationTest {
         registry.add("spring.rabbitmq.password", () -> RabbitContainer.getInstance().getAdminPassword());
         registry.add("spring.data.redis.host", () -> RedisContainer.getInstance().getHost());
         registry.add("spring.data.redis.port", () -> RedisContainer.getInstance().getMappedPort(RedisContainer.PORT));
+        registry.add("spring.data.redis.username", () -> RedisContainer.USERNAME);
         registry.add("spring.data.redis.password", () -> RedisContainer.PASSWORD);
+        registry.add("spring.ssl.bundle.pem.redis.truststore.certificate", () -> "classpath:" + RedisContainer.CA_CERT);
         registry.add("spring.mail.host", () -> MailpitContainer.getInstance().getHost());
         registry.add("spring.mail.port", () -> MailpitContainer.getInstance().getMappedPort(MailpitContainer.SMTP_PORT));
         registry.add("spring.mail.username", () -> MailpitContainer.USERNAME);
@@ -111,11 +105,14 @@ abstract class IntegrationTest {
                 + "credentials, customers, "
                 + "login_attempts, password_resets, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");
-        cacheManager.getCacheNames().forEach(name -> cacheManager.getCache(name).clear());
+        // The cache, and the counts of the rate limit: every test logs in from the same address, and the counts of one
+        // must not refuse the logins of the next. As the test administrator: the API's user cannot run FLUSHALL.
+        RedisContainer.asAdmin().execute(connection -> {
+            connection.serverCommands().flushAll();
+            return null;
+        }, true);
         // Shared by every test (same Spring context): a test with Redis paused must not leave the cache off for others
         cacheCircuitBreaker.reset();
-        // Every test logs in from the same address: the counts of one test must not refuse the logins of the next
-        redis.delete(redis.keys("rate-limit::*"));
     }
 
     protected UUID givenCustomer() {

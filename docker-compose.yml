@@ -41,23 +41,32 @@ services:
   brazilbank-redis:
     image: redis:7.4-alpine
     container_name: brazilbank-redis
+    # Not root: the image only changes to its own user when started as "redis-server", and here it starts with sh
+    user: redis
     environment:
+      # The password of the API's user (brazilbank), added to redis/redis.conf by redis/start.sh
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in the .env file (see README)}
       # redis-cli (the healthcheck) reads the password from this variable
       REDISCLI_AUTH: ${REDIS_PASSWORD}
-    # The password goes in through standard input ("-": read the configuration from it), not as an argument:
-    # arguments show up in ps to anyone on the machine. $$ is a $ that docker-compose leaves for the shell.
-    command:
-      - sh
-      - -c
-      - >-
-        printf 'requirepass %s\n' "$$REDIS_PASSWORD" |
-        exec redis-server - --save '' --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
-    # Bound to 127.0.0.1 as well: it holds personal data, in plain text (no TLS, see the technical debts).
+    # Only TLS, and only the API's user, which can run just the commands of the cache and of the rate limit
+    # (redis/redis.conf). The password goes in through standard input, not as an argument (redis/start.sh).
+    command: ["sh", "/usr/local/etc/redis/start.sh", "--save", "", "--appendonly", "no",
+              "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - type: bind
+        source: ./redis
+        target: /usr/local/etc/redis
+        read_only: true
+      # Created by redis/tls/generate-certs.sh (see README). Redis does not start without them.
+      - type: bind
+        source: ./redis/tls
+        target: /tls
+        read_only: true
+    # Bound to 127.0.0.1 as well: it holds personal data (in plain text inside Redis, see the technical debts).
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD", "redis-cli", "--tls", "--cacert", "/tls/ca.crt", "--user", "brazilbank", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -88,6 +97,8 @@ services:
       REDIS_HOST: brazilbank-redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # The authority that signed the certificate of Redis (mounted below): a Redis with another certificate is refused
+      REDIS_CA_CERT: file:/etc/brazilbank/redis-ca.crt
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       # The operators, who run a job by hand (/actuator/jobs): the file mounted below
@@ -107,6 +118,13 @@ services:
       - type: bind
         source: ./operators.htpasswd
         target: /run/secrets/operators.htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
+      # Not a secret (a certificate is public), so not under /run/secrets
+      - type: bind
+        source: ./redis/tls/ca.crt
+        target: /etc/brazilbank/redis-ca.crt
         read_only: true
         bind:
           create_host_path: false

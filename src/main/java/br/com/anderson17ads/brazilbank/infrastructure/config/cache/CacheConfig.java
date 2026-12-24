@@ -41,9 +41,11 @@ public class CacheConfig {
     public RedisCacheManagerBuilderCustomizer cacheCustomizer(
             ObjectMapper objectMapper,
             @Value("${cache.customers.time-to-live}") Duration customersTimeToLive,
-            @Value("${spring.data.redis.password:}") String redisPassword
+            @Value("${spring.data.redis.password:}") String redisPassword,
+            @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTls
     ) {
         requirePassword(redisPassword);
+        requireTls(redisTls);
         return builder -> builder
                 .transactionAware()
                 .withCacheConfiguration(CachingCustomerRepository.CACHE_NAME, jsonCache(
@@ -60,6 +62,18 @@ public class CacheConfig {
     static void requirePassword(String redisPassword) {
         if (redisPassword.isBlank()) {
             throw new IllegalStateException("Set REDIS_PASSWORD (environment or .env file). See README.");
+        }
+    }
+
+    /**
+     * Without TLS, the password and the cached e-mails and CPFs cross the network in plain text, readable by anyone who
+     * sees the traffic. Redis only accepts TLS (redis/redis.conf), so turning it off here would not reach Redis
+     * anyway: the cache would be off in silence, every read going to the database.
+     */
+    static void requireTls(boolean redisTls) {
+        if (!redisTls) {
+            throw new IllegalStateException("Redis is only reached through TLS: set spring.data.redis.ssl.enabled=true "
+                    + "and the authority of its certificate (REDIS_CA_CERT). See README.");
         }
     }
 

@@ -93,7 +93,8 @@ class LoginRateLimitIntegrationTest extends IntegrationTest {
         login("someone@example.com", "wrong-password");
 
         // then
-        Set<String> keys = redis.keys("rate-limit::login::*");
+        // KEYS as the test administrator: the API's user cannot list the keys
+        Set<String> keys = RedisContainer.asAdmin().keys("rate-limit::login::*");
         assertThat(keys).singleElement().asString()
                 .matches("rate-limit::login::[0-9a-f]{64}")
                 .doesNotContain("127.0.0.1");

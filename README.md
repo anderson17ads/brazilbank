@@ -79,6 +79,14 @@ docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 maria
 The file keeps only BCrypt hashes (the `htpasswd` format of Apache and nginx), is not versioned, and is read when the
 API starts: a new operator, or one removed, takes effect after a restart. An older `.env`, from before these passwords, needs the new lines.
 
+Redis only accepts TLS connections, so it needs a certificate, signed by a local authority that the API trusts. Create
+them once (needs `openssl`, which comes with Git Bash on Windows):
+```bash
+sh redis/tls/generate-certs.sh
+```
+They stay in `redis/tls` (not versioned) for 825 days; after that, or to start over, run it again and restart Redis
+and the API.
+
 ### 3. Run PostgreSQL, RabbitMQ, Redis and Mailpit with Docker
 All four are managed via **Docker Compose**, which reads its values from the `.env` file.
 
@@ -356,14 +364,27 @@ findById ──► Redis has it? ── yes ──► answer
   and finishes after it cannot put the old version back, the classic race of cache-aside.
 - **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
   the use cases do not know it exists.
-- **Readable:** entries are JSON, e.g. `docker exec -it brazilbank-redis redis-cli get customers::<id>`. Hits and
+- **Readable:** entries are JSON, e.g.
+  `docker exec -it brazilbank-redis redis-cli --tls --cacert /tls/ca.crt --user brazilbank get customers::<id>`. Hits and
   misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds` (measured by the Redis
   client, label `db_operation`); both are in the Grafana dashboard.
 
-Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys. It
-requires a password (`REDIS_PASSWORD`), given to it through standard input instead of as an argument, which anyone on
-the machine would see with `ps`. With `redis-cli`, pass it in the `REDISCLI_AUTH` variable (already set in the
-container: `docker exec -it brazilbank-redis redis-cli`).
+Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys. It holds
+personal data (the e-mail and CPF of the cached customers), so it is locked down (`redis/redis.conf`):
+
+- **Only TLS:** the plain text port is off. The API checks that the certificate of Redis was signed by the authority in
+  `REDIS_CA_CERT` and is valid for the name it connected to, so an impostor Redis does not get the password.
+- **Only the API's user:** the default user, which can do everything, is off. The API logs in as `brazilbank`
+  (`REDIS_PASSWORD`), which reaches only the keys of the cache (`customers::*`) and of the rate limit
+  (`rate-limit::*`), and only the commands they use. A leaked password reads the cache, but cannot run `FLUSHALL`,
+  `KEYS` or `CONFIG`: Redis answers `NOPERM` (`RedisAccessIntegrationTest`).
+- **The password never goes in an argument**, which anyone on the machine would see with `ps`: `redis/start.sh` adds
+  it to the user's line and gives the configuration to Redis through standard input. With `redis-cli`, it goes in the
+  `REDISCLI_AUTH` variable (already set in the container).
+- **Not root** inside the container (`user: redis`).
+
+The values are still plain text inside Redis: whoever has the password, or a copy of its memory, reads them (see the
+technical debts).
 
 ---
 

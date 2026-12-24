@@ -45,3 +45,6 @@ bin/
 .env
 # The operators' accounts (hashes only, but still not for the repository). See operators.htpasswd.example
 operators.htpasswd
+# The certificates of the local Redis, created by redis/tls/generate-certs.sh
+redis/tls/*.crt
+redis/tls/*.key
