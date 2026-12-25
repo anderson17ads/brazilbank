@@ -937,6 +937,6 @@ see it; to anyone else, the answer is `404`.
 ---
 
 ## 🧑‍💻 Autor
-Desenvolvido por **Anderson Souza** – Desenvolvedor Sênior em PHP & Java  
+Desenvolvido por **Anderson Souza** – Desenvolvedor de Software Sênior  
 [LinkedIn: Anderson de Souza](https://www.linkedin.com/in/anderson-de-souza-9a6a2339/)
  
