@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.auth.logout;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.LogoutCommand;
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
@@ -17,13 +17,13 @@ import java.util.UUID;
 public class LogoutUseCaseAdapter implements LogoutUseCase {
     private final RefreshTokenRepository refreshTokenRepository;
     private final CredentialRepository credentialRepository;
-    private final RefreshTokenSecrets refreshTokenSecrets;
+    private final TokenSecrets refreshTokenSecrets;
     private final UnitOfWork unitOfWork;
 
     public LogoutUseCaseAdapter(
             RefreshTokenRepository refreshTokenRepository,
             CredentialRepository credentialRepository,
-            RefreshTokenSecrets refreshTokenSecrets,
+            TokenSecrets refreshTokenSecrets,
             UnitOfWork unitOfWork
     ) {
         this.refreshTokenRepository = refreshTokenRepository;

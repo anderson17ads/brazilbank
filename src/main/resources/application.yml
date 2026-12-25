@@ -124,6 +124,10 @@ auth:
     # How long a login lasts. The refresh tokens of a session all end at this moment, counted from the login:
     # rotating them never makes the session longer.
     session-duration: 7d
+  trusted-device:
+    # How long a device stays trusted after the last login from it. Its logins count failures of their own, so the
+    # lock of the e-mail (which anyone who knows it can trigger) does not keep the customer out of it.
+    remember-for: 90d
 
 cache:
   customers:
@@ -168,6 +172,11 @@ rate-limit:
     # be asked once a minute per e-mail; this limits how many e-mails one address can go through.
     max-requests: 20
     window: 15m
+  signup:
+    # New customers per client address. Signing up is open (no token), so without a limit one address could create
+    # customers, and their rows, without end. A family or an office signing up together stays far below it.
+    max-requests: 10
+    window: 1h
 
 savings:
   yield:

@@ -101,7 +101,7 @@ abstract class IntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
-        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, refresh_tokens, "
+        jdbcTemplate.execute("TRUNCATE notifications, outbox_events, transactions, transfers, accounts, refresh_tokens, trusted_devices, "
                 + "credentials, customers, "
                 + "login_attempts, password_resets, batch_step_execution_context, batch_step_execution, batch_job_execution_context, "
                 + "batch_job_execution_params, batch_job_execution, batch_job_instance");

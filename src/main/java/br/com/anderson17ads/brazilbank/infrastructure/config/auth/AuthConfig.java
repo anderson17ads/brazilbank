@@ -8,14 +8,16 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepositoryAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaTrustedDeviceRepository;
+import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaTrustedDeviceRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.RandomPasswordResetCodesAdapter;
-import br.com.anderson17ads.brazilbank.adapters.outbound.security.RandomRefreshTokenSecretsAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.security.RandomTokenSecretsAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.SpringPasswordHasherAdapter;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
 import br.com.anderson17ads.brazilbank.application.port.PasswordResetCodes;
 import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCaseAdapter;
@@ -29,6 +31,8 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordRes
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
@@ -39,6 +43,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.TrustedDeviceRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -65,6 +70,11 @@ public class AuthConfig {
     }
 
     @Bean
+    public TrustedDeviceRepository trustedDeviceRepository(JpaTrustedDeviceRepository jpaTrustedDeviceRepository) {
+        return new JpaTrustedDeviceRepositoryAdapter(jpaTrustedDeviceRepository);
+    }
+
+    @Bean
     public PasswordResetRepository passwordResetRepository(JpaPasswordResetRepository jpaPasswordResetRepository) {
         return new JpaPasswordResetRepositoryAdapter(jpaPasswordResetRepository);
     }
@@ -77,9 +87,12 @@ public class AuthConfig {
         return new RandomPasswordResetCodesAdapter(PasswordEncoderFactories.createDelegatingPasswordEncoder());
     }
 
+    /**
+     * The secrets of the refresh tokens and of the device tokens.
+     */
     @Bean
-    public RefreshTokenSecrets refreshTokenSecrets() {
-        return new RandomRefreshTokenSecretsAdapter();
+    public TokenSecrets tokenSecrets() {
+        return new RandomTokenSecretsAdapter();
     }
 
     /**
@@ -95,16 +108,19 @@ public class AuthConfig {
             CustomerRepository customerRepository,
             CredentialRepository credentialRepository,
             LoginAttemptsRepository loginAttemptsRepository,
+            TrustedDeviceRepository trustedDeviceRepository,
             PasswordHasher passwordHasher,
             AccessTokenIssuer accessTokenIssuer,
             RefreshTokenRepository refreshTokenRepository,
-            RefreshTokenSecrets refreshTokenSecrets,
+            TokenSecrets tokenSecrets,
             @Value("${auth.refresh-token.session-duration}") Duration sessionDuration,
+            @Value("${auth.trusted-device.remember-for}") Duration rememberDeviceFor,
             UnitOfWork unitOfWork
     ) {
         return new LoginUseCaseAdapter(
-                customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher, accessTokenIssuer,
-                refreshTokenRepository, refreshTokenSecrets, sessionDuration, unitOfWork
+                customerRepository, credentialRepository, loginAttemptsRepository, trustedDeviceRepository,
+                passwordHasher, accessTokenIssuer, refreshTokenRepository, tokenSecrets, sessionDuration,
+                rememberDeviceFor, unitOfWork
         );
     }
 
@@ -112,12 +128,12 @@ public class AuthConfig {
     public RefreshAccessTokenUseCase refreshAccessTokenUseCase(
             RefreshTokenRepository refreshTokenRepository,
             CredentialRepository credentialRepository,
-            RefreshTokenSecrets refreshTokenSecrets,
+            TokenSecrets tokenSecrets,
             AccessTokenIssuer accessTokenIssuer,
             UnitOfWork unitOfWork
     ) {
         return new RefreshAccessTokenUseCaseAdapter(
-                refreshTokenRepository, credentialRepository, refreshTokenSecrets, accessTokenIssuer, unitOfWork
+                refreshTokenRepository, credentialRepository, tokenSecrets, accessTokenIssuer, unitOfWork
         );
     }
 
@@ -125,10 +141,10 @@ public class AuthConfig {
     public LogoutUseCase logoutUseCase(
             RefreshTokenRepository refreshTokenRepository,
             CredentialRepository credentialRepository,
-            RefreshTokenSecrets refreshTokenSecrets,
+            TokenSecrets tokenSecrets,
             UnitOfWork unitOfWork
     ) {
-        return new LogoutUseCaseAdapter(refreshTokenRepository, credentialRepository, refreshTokenSecrets, unitOfWork);
+        return new LogoutUseCaseAdapter(refreshTokenRepository, credentialRepository, tokenSecrets, unitOfWork);
     }
 
     @Bean
@@ -138,11 +154,12 @@ public class AuthConfig {
             LoginAttemptsRepository loginAttemptsRepository,
             PasswordHasher passwordHasher,
             RefreshTokenRepository refreshTokenRepository,
+            TrustedDeviceRepository trustedDeviceRepository,
             UnitOfWork unitOfWork
     ) {
         return new ChangePasswordUseCaseAdapter(
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher,
-                refreshTokenRepository, unitOfWork
+                refreshTokenRepository, trustedDeviceRepository, unitOfWork
         );
     }
 
@@ -166,13 +183,14 @@ public class AuthConfig {
             CredentialRepository credentialRepository,
             LoginAttemptsRepository loginAttemptsRepository,
             RefreshTokenRepository refreshTokenRepository,
+            TrustedDeviceRepository trustedDeviceRepository,
             PasswordResetCodes passwordResetCodes,
             PasswordHasher passwordHasher,
             UnitOfWork unitOfWork
     ) {
         return new ResetPasswordUseCaseAdapter(
                 customerRepository, passwordResetRepository, credentialRepository, loginAttemptsRepository,
-                refreshTokenRepository, passwordResetCodes, passwordHasher, unitOfWork
+                refreshTokenRepository, trustedDeviceRepository, passwordResetCodes, passwordHasher, unitOfWork
         );
     }
 
@@ -195,5 +213,12 @@ public class AuthConfig {
             RefreshTokenRepository refreshTokenRepository
     ) {
         return new PurgeExpiredRefreshTokensUseCaseAdapter(refreshTokenRepository);
+    }
+
+    @Bean
+    public PurgeExpiredTrustedDevicesUseCase purgeExpiredTrustedDevicesUseCase(
+            TrustedDeviceRepository trustedDeviceRepository
+    ) {
+        return new PurgeExpiredTrustedDevicesUseCaseAdapter(trustedDeviceRepository);
     }
 }

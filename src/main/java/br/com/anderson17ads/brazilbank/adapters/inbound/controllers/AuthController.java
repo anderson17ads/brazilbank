@@ -62,12 +62,16 @@ public class AuthController {
     @Operation(summary = "Log in", description = "Returns an access token that identifies the customer for 15 minutes, "
             + "and a refresh token that renews it without the password for 7 days. "
             + "After 5 failures in 15 minutes, the e-mail is locked for 15 minutes, even for the right password. "
+            + "The first login on a device also returns a device token: sent with the next logins of the same "
+            + "customer, they count failures of their own, so a lock of the e-mail caused by someone else does not "
+            + "keep the customer out of this device (which is locked only by its own 5 failures). "
             + "Each address may try 30 logins in 15 minutes, whatever the e-mails.")
     @ApiResponse(responseCode = "200", description = "Logged in", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "401", description = "Wrong e-mail or password")
     @ApiResponse(responseCode = "422", description = "Invalid e-mail format")
-    @ApiResponse(responseCode = "429", description = "Too many failed attempts with this e-mail (locked for 15 minutes), "
-            + "or too many logins from this address. The Retry-After header says how many seconds are left")
+    @ApiResponse(responseCode = "429", description = "Too many failed attempts with this e-mail, or from this device "
+            + "(locked for 15 minutes), or too many logins from this address. The Retry-After header says how many "
+            + "seconds are left")
     @SecurityRequirements
     @PostMapping(ApiPaths.AUTH_LOGIN)
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -102,7 +106,8 @@ public class AuthController {
     @Operation(summary = "Change the password", description = "Changes the password of the logged-in customer, who "
             + "confirms the current one. A wrong current password counts as a failed login of the customer's e-mail. "
             + "Ends every session of the customer (all refresh tokens), on every device: they log in again with the "
-            + "new password. Access tokens already issued work until they expire (15 minutes at most).")
+            + "new password. The device tokens stop working too. Access tokens already issued work until they expire "
+            + "(15 minutes at most).")
     @ApiResponse(responseCode = "204", description = "Password changed")
     @ApiResponse(responseCode = "422", description = "Current password is wrong, or the new one is invalid "
             + "or the same as the current one")
@@ -136,7 +141,7 @@ public class AuthController {
 
     @Operation(summary = "Choose a new password with the code", description = "Sets a new password with the code sent "
             + "by e-mail, without the current one. After 5 wrong codes, the code stops working: ask for a new one. "
-            + "Ends every session of the customer and unlocks the e-mail for logins.")
+            + "Ends every session of the customer, forgets their device tokens and unlocks the e-mail for logins.")
     @ApiResponse(responseCode = "204", description = "Password changed")
     @ApiResponse(responseCode = "422", description = "Code wrong, expired, already used or tried too many times (the "
             + "answer does not tell which, nor whether the e-mail belongs to a customer), or the new password is invalid")

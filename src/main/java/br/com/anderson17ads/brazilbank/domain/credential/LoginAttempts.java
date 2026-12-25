@@ -9,25 +9,24 @@ import java.util.Objects;
 /**
  * Failed logins of one e-mail, to stop someone from guessing passwords: after too many failures in a short time,
  * the e-mail is locked for a while. It works the same for e-mails that are not customers, so it reveals nothing.
+ * <p>
+ * Counts the logins that do not come from a trusted device of the customer ({@link TrustedDevice}): those have a
+ * count of their own, so whoever locks the e-mail on purpose does not lock the customer out of their own devices.
  */
 public class LoginAttempts {
-    public static final int MAX_FAILURES = 5;
-    public static final Duration FAILURE_WINDOW = Duration.ofMinutes(15);
-    public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
+    public static final int MAX_FAILURES = LoginFailures.MAX_FAILURES;
+    public static final Duration FAILURE_WINDOW = LoginFailures.FAILURE_WINDOW;
+    public static final Duration LOCK_DURATION = LoginFailures.LOCK_DURATION;
 
     private final Email email;
-    private int failedCount;
-    private LocalDateTime firstFailureAt;
-    private LocalDateTime lockedUntil;
+    private final LoginFailures failures;
 
     /**
      * Rebuilds the attempts already recorded for the e-mail.
      */
     public LoginAttempts(Email email, int failedCount, LocalDateTime firstFailureAt, LocalDateTime lockedUntil) {
         this.email = Objects.requireNonNull(email, "Email is required");
-        this.failedCount = failedCount;
-        this.firstFailureAt = firstFailureAt;
-        this.lockedUntil = lockedUntil;
+        this.failures = new LoginFailures(failedCount, firstFailureAt, lockedUntil);
     }
 
     /**
@@ -38,7 +37,7 @@ public class LoginAttempts {
     }
 
     public boolean isLockedAt(LocalDateTime now) {
-        return lockedUntil != null && now.isBefore(lockedUntil);
+        return failures.isLockedAt(now);
     }
 
     /**
@@ -46,32 +45,21 @@ public class LoginAttempts {
      * behaves exactly the same ({@link #none}). The cleanup job deletes these rows.
      */
     public boolean isInactiveAt(LocalDateTime now) {
-        return !isLockedAt(now) && (firstFailureAt == null || !now.isBefore(firstFailureAt.plus(FAILURE_WINDOW)));
+        return failures.isInactiveAt(now);
     }
 
     /**
      * How long until the lock ends. Zero when not locked.
      */
     public Duration remainingLockAt(LocalDateTime now) {
-        return isLockedAt(now) ? Duration.between(now, lockedUntil) : Duration.ZERO;
+        return failures.remainingLockAt(now);
     }
 
     /**
-     * Failures older than the window are forgotten, so a few typos spread over days never lock anyone.
-     * Reaching the limit locks the e-mail and starts the count again for when the lock ends.
+     * See {@link LoginFailures#registerFailureAt}.
      */
     public void registerFailureAt(LocalDateTime now) {
-        if (firstFailureAt == null || !now.isBefore(firstFailureAt.plus(FAILURE_WINDOW))) {
-            failedCount = 0;
-            firstFailureAt = now;
-        }
-        failedCount++;
-
-        if (failedCount >= MAX_FAILURES) {
-            lockedUntil = now.plus(LOCK_DURATION);
-            failedCount = 0;
-            firstFailureAt = null;
-        }
+        failures.registerFailureAt(now);
     }
 
     public Email getEmail() {
@@ -79,14 +67,14 @@ public class LoginAttempts {
     }
 
     public int getFailedCount() {
-        return failedCount;
+        return failures.getFailedCount();
     }
 
     public LocalDateTime getFirstFailureAt() {
-        return firstFailureAt;
+        return failures.getFirstFailureAt();
     }
 
     public LocalDateTime getLockedUntil() {
-        return lockedUntil;
+        return failures.getLockedUntil();
     }
 }

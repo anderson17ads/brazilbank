@@ -21,6 +21,7 @@ import java.time.Duration;
 public class RateLimitConfig {
     static final String LOGIN = "login";
     static final String PASSWORD_RESET = "password-reset";
+    static final String SIGNUP = "signup";
 
     /**
      * The same circuit breaker as the cache: it watches Redis, and when Redis fails, it fails for both.
@@ -48,12 +49,24 @@ public class RateLimitConfig {
         return new RedisRateLimiter(redis, cacheCircuitBreaker, PASSWORD_RESET, maxRequests, window);
     }
 
+    @Bean
+    public RateLimiter signupRateLimiter(
+            StringRedisTemplate redis,
+            CircuitBreaker cacheCircuitBreaker,
+            @Value("${rate-limit.signup.max-requests}") int maxRequests,
+            @Value("${rate-limit.signup.window}") Duration window
+    ) {
+        return new RedisRateLimiter(redis, cacheCircuitBreaker, SIGNUP, maxRequests, window);
+    }
+
     /**
      * A bean method, not this class implementing WebMvcConfigurer: the controller tests (@WebMvcTest) pick up every
      * WebMvcConfigurer class, and would need Redis.
      */
     @Bean
-    public WebMvcConfigurer rateLimits(RateLimiter loginRateLimiter, RateLimiter passwordResetRateLimiter) {
+    public WebMvcConfigurer rateLimits(
+            RateLimiter loginRateLimiter, RateLimiter passwordResetRateLimiter, RateLimiter signupRateLimiter
+    ) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
@@ -62,6 +75,10 @@ public class RateLimitConfig {
                 registry.addInterceptor(new RateLimitInterceptor(passwordResetRateLimiter))
                         .addPathPatterns(ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET,
                                 ApiPaths.AUTH + ApiPaths.AUTH_PASSWORD_RESET_CONFIRM);
+                // Only the exact path: POST /customers, the signup. The routes below it (GET /customers/{id}) need a
+                // token, and a customer reading their own data is not limited.
+                registry.addInterceptor(new RateLimitInterceptor(signupRateLimiter))
+                        .addPathPatterns(ApiPaths.CUSTOMER);
             }
         };
     }

@@ -11,6 +11,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.Password;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordReset;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.TrustedDeviceRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidPasswordResetCodeException;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
@@ -31,6 +32,7 @@ public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {
     private final CredentialRepository credentialRepository;
     private final LoginAttemptsRepository loginAttemptsRepository;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final TrustedDeviceRepository trustedDeviceRepository;
     private final PasswordResetCodes passwordResetCodes;
     private final PasswordHasher passwordHasher;
     private final UnitOfWork unitOfWork;
@@ -42,6 +44,7 @@ public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {
             CredentialRepository credentialRepository,
             LoginAttemptsRepository loginAttemptsRepository,
             RefreshTokenRepository refreshTokenRepository,
+            TrustedDeviceRepository trustedDeviceRepository,
             PasswordResetCodes passwordResetCodes,
             PasswordHasher passwordHasher,
             UnitOfWork unitOfWork
@@ -51,6 +54,7 @@ public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {
         this.credentialRepository = credentialRepository;
         this.loginAttemptsRepository = loginAttemptsRepository;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.trustedDeviceRepository = trustedDeviceRepository;
         this.passwordResetCodes = passwordResetCodes;
         this.passwordHasher = passwordHasher;
         this.unitOfWork = unitOfWork;
@@ -83,7 +87,7 @@ public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {
 
     /**
      * Locks in the same order as the other operations on the credential: the request, then the login attempts, the
-     * credential and the refresh tokens.
+     * credential, the trusted devices and the refresh tokens.
      */
     private boolean reset(UUID customerId, Email email, String code, String newPasswordHash) {
         LocalDateTime now = LocalDateTime.now();
@@ -104,6 +108,10 @@ public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {
         passwordResetRepository.save(passwordReset.get());
         loginAttemptsRepository.deleteByEmail(email);
         setPassword(customerId, newPasswordHash);
+        // Before the sessions: a login from a device in progress holds the device, so this waits for it, and the
+        // session that login creates is ended right below. A device token is not access, but it would let whoever
+        // had the old password go on guessing outside the lock of the e-mail.
+        trustedDeviceRepository.deleteAllOfCustomer(customerId);
         refreshTokenRepository.revokeAllOfCustomer(customerId, now);
         return true;
     }

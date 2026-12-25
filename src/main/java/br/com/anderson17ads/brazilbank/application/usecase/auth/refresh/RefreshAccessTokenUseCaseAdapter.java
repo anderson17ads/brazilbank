@@ -2,7 +2,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.auth.refresh;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.RefreshAccessTokenCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
@@ -17,14 +17,14 @@ import java.util.UUID;
 public class RefreshAccessTokenUseCaseAdapter implements RefreshAccessTokenUseCase {
     private final RefreshTokenRepository refreshTokenRepository;
     private final CredentialRepository credentialRepository;
-    private final RefreshTokenSecrets refreshTokenSecrets;
+    private final TokenSecrets refreshTokenSecrets;
     private final AccessTokenIssuer accessTokenIssuer;
     private final UnitOfWork unitOfWork;
 
     public RefreshAccessTokenUseCaseAdapter(
             RefreshTokenRepository refreshTokenRepository,
             CredentialRepository credentialRepository,
-            RefreshTokenSecrets refreshTokenSecrets,
+            TokenSecrets refreshTokenSecrets,
             AccessTokenIssuer accessTokenIssuer,
             UnitOfWork unitOfWork
     ) {

@@ -20,7 +20,7 @@ public class InboundAuthMapper {
     private static final String BEARER = "Bearer";
 
     public static LoginCommand toCommand(LoginRequest request) {
-        return new LoginCommand(request.email(), request.password());
+        return new LoginCommand(request.email(), request.password(), request.deviceToken());
     }
 
     public static ChangePasswordCommand toCommand(UUID customerId, ChangePasswordRequest request) {
@@ -48,7 +48,8 @@ public class InboundAuthMapper {
                 tokens.accessToken().value(),
                 BEARER,
                 tokens.accessToken().expiration().getSeconds(),
-                tokens.refreshToken()
+                tokens.refreshToken(),
+                tokens.deviceToken()
         );
     }
 }

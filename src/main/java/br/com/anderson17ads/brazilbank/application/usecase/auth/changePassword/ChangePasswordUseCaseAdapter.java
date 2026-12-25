@@ -9,6 +9,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.LoginAttempts;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.Password;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.TrustedDeviceRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.SamePasswordException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.TooManyLoginAttemptsException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.WrongCurrentPasswordException;
@@ -35,6 +36,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
     private final LoginAttemptsRepository loginAttemptsRepository;
     private final PasswordHasher passwordHasher;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final TrustedDeviceRepository trustedDeviceRepository;
     private final UnitOfWork unitOfWork;
 
     public ChangePasswordUseCaseAdapter(
@@ -43,6 +45,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
             LoginAttemptsRepository loginAttemptsRepository,
             PasswordHasher passwordHasher,
             RefreshTokenRepository refreshTokenRepository,
+            TrustedDeviceRepository trustedDeviceRepository,
             UnitOfWork unitOfWork
     ) {
         this.customerRepository = customerRepository;
@@ -50,6 +53,7 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
         this.loginAttemptsRepository = loginAttemptsRepository;
         this.passwordHasher = passwordHasher;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.trustedDeviceRepository = trustedDeviceRepository;
         this.unitOfWork = unitOfWork;
     }
 
@@ -100,6 +104,10 @@ public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
 
         credential.get().changePassword(passwordHasher.hash(newPassword));
         credentialRepository.save(credential.get());
+        // Before the sessions: a login from a device in progress holds the device, so this waits for it, and the
+        // session that login creates is ended right below. A device token is not access, but it would let whoever
+        // had the old password go on guessing outside the lock of the e-mail.
+        trustedDeviceRepository.deleteAllOfCustomer(customer.getId());
         refreshTokenRepository.revokeAllOfCustomer(customer.getId(), now);
         return Optional.empty();
     }

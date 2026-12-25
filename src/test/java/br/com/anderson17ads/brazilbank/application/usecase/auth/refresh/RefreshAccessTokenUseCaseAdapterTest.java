@@ -3,7 +3,7 @@ package br.com.anderson17ads.brazilbank.application.usecase.auth.refresh;
 import br.com.anderson17ads.brazilbank.application.command.auth.RefreshAccessTokenCommand;
 import br.com.anderson17ads.brazilbank.application.port.AccessToken;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.AuthTokens;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
@@ -49,7 +49,7 @@ class RefreshAccessTokenUseCaseAdapterTest {
     private CredentialRepository credentialRepository;
 
     @Mock
-    private RefreshTokenSecrets refreshTokenSecrets;
+    private TokenSecrets refreshTokenSecrets;
 
     @Mock
     private AccessTokenIssuer accessTokenIssuer;

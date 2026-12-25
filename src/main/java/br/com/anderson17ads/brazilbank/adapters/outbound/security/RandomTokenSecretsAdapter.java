@@ -1,6 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.security;
 
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -10,13 +10,13 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * A refresh token is 256 random bits, not a JWT: it means something only to this application, which looks it up,
+ * A refresh token or a device token is 256 random bits, not a JWT: it means something only to this application, which looks it up,
  * so there is nothing to sign or to read inside it.
  * <p>
  * The hash is SHA-256, not BCrypt as for passwords. A password is short and guessable, so its hash must be slow and
  * salted. 256 random bits cannot be guessed, and an unsalted hash lets the token be found by it in the database.
  */
-public class RandomRefreshTokenSecretsAdapter implements RefreshTokenSecrets {
+public class RandomTokenSecretsAdapter implements TokenSecrets {
     private static final int SECRET_BYTES = 32;
 
     private final SecureRandom random = new SecureRandom();

@@ -12,12 +12,13 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
+- Login attempts limited per e-mail, per client address and per trusted device: whoever locks someone's e-mail on purpose does not lock them out of the devices they already use
 - Password change confirmed by the current password, under the same attempt limit as the login
 - Password reset with a one-time code sent by e-mail (SMTP; locally, Mailpit), for whoever forgot the password
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
 - Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
-- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, expired password reset codes, job history)
+- Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, forgotten trusted devices, expired password reset codes, job history)
 - Alerts sent by e-mail and Slack with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
 - Distributed tracing with OpenTelemetry and Jaeger: one trace follows a transfer from the HTTP request to the notification, across the outbox and RabbitMQ
 - Domain-driven approach with `entities`, `value objects`, and `enums`
@@ -426,6 +427,7 @@ Every day at 03:15 the `cleanupJob` deletes what is no longer needed, so no tabl
 | `outbox_events` | Events sent more than 7 days ago (pending events are never deleted) |
 | `login_attempts` | Rows neither locked nor counting recent failures (they change nothing) |
 | `refresh_tokens` | Tokens of sessions that ended (7 days after the login) |
+| `trusted_devices` | Devices not used to log in for 90 days |
 | `password_resets` | Codes that expired (15 minutes after they were sent) |
 | `batch_*` | Job runs finished more than 90 days ago |
 
@@ -484,6 +486,7 @@ Content-Type: application/json
 |---|---|
 | `400` | A required field is missing or blank |
 | `422` | `email` is invalid or already registered, `document` is not a valid CPF or is already registered, `birth_date` is in the future, or `password` is too short or too long |
+| `429` | More than 10 customers created from the same address in an hour. The `Retry-After` header says how many seconds are left |
 
 ### Log in
 ```http
@@ -492,21 +495,31 @@ Content-Type: application/json
 
 {
   "email": "joao.pereira@example.com",
-  "password": "my-password-123"
+  "password": "my-password-123",
+  "device_token": "Zp4Lw7Rk..."
 }
 ```
+`device_token` is optional: the one a previous login gave this device.
+
 **Response Example** (`200 OK`)
 ```json
 {
   "access_token": "eyJhbGciOiJIUzI1NiJ9...",
   "token_type": "Bearer",
   "expires_in": 900,
-  "refresh_token": "hX3k9Qm2..."
+  "refresh_token": "hX3k9Qm2...",
+  "device_token": "Zp4Lw7Rk..."
 }
 ```
 The access token identifies the customer and expires in 15 minutes. Before or after that, the client gets a new one
 with the refresh token (`POST /auth/refresh`), without asking for the password again. A login lasts 7 days: then the
 refresh token stops working, and the customer logs in again. Keep the refresh token as safe as a password.
+
+`device_token` comes only in a login that did not send one: the device keeps it and sends it with the next logins.
+Anyone who knows an e-mail can lock it with 5 wrong passwords, but a login with the device token of that customer
+counts its failures on the device, not on the e-mail: the customer still gets in from the devices they use, and the
+device is locked only by its own 5 failures. The token stays valid for 90 days after the last login with it, and
+stops working when the password changes or is reset.
 
 **Errors**
 | Status | When |
@@ -514,7 +527,7 @@ refresh token stops working, and the customer logs in again. Keep the refresh to
 | `400` | `email` or `password` missing |
 | `401` | Wrong e-mail or password (the answer does not tell which) |
 | `422` | `email` has an invalid format |
-| `429` | 5 failures with this e-mail in 15 minutes: it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing. Also: more than 30 logins from the same address (IPv6: the same /64 network) in 15 minutes, whatever the e-mails. Refused before checking anything, so it does not count as a failure of the e-mail |
+| `429` | 5 failures with this e-mail in 15 minutes (or from this device, with its `device_token`): it is locked for 15 minutes, even for the right password. The `Retry-After` header says how many seconds are left. Unknown e-mails are locked the same way, so the lock reveals nothing. Also: more than 30 logins from the same address (IPv6: the same /64 network) in 15 minutes, whatever the e-mails. Refused before checking anything, so it does not count as a failure of the e-mail |
 
 ### Renew the access token
 Exchanges the refresh token for a new access token and a new refresh token. Public: the refresh token is the proof.
@@ -568,7 +581,7 @@ Content-Type: application/json
 
 A wrong current password counts as a failed login of the customer's e-mail: a stolen token is not enough to guess
 the password without limit. The change ends every session of the customer, on every device (all refresh tokens):
-they log in again with the new password. Access tokens already issued work until they expire (15 minutes at most).
+they log in again with the new password, and get new device tokens. Access tokens already issued work until they expire (15 minutes at most).
 
 **Errors**
 | Status | When |
@@ -604,7 +617,7 @@ Content-Type: application/json
 **Response:** `204 No Content`.
 
 After 5 wrong codes, the code stops working, even the right one: ask for a new one. The reset ends every session of
-the customer, as a password change does, and unlocks the e-mail if someone locked it guessing passwords. It also
+the customer and forgets their device tokens, as a password change does, and unlocks the e-mail if someone locked it guessing passwords. It also
 works for customers registered before passwords existed: it creates their password.
 
 **Errors**

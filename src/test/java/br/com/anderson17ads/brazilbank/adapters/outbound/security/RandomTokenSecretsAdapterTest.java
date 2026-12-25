@@ -7,9 +7,9 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class RandomRefreshTokenSecretsAdapterTest {
+class RandomTokenSecretsAdapterTest {
 
-    private final RandomRefreshTokenSecretsAdapter secrets = new RandomRefreshTokenSecretsAdapter();
+    private final RandomTokenSecretsAdapter secrets = new RandomTokenSecretsAdapter();
 
     @Test
     void shouldGenerateA256BitSecretSafeForAUrl() {

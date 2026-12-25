@@ -11,6 +11,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.Password;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordReset;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.credential.TrustedDeviceRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidPasswordException;
 import br.com.anderson17ads.brazilbank.domain.credential.exception.InvalidPasswordResetCodeException;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
@@ -69,6 +70,9 @@ class ResetPasswordUseCaseAdapterTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Mock
+    private TrustedDeviceRepository trustedDeviceRepository;
+
+    @Mock
     private PasswordResetCodes passwordResetCodes;
 
     @Mock
@@ -92,7 +96,7 @@ class ResetPasswordUseCaseAdapterTest {
         passwordReset = PasswordReset.request(CUSTOMER_ID, CODE_HASH, LocalDateTime.now().minusMinutes(1));
         useCase = new ResetPasswordUseCaseAdapter(
                 customerRepository, passwordResetRepository, credentialRepository, loginAttemptsRepository,
-                refreshTokenRepository, passwordResetCodes, passwordHasher, unitOfWork
+                refreshTokenRepository, trustedDeviceRepository, passwordResetCodes, passwordHasher, unitOfWork
         );
     }
 
@@ -146,10 +150,12 @@ class ResetPasswordUseCaseAdapterTest {
         useCase.execute(command(CODE));
 
         // then: the slow hash comes first, so no lock is held during it
-        InOrder order = inOrder(passwordHasher, passwordResetRepository, credentialRepository, refreshTokenRepository);
+        InOrder order = inOrder(passwordHasher, passwordResetRepository, credentialRepository, trustedDeviceRepository,
+                refreshTokenRepository);
         order.verify(passwordHasher).hash(any(Password.class));
         order.verify(passwordResetRepository).lockByCustomerId(CUSTOMER_ID);
         order.verify(credentialRepository).lockByCustomerId(CUSTOMER_ID);
+        order.verify(trustedDeviceRepository).deleteAllOfCustomer(CUSTOMER_ID);
         order.verify(refreshTokenRepository).revokeAllOfCustomer(eq(CUSTOMER_ID), any(LocalDateTime.class));
     }
 

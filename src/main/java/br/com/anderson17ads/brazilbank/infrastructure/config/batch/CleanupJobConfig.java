@@ -7,6 +7,7 @@ import br.com.anderson17ads.brazilbank.adapters.inbound.batch.PurgeTasklet;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -25,7 +26,7 @@ import java.time.LocalDateTime;
 import java.util.function.IntUnaryOperator;
 
 /**
- * The cleanup job: four steps, one per table that would otherwise grow forever. Each step is a tasklet
+ * The cleanup job: one step per table that would otherwise grow forever. Each step is a tasklet
  * (a piece of code repeated until it says it finished), not a chunk: there is nothing to read item by item,
  * only "delete the next batch".
  */
@@ -48,12 +49,13 @@ public class CleanupJobConfig {
     @Bean
     public Job cleanupJob(
             Step purgeOutboxStep, Step purgeLoginAttemptsStep, Step purgeRefreshTokensStep,
-            Step purgePasswordResetsStep, Step purgeBatchHistoryStep
+            Step purgeTrustedDevicesStep, Step purgePasswordResetsStep, Step purgeBatchHistoryStep
     ) {
         return new JobBuilder(CleanupJobLauncher.NAME, jobRepository)
                 .start(purgeOutboxStep)
                 .next(purgeLoginAttemptsStep)
                 .next(purgeRefreshTokensStep)
+                .next(purgeTrustedDevicesStep)
                 .next(purgePasswordResetsStep)
                 .next(purgeBatchHistoryStep)
                 .build();
@@ -72,6 +74,11 @@ public class CleanupJobConfig {
     @Bean
     public Step purgeRefreshTokensStep(PurgeExpiredRefreshTokensUseCase purgeExpiredRefreshTokensUseCase) {
         return purgeStep("purgeRefreshTokensStep", purgeExpiredRefreshTokensUseCase::execute);
+    }
+
+    @Bean
+    public Step purgeTrustedDevicesStep(PurgeExpiredTrustedDevicesUseCase purgeExpiredTrustedDevicesUseCase) {
+        return purgeStep("purgeTrustedDevicesStep", purgeExpiredTrustedDevicesUseCase::execute);
     }
 
     @Bean

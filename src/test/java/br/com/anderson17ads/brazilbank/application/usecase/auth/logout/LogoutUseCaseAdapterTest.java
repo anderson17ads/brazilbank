@@ -1,7 +1,7 @@
 package br.com.anderson17ads.brazilbank.application.usecase.auth.logout;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.LogoutCommand;
-import br.com.anderson17ads.brazilbank.application.port.RefreshTokenSecrets;
+import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
@@ -40,7 +40,7 @@ class LogoutUseCaseAdapterTest {
     private CredentialRepository credentialRepository;
 
     @Mock
-    private RefreshTokenSecrets refreshTokenSecrets;
+    private TokenSecrets refreshTokenSecrets;
 
     private boolean ranInsideUnitOfWork;
     private LogoutUseCaseAdapter useCase;

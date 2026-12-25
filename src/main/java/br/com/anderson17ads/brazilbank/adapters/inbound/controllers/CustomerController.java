@@ -49,9 +49,12 @@ public class CustomerController {
         this.listNotificationUseCase = listNotificationUseCase;
     }
 
-    @Operation(summary = "Create a customer", description = "Public: this is how a customer gets the password used to log in.")
+    @Operation(summary = "Create a customer", description = "Public: this is how a customer gets the password used to "
+            + "log in. Each address may create 10 customers per hour.")
     @ApiResponse(responseCode = "201", description = "Customer created", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "422", description = "Invalid or already registered e-mail or CPF, birth date in the future, or weak password")
+    @ApiResponse(responseCode = "429", description = "Too many customers created from this address. The Retry-After "
+            + "header says how many seconds are left")
     @SecurityRequirements
     @PostMapping
     public ResponseEntity<CustomerResponse> create(@Valid @RequestBody CustomerRequest request) {
