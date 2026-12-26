@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedSessionRevocation;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.JwtAccessTokenIssuerAdapter;
 import br.com.anderson17ads.brazilbank.application.command.auth.LogoutCommand;
 import br.com.anderson17ads.brazilbank.application.command.auth.RefreshAccessTokenCommand;
@@ -9,6 +10,8 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshA
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -19,12 +22,15 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * Access tokens refused before they expire, when their session ends: logout, password change, reuse of a refresh
@@ -46,6 +52,9 @@ class SessionRevocationIntegrationTest extends IntegrationTest {
 
     @Autowired
     private JwtEncoder jwtEncoder;
+
+    @Autowired
+    private CacheManager cacheManager;
 
     private UUID customerId;
 
@@ -111,14 +120,47 @@ class SessionRevocationIntegrationTest extends IntegrationTest {
 
         // when
         readOwnData(session);
-        String active = RedisContainer.asAdmin().opsForValue().get(key);
+        boolean activeRevoked = cachedAnswer(sessionId).revoked();
         logout(session.path("refresh_token").asString());
-        String ended = RedisContainer.asAdmin().opsForValue().get(key);
+        boolean endedRevoked = cachedAnswer(sessionId).revoked();
 
         // then: the API reaches these keys (otherwise every request would quietly go to the database)
-        assertThat(active).isEqualTo("false");
-        assertThat(ended).isEqualTo("true");
+        assertThat(activeRevoked).isFalse();
+        assertThat(endedRevoked).isTrue();
         assertThat(RedisContainer.asAdmin().getExpire(key)).isBetween(1L, 60L);
+    }
+
+    @Test
+    void shouldNotLetTheActiveAnswerOfAnotherSessionOpenAnEndedOne() {
+        // given an active session and an ended one, both answered in the cache
+        JsonNode active = login();
+        JsonNode ended = login();
+        readOwnData(active);
+        logout(ended.path("refresh_token").asString());
+        List<UUID> sessions = jdbcTemplate.queryForList(
+                "SELECT DISTINCT family_id FROM refresh_tokens WHERE revoked_at IS NULL", UUID.class);
+        UUID activeSession = sessions.getFirst();
+        UUID endedSession = jdbcTemplate.queryForObject(
+                "SELECT DISTINCT family_id FROM refresh_tokens WHERE revoked_at IS NOT NULL", UUID.class);
+
+        // when someone with the password of Redis copies the encrypted "active" into the ended session's key
+        byte[] activeAnswer = RedisContainer.asAdmin().execute((RedisCallback<byte[]>) connection ->
+                connection.stringCommands().get(key(activeSession)));
+        RedisContainer.asAdmin().execute((RedisCallback<Object>) connection ->
+                connection.stringCommands().set(key(endedSession), activeAnswer));
+
+        // then the answer is of another session: refused, and the database says it ended
+        assertThat(readOwnData(ended)).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(readOwnData(active)).isEqualTo(HttpStatus.OK);
+    }
+
+    private CachedSessionRevocation cachedAnswer(UUID sessionId) {
+        return await().atMost(Duration.ofSeconds(5)).until(() -> cacheManager.getCache("session-revocations")
+                .get(sessionId.toString(), CachedSessionRevocation.class), answer -> answer != null);
+    }
+
+    private static byte[] key(UUID sessionId) {
+        return ("session-revocations::" + sessionId).getBytes(StandardCharsets.UTF_8);
     }
 
     @Test

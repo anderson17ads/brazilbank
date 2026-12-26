@@ -7,7 +7,10 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
+import org.springframework.data.redis.serializer.SerializationException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -31,6 +34,11 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
  * fills an empty key. What remains is a write lost while Redis was unreachable, which leaves "active" in the cache for
  * at most its short time to live.
  *
+ * <p>Redis sees the answer only encrypted ({@link CacheCipher}), with the session and its own end of life inside
+ * ({@link CachedSessionRevocation}). Whoever has the password of Redis cannot write "active" for an ended session: not
+ * a new one (without the key), not another session's, not an old one of this session put back after the logout. An
+ * entry like that is a miss, removed and read again from the database.
+ *
  * <p>Only this answer is cached. Everything else (the tokens, the locks) always goes to the database.
  */
 public class CachingRefreshTokenRepository implements RefreshTokenRepository {
@@ -41,11 +49,18 @@ public class CachingRefreshTokenRepository implements RefreshTokenRepository {
     private final RefreshTokenRepository database;
     private final Cache cache;
     private final CircuitBreaker circuitBreaker;
+    private final Duration timeToLive;
 
-    public CachingRefreshTokenRepository(RefreshTokenRepository database, Cache cache, CircuitBreaker circuitBreaker) {
+    /**
+     * @param timeToLive the time to live of the cache, also written inside each entry
+     */
+    public CachingRefreshTokenRepository(
+            RefreshTokenRepository database, Cache cache, CircuitBreaker circuitBreaker, Duration timeToLive
+    ) {
         this.database = database;
         this.cache = cache;
         this.circuitBreaker = circuitBreaker;
+        this.timeToLive = timeToLive;
     }
 
     @Override
@@ -79,9 +94,27 @@ public class CachingRefreshTokenRepository implements RefreshTokenRepository {
 
     private Optional<Boolean> readFromCache(UUID familyId) {
         try {
-            return Optional.ofNullable(circuitBreaker.executeSupplier(() -> cache.get(key(familyId), Boolean.class)));
+            CachedSessionRevocation cached = circuitBreaker.executeSupplier(
+                    () -> cache.get(key(familyId), CachedSessionRevocation.class)
+            );
+            if (cached == null) {
+                return Optional.empty();
+            }
+            if (!cached.answersFor(familyId, Instant.now())) {
+                // Not written by the API for this key: put there from another key, or put back past its end
+                log.warn("Cache entry refused", kv("cache", CACHE_NAME), kv("reason", "wrong key or expired"));
+                evictQuietly(familyId);
+                return Optional.empty();
+            }
+            return Optional.of(cached.revoked());
         } catch (CallNotPermittedException e) {
             // The circuit is open: Redis is known to be failing, so it is not even tried
+            return Optional.empty();
+        } catch (SerializationException e) {
+            // Redis answered, but with something the key cannot decrypt (another key, or changed in Redis): removed,
+            // so the next read fills it again
+            warnCacheFailure("read", e);
+            evictQuietly(familyId);
             return Optional.empty();
         } catch (RuntimeException e) {
             warnCacheFailure("read", e);
@@ -91,7 +124,8 @@ public class CachingRefreshTokenRepository implements RefreshTokenRepository {
 
     private void cacheIfAbsent(UUID familyId, boolean revoked) {
         try {
-            circuitBreaker.executeRunnable(() -> cache.putIfAbsent(key(familyId), revoked));
+            CachedSessionRevocation answer = answer(familyId, revoked);
+            circuitBreaker.executeRunnable(() -> cache.putIfAbsent(key(familyId), answer));
         } catch (CallNotPermittedException e) {
             // The circuit is open: the answer is simply not cached this time
         } catch (RuntimeException e) {
@@ -101,9 +135,21 @@ public class CachingRefreshTokenRepository implements RefreshTokenRepository {
 
     private void markEnded(UUID familyId) {
         try {
-            cache.put(key(familyId), true);
+            cache.put(key(familyId), answer(familyId, true));
         } catch (RuntimeException e) {
             warnCacheFailure("replace", e);
+        }
+    }
+
+    private CachedSessionRevocation answer(UUID familyId, boolean revoked) {
+        return new CachedSessionRevocation(familyId, revoked, Instant.now().plus(timeToLive));
+    }
+
+    private void evictQuietly(UUID familyId) {
+        try {
+            cache.evict(key(familyId));
+        } catch (RuntimeException e) {
+            warnCacheFailure("evict", e);
         }
     }
 

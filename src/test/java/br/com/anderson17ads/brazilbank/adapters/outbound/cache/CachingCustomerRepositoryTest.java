@@ -12,6 +12,7 @@ import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.data.redis.serializer.SerializationException;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -31,6 +32,7 @@ import static org.mockito.Mockito.when;
 class CachingCustomerRepositoryTest {
 
     private static final UUID ID = UUID.randomUUID();
+    private static final Duration TIME_TO_LIVE = Duration.ofMinutes(10);
 
     private CustomerRepository database;
     private Cache cache;
@@ -43,7 +45,7 @@ class CachingCustomerRepositoryTest {
         // Spring's in-memory cache: the same interface as the Redis one
         cache = new ConcurrentMapCache(CachingCustomerRepository.CACHE_NAME, false);
         circuitBreaker = CacheCircuitBreaker.create(Duration.ofMinutes(1));
-        repository = new CachingCustomerRepository(database, cache, circuitBreaker);
+        repository = new CachingCustomerRepository(database, cache, circuitBreaker, TIME_TO_LIVE);
     }
 
     @Test
@@ -115,7 +117,7 @@ class CachingCustomerRepositoryTest {
         when(broken.get(any(), eq(CachedCustomer.class))).thenThrow(new IllegalStateException("Redis is down"));
         when(broken.putIfAbsent(any(), any())).thenThrow(new IllegalStateException("Redis is down"));
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
-        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker);
+        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker, TIME_TO_LIVE);
 
         // when
         Optional<Customer> customer = withBrokenCache.findById(ID);
@@ -132,7 +134,7 @@ class CachingCustomerRepositoryTest {
         when(database.save(any(Customer.class))).thenReturn(customer());
 
         // when
-        Customer saved = new CachingCustomerRepository(database, broken, circuitBreaker).save(customer());
+        Customer saved = new CachingCustomerRepository(database, broken, circuitBreaker, TIME_TO_LIVE).save(customer());
 
         // then
         assertThat(saved.getId()).isEqualTo(ID);
@@ -143,7 +145,7 @@ class CachingCustomerRepositoryTest {
         // given: a cache that fails, read until the circuit opens (each read tries to read and to write it)
         Cache broken = brokenCache(new IllegalStateException("Redis is down"));
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
-        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker);
+        CachingCustomerRepository withBrokenCache = new CachingCustomerRepository(database, broken, circuitBreaker, TIME_TO_LIVE);
         for (int read = 0; read < 3; read++) {
             withBrokenCache.findById(ID);
         }
@@ -175,12 +177,52 @@ class CachingCustomerRepositoryTest {
     }
 
     @Test
+    void shouldReadFromTheDatabaseWhenTheEntryIsOfAnotherCustomer() {
+        // given: someone with the password of Redis copied another customer's (encrypted) entry into this key
+        UUID otherId = UUID.randomUUID();
+        cache.put(ID.toString(), new CachedCustomer(otherId, "João Pereira", "joao@example.com", "11144477735",
+                "11900000000", LocalDate.of(1985, 3, 10), LocalDateTime.now(), null, null,
+                Instant.now().plus(TIME_TO_LIVE)));
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+
+        // when
+        Optional<Customer> found = repository.findById(ID);
+
+        // then: never someone else's data; the entry is removed, and the right one takes its place
+        assertSameCustomer(found.get(), customer());
+        assertThat(cache.get(ID.toString(), CachedCustomer.class).id()).isEqualTo(ID);
+    }
+
+    @Test
+    void shouldReadFromTheDatabaseWhenTheEntryIsPastItsOwnEnd() {
+        // given: an old entry, put back by someone with the password of Redis (without a time to live)
+        cache.put(ID.toString(), CachedCustomer.from(changedCustomer(), Instant.now().minusSeconds(1)));
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+
+        // when / then
+        assertSameCustomer(repository.findById(ID).get(), customer());
+    }
+
+    @Test
+    void shouldRemoveAnUnreadableEntry() {
+        // given
+        Cache withBadEntry = brokenCache(new SerializationException("Cannot be decrypted with this key"));
+        when(database.findById(ID)).thenReturn(Optional.of(customer()));
+
+        // when
+        new CachingCustomerRepository(database, withBadEntry, circuitBreaker, TIME_TO_LIVE).findById(ID);
+
+        // then: otherwise the next reads could not fill the key (they only fill empty ones) until it expired
+        verify(withBadEntry).evict(ID.toString());
+    }
+
+    @Test
     void shouldKeepTryingTheCacheWhenOnlyAValueIsUnreadable() {
         // given: one entry that cannot be read (e.g. written by an older version of the class); Redis itself works
         Cache withBadEntry = brokenCache(new SerializationException("Unreadable value"));
         when(database.findById(ID)).thenReturn(Optional.of(customer()));
         CachingCustomerRepository repositoryWithBadEntry =
-                new CachingCustomerRepository(database, withBadEntry, circuitBreaker);
+                new CachingCustomerRepository(database, withBadEntry, circuitBreaker, TIME_TO_LIVE);
 
         // when
         for (int read = 0; read < 10; read++) {
@@ -198,7 +240,7 @@ class CachingCustomerRepositoryTest {
         when(database.existsById(ID)).thenReturn(true);
 
         // when
-        boolean exists = new CachingCustomerRepository(database, spy, circuitBreaker).existsById(ID);
+        boolean exists = new CachingCustomerRepository(database, spy, circuitBreaker, TIME_TO_LIVE).existsById(ID);
 
         // then
         assertThat(exists).isTrue();

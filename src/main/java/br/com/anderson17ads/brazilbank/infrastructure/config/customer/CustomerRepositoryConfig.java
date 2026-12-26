@@ -5,9 +5,12 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer.J
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.customer.JpaCustomerRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Duration;
 
 @Configuration
 public class CustomerRepositoryConfig {
@@ -18,12 +21,14 @@ public class CustomerRepositoryConfig {
     public CustomerRepository customerRepository(
             JpaCustomerRepository jpaCustomerRepository,
             CacheManager cacheManager,
-            CircuitBreaker cacheCircuitBreaker
+            CircuitBreaker cacheCircuitBreaker,
+            @Value("${cache.customers.time-to-live}") Duration timeToLive
     ) {
         return new CachingCustomerRepository(
                 new JpaCustomerRepositoryAdapter(jpaCustomerRepository),
                 cacheManager.getCache(CachingCustomerRepository.CACHE_NAME),
-                cacheCircuitBreaker
+                cacheCircuitBreaker,
+                timeToLive
         );
     }
 }

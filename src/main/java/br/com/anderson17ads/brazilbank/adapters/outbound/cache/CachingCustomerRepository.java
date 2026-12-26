@@ -10,7 +10,10 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
+import org.springframework.data.redis.serializer.SerializationException;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,6 +40,10 @@ import static net.logstash.logback.argument.StructuredArguments.kv;
  * late reader to fill with v1). And a read writes with putIfAbsent (SET NX in Redis): it only fills an empty key,
  * never replaces what is there. What remains is the time to live: two changes of the same customer at the same
  * moment, or a write lost while Redis is unreachable, leave a stale copy for at most that long.
+ *
+ * <p>Redis sees the customer only encrypted ({@link CacheCipher}). An entry that cannot be decrypted (another key,
+ * changed in Redis), or that is not of this customer or is past its own end of life, is a miss: removed, and read again
+ * from the database. Whoever has the password of Redis can then only erase entries, which costs a query.
  */
 public class CachingCustomerRepository implements CustomerRepository {
     public static final String CACHE_NAME = "customers";
@@ -46,11 +53,18 @@ public class CachingCustomerRepository implements CustomerRepository {
     private final CustomerRepository database;
     private final Cache cache;
     private final CircuitBreaker circuitBreaker;
+    private final Duration timeToLive;
 
-    public CachingCustomerRepository(CustomerRepository database, Cache cache, CircuitBreaker circuitBreaker) {
+    /**
+     * @param timeToLive the time to live of the cache, also written inside each entry
+     */
+    public CachingCustomerRepository(
+            CustomerRepository database, Cache cache, CircuitBreaker circuitBreaker, Duration timeToLive
+    ) {
         this.database = database;
         this.cache = cache;
         this.circuitBreaker = circuitBreaker;
+        this.timeToLive = timeToLive;
     }
 
     /**
@@ -80,9 +94,24 @@ public class CachingCustomerRepository implements CustomerRepository {
     private Optional<Customer> readFromCache(UUID id) {
         try {
             CachedCustomer cached = circuitBreaker.executeSupplier(() -> cache.get(key(id), CachedCustomer.class));
-            return Optional.ofNullable(cached).map(OutboundCustomerMapper::toDomain);
+            if (cached == null) {
+                return Optional.empty();
+            }
+            if (!cached.answersFor(id, Instant.now())) {
+                // Not written by the API for this key: put there from another key, or kept past its end
+                log.warn("Cache entry refused", kv("cache", CACHE_NAME), kv("reason", "wrong key or expired"));
+                evictQuietly(id);
+                return Optional.empty();
+            }
+            return Optional.of(OutboundCustomerMapper.toDomain(cached));
         } catch (CallNotPermittedException e) {
             // The circuit is open: Redis is known to be failing, so it is not even tried
+            return Optional.empty();
+        } catch (SerializationException e) {
+            // Redis answered, but with something the key cannot decrypt (another key, or changed in Redis): removed,
+            // so the next read fills it again
+            warnCacheFailure("read", e);
+            evictQuietly(id);
             return Optional.empty();
         } catch (RuntimeException e) {
             warnCacheFailure("read", e);
@@ -96,7 +125,7 @@ public class CachingCustomerRepository implements CustomerRepository {
      */
     private void cacheIfAbsent(Customer customer) {
         try {
-            CachedCustomer cached = CachedCustomer.from(customer);
+            CachedCustomer cached = CachedCustomer.from(customer, validUntil());
             circuitBreaker.executeRunnable(() -> cache.putIfAbsent(key(customer.getId()), cached));
         } catch (CallNotPermittedException e) {
             // The circuit is open: the customer is simply not cached this time
@@ -107,9 +136,21 @@ public class CachingCustomerRepository implements CustomerRepository {
 
     private void replaceInCache(Customer customer) {
         try {
-            cache.put(key(customer.getId()), CachedCustomer.from(customer));
+            cache.put(key(customer.getId()), CachedCustomer.from(customer, validUntil()));
         } catch (RuntimeException e) {
             warnCacheFailure("replace", e);
+        }
+    }
+
+    private Instant validUntil() {
+        return Instant.now().plus(timeToLive);
+    }
+
+    private void evictQuietly(UUID id) {
+        try {
+            cache.evict(key(id));
+        } catch (RuntimeException e) {
+            warnCacheFailure("evict", e);
         }
     }
 

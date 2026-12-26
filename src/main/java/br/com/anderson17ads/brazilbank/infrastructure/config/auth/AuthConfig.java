@@ -76,12 +76,14 @@ public class AuthConfig {
     public RefreshTokenRepository refreshTokenRepository(
             JpaRefreshTokenRepository jpaRefreshTokenRepository,
             CacheManager cacheManager,
-            CircuitBreaker cacheCircuitBreaker
+            CircuitBreaker cacheCircuitBreaker,
+            @Value("${cache.session-revocations.time-to-live}") Duration timeToLive
     ) {
         return new CachingRefreshTokenRepository(
                 new JpaRefreshTokenRepositoryAdapter(jpaRefreshTokenRepository),
                 cacheManager.getCache(CachingRefreshTokenRepository.CACHE_NAME),
-                cacheCircuitBreaker
+                cacheCircuitBreaker,
+                timeToLive
         );
     }
 

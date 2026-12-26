@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -20,6 +21,20 @@ class CacheConfigTest {
     @Test
     void shouldAcceptARedisPassword() {
         assertThatCode(() -> CacheConfig.requirePassword("a-password")).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "not base64!", "c2hvcnQ="})
+    void shouldRefuseToStartWithoutAnEncryptionKeyOf32Bytes(String key) {
+        assertThatThrownBy(() -> CacheConfig.encryptionKey(key))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("Set CACHE_ENCRYPTION_KEY")
+                .hasMessageContaining("openssl rand -base64 32");
+    }
+
+    @Test
+    void shouldAcceptAnEncryptionKeyOf32Bytes() {
+        assertThat(CacheConfig.encryptionKey("b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OS0wMTIzNDU=").getEncoded()).hasSize(32);
     }
 
     @Test

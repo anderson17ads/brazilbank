@@ -99,6 +99,8 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # The authority that signed the certificate of Redis (mounted below): a Redis with another certificate is refused
       REDIS_CA_CERT: file:/etc/brazilbank/redis-ca.crt
+      # Encrypts what goes to Redis. Empty when missing: the API then refuses to start and says how to create one.
+      CACHE_ENCRYPTION_KEY: ${CACHE_ENCRYPTION_KEY:-}
       # Empty when missing: the API then refuses to start and says how to create one.
       JWT_SECRET: ${JWT_SECRET:-}
       # The operators, who run a job by hand (/actuator/jobs): the file mounted below

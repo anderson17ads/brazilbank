@@ -17,7 +17,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - Password change confirmed by the current password, under the same attempt limit as the login
 - Password reset with a one-time code sent by e-mail (SMTP; locally, Mailpit), for whoever forgot the password
 - Asynchronous transfer notifications with RabbitMQ and the transactional outbox pattern
-- Redis cache for customer reads, which the API can live without: if Redis stops, reads go to the database
+- Redis cache for customer reads, encrypted, which the API can live without: if Redis stops, reads go to the database
 - Daily savings yield paid by a Spring Batch job, in chunks, restartable from where it stopped
 - Nightly cleanup job that deletes old rows in small batches (sent outbox events, inactive login attempts, refresh tokens of ended sessions, forgotten trusted devices, expired password reset codes, job history)
 - Alerts sent by e-mail and Slack with Alertmanager, routed by severity (critical to on-call every hour, warning to the team)
@@ -62,11 +62,13 @@ Copy the example file and adjust the values (the `.env` file is not versioned):
 ```bash
 cp .env.example .env
 ```
-Three values are required, and neither the application nor Docker Compose starts without them:
+Four values are required, and neither the application nor Docker Compose starts without them:
 
 - `JWT_SECRET`: the key that signs the login tokens. Generate it with `openssl rand -base64 32`.
 - `REDIS_PASSWORD`: the password of Redis, which keeps customers' e-mails and CPFs in the cache. Generate it with
   `openssl rand -hex 32` (letters and digits only).
+- `CACHE_ENCRYPTION_KEY`: the key that encrypts what goes to Redis, kept out of it. Generate it with
+  `openssl rand -base64 32`. Changing it only empties the cache.
 - `MAIL_PASSWORD`: the password of the API on the mail server, which sends the password reset codes. Locally, Mailpit
   is created with it. Generate it with `openssl rand -hex 32`.
 
@@ -370,10 +372,14 @@ findById ──► Redis has it? ── yes ──► answer
   Redis for 1 minute (`cache.session-revocations.time-to-live`, `CachingRefreshTokenRepository`), so a session costs
   at most one query a minute. Ending a session writes "ended" at once, and a missing answer (expired, dropped, or Redis
   down) comes from the database, which is the truth: Redis losing it never lets an ended session in.
-- **Readable:** entries are JSON, e.g.
-  `docker exec -it brazilbank-redis redis-cli --tls --cacert /tls/ca.crt --user brazilbank get customers::<id>`. Hits and
-  misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds` (measured by the Redis
-  client, label `db_operation`); both are in the Grafana dashboard.
+- **Encrypted:** entries are JSON encrypted with AES-256-GCM (`CacheCipher`), with the key `CACHE_ENCRYPTION_KEY`,
+  which never goes to Redis. `redis-cli get customers::<id>` shows only noise. GCM also authenticates: a value
+  changed in Redis, or written without the key, is read as a miss. Inside the encrypted value go the id it belongs to
+  and its own end of life, so whoever writes to Redis cannot copy one customer's entry into another's key (the API
+  would show it to the wrong person), nor put an old "session active" back after a logout for longer than its
+  1 minute. Changing the key only empties the cache: the database answers until each entry is written again.
+- **Measured:** hits and misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds`
+  (measured by the Redis client, label `db_operation`); both are in the Grafana dashboard.
 
 Redis keeps nothing on disk (it is a copy of PostgreSQL) and, when full, drops the least recently used keys. It holds
 personal data (the e-mail and CPF of the cached customers), so it is locked down (`redis/redis.conf`):
@@ -382,15 +388,16 @@ personal data (the e-mail and CPF of the cached customers), so it is locked down
   `REDIS_CA_CERT` and is valid for the name it connected to, so an impostor Redis does not get the password.
 - **Only the API's user:** the default user, which can do everything, is off. The API logs in as `brazilbank`
   (`REDIS_PASSWORD`), which reaches only the keys of the caches (`customers::*`, `session-revocations::*`) and of the
-  rate limit (`rate-limit::*`), and only the commands they use. A leaked password reads the cache, but cannot run `FLUSHALL`,
+  rate limit (`rate-limit::*`), and only the commands they use. A leaked password reads the cache (only encrypted values), but cannot run `FLUSHALL`,
   `KEYS` or `CONFIG`: Redis answers `NOPERM` (`RedisAccessIntegrationTest`).
 - **The password never goes in an argument**, which anyone on the machine would see with `ps`: `redis/start.sh` adds
   it to the user's line and gives the configuration to Redis through standard input. With `redis-cli`, it goes in the
   `REDISCLI_AUTH` variable (already set in the container).
 - **Not root** inside the container (`user: redis`).
 
-The values are still plain text inside Redis: whoever has the password, or a copy of its memory, reads them (see the
-technical debts).
+With the values encrypted, the password of Redis, a copy of its memory or of its traffic reads nothing of the
+customers. The certificates are local ones, made by a script; in production they come from the company's authority or
+the cloud provider, renewed by themselves (see the technical debts).
 
 ---
 

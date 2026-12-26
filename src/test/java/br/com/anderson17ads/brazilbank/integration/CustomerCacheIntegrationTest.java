@@ -1,7 +1,9 @@
 package br.com.anderson17ads.brazilbank.integration;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedCustomer;
+import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.domain.customer.Customer;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -12,10 +14,14 @@ import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -49,6 +55,9 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
     @Autowired
     private CacheManager cacheManager;
 
+    @Autowired
+    private CreateCustomerUseCase createCustomerUseCase;
+
     @Test
     void shouldServeTheCustomerFromTheCacheAfterTheFirstRead() {
         // given a customer read once
@@ -67,20 +76,43 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void shouldStoreTheCustomerAsJsonWithATimeToLive() {
+    void shouldStoreTheCustomerEncryptedWithATimeToLive() {
         // given
         UUID customerId = givenCustomer();
 
         // when
         getCustomer(customerId);
 
-        // then: readable with redis-cli, and gone by itself after the time to live (10 minutes)
+        // then: in Redis, not a word of the customer; the API reads it back with the key
         String key = "customers::" + customerId;
-        assertThat(redis.opsForValue().get(key))
-                .startsWith("{")
-                .contains("\"name\":\"Maria Silva\"")
-                .contains("\"birth_date\":\"1990-05-15\"");
+        assertThat(new String(rawValue(key), StandardCharsets.ISO_8859_1))
+                .doesNotContain("Maria")
+                .doesNotContain("maria.silva@example.com")
+                .doesNotContain("52998224725")
+                .doesNotContain("birth_date");
+        assertThat(cachedName(customerId)).isEqualTo("Maria Silva");
+        // and gone by itself after the time to live (10 minutes)
         assertThat(redis.getExpire(key)).isBetween(590L, 600L);
+    }
+
+    @Test
+    void shouldNeverShowACustomerTheDataOfAnotherOnePutInTheirKey() {
+        // given two customers in the cache
+        UUID maria = givenCustomer();
+        UUID joao = createCustomerUseCase.execute(new CreateCustomerCommand(
+                "João Pereira", "joao.pereira@example.com", "11144477735", "11900000000", LocalDate.of(1985, 3, 10),
+                PASSWORD
+        )).getId();
+        getCustomer(maria);
+        await().atMost(Duration.ofSeconds(5)).until(() -> cachedName(joao) != null);
+
+        // when someone with the password of Redis copies João's encrypted entry into Maria's key
+        byte[] joaosEntry = rawValue("customers::" + joao);
+        RedisContainer.asAdmin().execute((RedisCallback<Object>) connection ->
+                connection.stringCommands().set(("customers::" + maria).getBytes(StandardCharsets.UTF_8), joaosEntry));
+
+        // then Maria still sees only her own data, read from the database
+        assertThat(getCustomer(maria).getResponseBody().path("name").asString()).isEqualTo("Maria Silva");
     }
 
     @Test
@@ -110,7 +142,7 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         unitOfWork.execute(() -> customerRepository.save(renamed(original, "Maria Souza")));
 
         // then the cache has the new version: changed again behind the API's back, the API still answers from it
-        awaitInCache(customerId, "\"name\":\"Maria Souza\"");
+        awaitInCache(customerId, "Maria Souza");
         jdbcTemplate.update("UPDATE customers SET name = 'Changed In The Database' WHERE id = ?", customerId);
         assertThat(getCustomer(customerId).getResponseBody().path("name").asString()).isEqualTo("Maria Souza");
     }
@@ -121,13 +153,14 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
         UUID customerId = givenCustomer();
         Customer readBeforeTheChange = customerRepository.findById(customerId).orElseThrow();
         unitOfWork.execute(() -> customerRepository.save(renamed(readBeforeTheChange, "Maria Souza")));
-        awaitInCache(customerId, "\"name\":\"Maria Souza\"");
+        awaitInCache(customerId, "Maria Souza");
 
         // when the late read writes what it got, the way the repository does (SET NX in Redis)
-        cacheManager.getCache("customers").putIfAbsent(customerId.toString(), CachedCustomer.from(readBeforeTheChange));
+        cacheManager.getCache("customers").putIfAbsent(customerId.toString(),
+                CachedCustomer.from(readBeforeTheChange, Instant.now().plus(Duration.ofMinutes(10))));
 
         // then the new version stays
-        assertThat(redis.opsForValue().get("customers::" + customerId)).contains("\"name\":\"Maria Souza\"");
+        assertThat(cachedName(customerId)).isEqualTo("Maria Souza");
     }
 
     @Test
@@ -202,13 +235,29 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
     /**
      * Since Spring Data Redis 4, a put is sent without waiting for the answer: the test waits for it to arrive.
      */
-    private void awaitInCache(UUID customerId, String expected) {
+    private void awaitInCache(UUID customerId, String expectedName) {
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
-                assertThat(redis.opsForValue().get("customers::" + customerId)).contains(expected));
+                assertThat(cachedName(customerId)).isEqualTo(expectedName));
+    }
+
+    /**
+     * The name in the cache, read the way the API reads it (decrypted with the key); null when not cached.
+     */
+    private String cachedName(UUID customerId) {
+        CachedCustomer cached = cacheManager.getCache("customers").get(customerId.toString(), CachedCustomer.class);
+        return cached == null ? null : cached.name();
+    }
+
+    /**
+     * The bytes Redis keeps, as anyone with its password would read them.
+     */
+    private static byte[] rawValue(String key) {
+        return RedisContainer.asAdmin().execute((RedisCallback<byte[]>) connection ->
+                connection.stringCommands().get(key.getBytes(StandardCharsets.UTF_8)));
     }
 
     private void removeFromCache(UUID customerId) {
-        awaitInCache(customerId, "\"name\":\"Maria Silva\"");
+        awaitInCache(customerId, "Maria Silva");
         redis.delete("customers::" + customerId);
     }
 

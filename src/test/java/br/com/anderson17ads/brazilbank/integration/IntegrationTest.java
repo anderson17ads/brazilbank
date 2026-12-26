@@ -45,6 +45,8 @@ import java.util.UUID;
                 "cleanup.scheduler.enabled=false",
                 "jobs.recovery.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789",
+                // 32 bytes in Base64, only for the tests
+                "cache.encryption-key=b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OS0wMTIzNDU=",
                 // Two operators, each with their own password (src/test/resources)
                 "jobs.operators-file=src/test/resources/operators-test.htpasswd"
         }

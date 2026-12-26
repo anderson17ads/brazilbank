@@ -131,6 +131,10 @@ auth:
     remember-for: 90d
 
 cache:
+  # Encrypts what goes to Redis (AES-256-GCM): 32 random bytes in Base64. Required, with no default (checked in
+  # CacheConfig), as REDIS_PASSWORD. Changing it only empties the cache: the database answers until each entry is
+  # written again.
+  encryption-key: ${CACHE_ENCRYPTION_KEY:}
   customers:
     # How long a customer stays in the cache. Changes made by the API remove it right away; this limits how long a
     # change made elsewhere (e.g. directly in the database) takes to show.

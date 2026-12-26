@@ -9,6 +9,7 @@ import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.data.redis.RedisConnectionFailureException;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Set;
 import java.util.UUID;
@@ -28,6 +29,7 @@ class CachingRefreshTokenRepositoryTest {
 
     private static final UUID SESSION_ID = UUID.randomUUID();
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
+    private static final Duration TIME_TO_LIVE = Duration.ofMinutes(1);
 
     private RefreshTokenRepository database;
     private Cache cache;
@@ -40,7 +42,7 @@ class CachingRefreshTokenRepositoryTest {
         // Spring's in-memory cache: the same interface as the Redis one
         cache = spy(new ConcurrentMapCache(CachingRefreshTokenRepository.CACHE_NAME, false));
         circuitBreaker = CacheCircuitBreaker.create(Duration.ofMinutes(1));
-        repository = new CachingRefreshTokenRepository(database, cache, circuitBreaker);
+        repository = new CachingRefreshTokenRepository(database, cache, circuitBreaker, TIME_TO_LIVE);
     }
 
     @Test
@@ -100,7 +102,28 @@ class CachingRefreshTokenRepositoryTest {
         repository.isSessionRevoked(SESSION_ID);
 
         // then: its late answer only fills an empty key, and "ended" was already there
-        assertThat(cache.get(SESSION_ID.toString(), Boolean.class)).isTrue();
+        assertThat(cache.get(SESSION_ID.toString(), CachedSessionRevocation.class).revoked()).isTrue();
+    }
+
+    @Test
+    void shouldAskTheDatabaseWhenTheAnswerIsOfAnotherSession() {
+        // given: someone with the password of Redis copied the "active" of another session into this ended one's key
+        cache.put(SESSION_ID.toString(), new CachedSessionRevocation(UUID.randomUUID(), false,
+                Instant.now().plus(TIME_TO_LIVE)));
+        when(database.isSessionRevoked(SESSION_ID)).thenReturn(true);
+
+        // when / then
+        assertThat(repository.isSessionRevoked(SESSION_ID)).isTrue();
+    }
+
+    @Test
+    void shouldAskTheDatabaseWhenAnOldActiveIsPutBackAfterTheLogout() {
+        // given: the "active" this session had before its logout, put back by someone with the password of Redis
+        cache.put(SESSION_ID.toString(), new CachedSessionRevocation(SESSION_ID, false, Instant.now().minusSeconds(1)));
+        when(database.isSessionRevoked(SESSION_ID)).thenReturn(true);
+
+        // when / then: past its own end of life, it is not an answer
+        assertThat(repository.isSessionRevoked(SESSION_ID)).isTrue();
     }
 
     @Test

@@ -2,7 +2,10 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.cache;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CacheCircuitBreaker;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedCustomer;
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CacheCipher;
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedSessionRevocation;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingCustomerRepository;
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.EncryptedRedisSerializer;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingRefreshTokenRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.micrometer.core.instrument.Gauge;
@@ -17,7 +20,10 @@ import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext.SerializationPair;
 
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 import java.time.Duration;
+import java.util.Base64;
 
 /**
  * Caches in Redis. The code uses Spring's Cache interface, not Redis directly: an in-memory cache (in the unit tests)
@@ -30,10 +36,12 @@ import java.time.Duration;
 @Configuration
 @EnableCaching
 public class CacheConfig {
+    private static final int ENCRYPTION_KEY_BYTES = 32;
 
     /**
-     * Each cache has its own time to live and is stored as JSON, readable with redis-cli. The default (Java
-     * serialization) would require the domain classes to implement Serializable and would break at every change to them.
+     * Each cache has its own time to live and is stored as JSON, encrypted ({@link CacheCipher}). JSON, not the default
+     * (Java serialization), which would require the domain classes to implement Serializable and would break at every
+     * change to them.
      *
      * <p>Transaction aware: a change is only written to (or removed from) the cache after the database commits, so a
      * rolled back change never reaches it.
@@ -43,18 +51,20 @@ public class CacheConfig {
             ObjectMapper objectMapper,
             @Value("${cache.customers.time-to-live}") Duration customersTimeToLive,
             @Value("${cache.session-revocations.time-to-live}") Duration sessionRevocationsTimeToLive,
+            @Value("${cache.encryption-key:}") String encryptionKey,
             @Value("${spring.data.redis.password:}") String redisPassword,
             @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTls
     ) {
         requirePassword(redisPassword);
         requireTls(redisTls);
+        CacheCipher cipher = new CacheCipher(encryptionKey(encryptionKey));
         return builder -> builder
                 .transactionAware()
                 .withCacheConfiguration(CachingCustomerRepository.CACHE_NAME, jsonCache(
-                        CachedCustomer.class, objectMapper, customersTimeToLive
+                        CachedCustomer.class, objectMapper, cipher, customersTimeToLive
                 ))
                 .withCacheConfiguration(CachingRefreshTokenRepository.CACHE_NAME, jsonCache(
-                        Boolean.class, objectMapper, sessionRevocationsTimeToLive
+                        CachedSessionRevocation.class, objectMapper, cipher, sessionRevocationsTimeToLive
                 ));
     }
 
@@ -82,6 +92,26 @@ public class CacheConfig {
         }
     }
 
+    /**
+     * The key that encrypts what goes to Redis: whoever reads Redis (with its password, or a copy of its memory) does
+     * not read the e-mails and CPFs without it. It never goes to Redis, and has no default value, as REDIS_PASSWORD.
+     * 32 random bytes (AES-256) in Base64. Changing it only empties the cache (see CacheCipher).
+     */
+    static SecretKey encryptionKey(String base64) {
+        byte[] key;
+        try {
+            key = Base64.getDecoder().decode(base64.strip());
+        } catch (IllegalArgumentException notBase64) {
+            key = new byte[0];
+        }
+        if (key.length != ENCRYPTION_KEY_BYTES) {
+            throw new IllegalStateException(String.format("Set CACHE_ENCRYPTION_KEY (environment or .env file) with "
+                    + "%d random bytes in Base64: openssl rand -base64 %d. See README.",
+                    ENCRYPTION_KEY_BYTES, ENCRYPTION_KEY_BYTES));
+        }
+        return new SecretKeySpec(key, "AES");
+    }
+
     @Bean
     public CircuitBreaker cacheCircuitBreaker(@Value("${cache.circuit-breaker.open-for}") Duration openFor) {
         return CacheCircuitBreaker.create(openFor);
@@ -99,8 +129,12 @@ public class CacheConfig {
                 .register(registry);
     }
 
-    private static <T> RedisCacheConfiguration jsonCache(Class<T> type, ObjectMapper objectMapper, Duration timeToLive) {
-        JacksonJsonRedisSerializer<T> serializer = new JacksonJsonRedisSerializer<>(objectMapper, type);
+    private static <T> RedisCacheConfiguration jsonCache(
+            Class<T> type, ObjectMapper objectMapper, CacheCipher cipher, Duration timeToLive
+    ) {
+        EncryptedRedisSerializer<T> serializer = new EncryptedRedisSerializer<>(
+                new JacksonJsonRedisSerializer<>(objectMapper, type), cipher
+        );
         return RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(timeToLive)
                 .disableCachingNullValues()
