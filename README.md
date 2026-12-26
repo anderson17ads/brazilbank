@@ -12,6 +12,7 @@ The goal of this project is to provide a clean, maintainable, and scalable desig
 - REST API built with Spring Boot
 - PostgreSQL integration using Spring Data JPA
 - Login with hashed passwords and signed tokens (JWT); each customer only reaches their own data
+- Sessions that end at once: after a logout or a password change, even the access tokens that have not expired are refused
 - Login attempts limited per e-mail, per client address and per trusted device: whoever locks someone's e-mail on purpose does not lock them out of the devices they already use
 - Password change confirmed by the current password, under the same attempt limit as the login
 - Password reset with a one-time code sent by e-mail (SMTP; locally, Mailpit), for whoever forgot the password
@@ -365,6 +366,10 @@ findById ──► Redis has it? ── yes ──► answer
   and finishes after it cannot put the old version back, the classic race of cache-aside.
 - **No domain change:** the cache is a decorator of the `CustomerRepository` port (`CachingCustomerRepository`);
   the use cases do not know it exists.
+- **Ended sessions too:** every request with an access token asks whether its session was ended. The answer is kept in
+  Redis for 1 minute (`cache.session-revocations.time-to-live`, `CachingRefreshTokenRepository`), so a session costs
+  at most one query a minute. Ending a session writes "ended" at once, and a missing answer (expired, dropped, or Redis
+  down) comes from the database, which is the truth: Redis losing it never lets an ended session in.
 - **Readable:** entries are JSON, e.g.
   `docker exec -it brazilbank-redis redis-cli --tls --cacert /tls/ca.crt --user brazilbank get customers::<id>`. Hits and
   misses are in `cache_gets_total`, and the time of each Redis command in `lettuce_seconds` (measured by the Redis
@@ -376,8 +381,8 @@ personal data (the e-mail and CPF of the cached customers), so it is locked down
 - **Only TLS:** the plain text port is off. The API checks that the certificate of Redis was signed by the authority in
   `REDIS_CA_CERT` and is valid for the name it connected to, so an impostor Redis does not get the password.
 - **Only the API's user:** the default user, which can do everything, is off. The API logs in as `brazilbank`
-  (`REDIS_PASSWORD`), which reaches only the keys of the cache (`customers::*`) and of the rate limit
-  (`rate-limit::*`), and only the commands they use. A leaked password reads the cache, but cannot run `FLUSHALL`,
+  (`REDIS_PASSWORD`), which reaches only the keys of the caches (`customers::*`, `session-revocations::*`) and of the
+  rate limit (`rate-limit::*`), and only the commands they use. A leaked password reads the cache, but cannot run `FLUSHALL`,
   `KEYS` or `CONFIG`: Redis answers `NOPERM` (`RedisAccessIntegrationTest`).
 - **The password never goes in an argument**, which anyone on the machine would see with `ps`: `redis/start.sh` adds
   it to the user's line and gives the configuration to Redis through standard input. With `redis-cli`, it goes in the
@@ -515,6 +520,10 @@ The access token identifies the customer and expires in 15 minutes. Before or af
 with the refresh token (`POST /auth/refresh`), without asking for the password again. A login lasts 7 days: then the
 refresh token stops working, and the customer logs in again. Keep the refresh token as safe as a password.
 
+The access token belongs to the session of this login (its `sid` claim). When the session ends (logout, password
+change or reset, a reused refresh token), the access tokens of the session are refused at once, with `401`, though
+they have not expired.
+
 `device_token` comes only in a login that did not send one: the device keeps it and sends it with the next logins.
 Anyone who knows an e-mail can lock it with 5 wrong passwords, but a login with the device token of that customer
 counts its failures on the device, not on the e-mail: the customer still gets in from the devices they use, and the
@@ -562,8 +571,8 @@ Content-Type: application/json
 }
 ```
 **Response:** `204 No Content`, also for a token that is unknown or already ended (the answer reveals nothing).
-It does not need the access token, which may have expired. The access token already issued works until it expires
-(15 minutes at most): the client throws it away.
+It does not need the access token, which may have expired. The access tokens of the session stop working too, at
+once.
 
 ### Change password
 Changes the password of the logged-in customer, who confirms the current one.
@@ -581,7 +590,8 @@ Content-Type: application/json
 
 A wrong current password counts as a failed login of the customer's e-mail: a stolen token is not enough to guess
 the password without limit. The change ends every session of the customer, on every device (all refresh tokens):
-they log in again with the new password, and get new device tokens. Access tokens already issued work until they expire (15 minutes at most).
+they log in again with the new password, and get new device tokens. The access tokens already issued, the one of this
+request included, stop working at once.
 
 **Errors**
 | Status | When |

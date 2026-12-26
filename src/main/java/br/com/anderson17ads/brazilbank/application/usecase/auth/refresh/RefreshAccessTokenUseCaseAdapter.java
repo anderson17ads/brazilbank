@@ -75,6 +75,6 @@ public class RefreshAccessTokenUseCaseAdapter implements RefreshAccessTokenUseCa
         RefreshToken next = current.rotate(refreshTokenSecrets.hash(secret), now);
         refreshTokenRepository.save(current);
         refreshTokenRepository.save(next);
-        return Optional.of(new AuthTokens(accessTokenIssuer.issue(current.getCustomerId()), secret));
+        return Optional.of(new AuthTokens(accessTokenIssuer.issue(current.getCustomerId(), current.getFamilyId()), secret));
     }
 }

@@ -2,6 +2,7 @@ package br.com.anderson17ads.brazilbank.domain.credential;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,8 +31,16 @@ public interface RefreshTokenRepository {
 
     /**
      * Ends every session of the customer.
+     *
+     * @return the sessions (families) it ended, so their access tokens can be refused too
      */
-    void revokeAllOfCustomer(UUID customerId, LocalDateTime now);
+    Set<UUID> revokeAllOfCustomer(UUID customerId, LocalDateTime now);
+
+    /**
+     * Whether the session was ended (logout, password change, reuse). A session the cleanup already deleted is not:
+     * it had expired days before, and so had its access tokens.
+     */
+    boolean isSessionRevoked(UUID familyId);
 
     /**
      * Deletes up to {@code limit} tokens whose session ended. A session ends at the same moment for all its tokens,

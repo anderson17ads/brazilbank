@@ -27,8 +27,8 @@ import java.util.Optional;
  * could guess the password here without limit, and then keep the account after the token expires.
  * <p>
  * A new password ends every session of the customer (all refresh tokens), this one included: whoever stole a token
- * loses it, and every device logs in again with the new password. An access token already issued still works until
- * it expires, a few minutes at most.
+ * loses it, and every device logs in again with the new password. The access tokens already issued are refused from
+ * then on, though they have not expired.
  */
 public class ChangePasswordUseCaseAdapter implements ChangePasswordUseCase {
     private final CustomerRepository customerRepository;

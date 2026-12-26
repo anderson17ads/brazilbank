@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * Whoever reads the customer's e-mail proves to be the customer, as when the password is changed. So the reset also
- * ends every session (a thief with a refresh token loses it) and the lock of the login attempts (someone guessing
+ * ends every session (a thief with a refresh token or an access token loses it) and the lock of the login attempts (someone guessing
  * passwords should not keep the customer out after the reset).
  */
 public class ResetPasswordUseCaseAdapter implements ResetPasswordUseCase {

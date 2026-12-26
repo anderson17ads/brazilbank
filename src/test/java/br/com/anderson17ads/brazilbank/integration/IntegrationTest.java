@@ -129,10 +129,11 @@ abstract class IntegrationTest {
     }
 
     /**
-     * An HTTP client that sends the token of the customer in every request.
+     * An HTTP client that sends the token of the customer in every request. The token's session was never ended (it
+     * does not even exist), so the token works until it expires.
      */
     protected RestTestClient loggedInAs(UUID customerId) {
-        return clientWithToken(accessTokenIssuer.issue(customerId).value());
+        return clientWithToken(accessTokenIssuer.issue(customerId, UUID.randomUUID()).value());
     }
 
     protected RestTestClient clientWithToken(String token) {

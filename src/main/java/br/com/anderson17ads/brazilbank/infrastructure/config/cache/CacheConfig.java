@@ -3,6 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.cache;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CacheCircuitBreaker;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachedCustomer;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingCustomerRepository;
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingRefreshTokenRepository;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.binder.MeterBinder;
@@ -41,6 +42,7 @@ public class CacheConfig {
     public RedisCacheManagerBuilderCustomizer cacheCustomizer(
             ObjectMapper objectMapper,
             @Value("${cache.customers.time-to-live}") Duration customersTimeToLive,
+            @Value("${cache.session-revocations.time-to-live}") Duration sessionRevocationsTimeToLive,
             @Value("${spring.data.redis.password:}") String redisPassword,
             @Value("${spring.data.redis.ssl.enabled:false}") boolean redisTls
     ) {
@@ -50,6 +52,9 @@ public class CacheConfig {
                 .transactionAware()
                 .withCacheConfiguration(CachingCustomerRepository.CACHE_NAME, jsonCache(
                         CachedCustomer.class, objectMapper, customersTimeToLive
+                ))
+                .withCacheConfiguration(CachingRefreshTokenRepository.CACHE_NAME, jsonCache(
+                        Boolean.class, objectMapper, sessionRevocationsTimeToLive
                 ));
     }
 

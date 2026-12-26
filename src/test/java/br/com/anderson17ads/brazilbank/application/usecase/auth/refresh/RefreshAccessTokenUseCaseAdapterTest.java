@@ -80,7 +80,8 @@ class RefreshAccessTokenUseCaseAdapterTest {
         when(refreshTokenSecrets.generate()).thenReturn("new-secret");
         when(refreshTokenSecrets.hash("new-secret")).thenReturn("new-hash");
         AccessToken accessToken = new AccessToken("a.b.c", Duration.ofMinutes(15));
-        when(accessTokenIssuer.issue(CUSTOMER_ID)).thenReturn(accessToken);
+        // of the same session: ending it refuses this access token too
+        when(accessTokenIssuer.issue(CUSTOMER_ID, current.getFamilyId())).thenReturn(accessToken);
 
         // when
         AuthTokens tokens = useCase.execute(new RefreshAccessTokenCommand(SECRET));

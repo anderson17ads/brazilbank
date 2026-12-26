@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -29,6 +30,14 @@ public interface JpaRefreshTokenRepository extends JpaRepository<JpaRefreshToken
     @Modifying
     @Query("UPDATE JpaRefreshTokenEntity t SET t.revokedAt = :now WHERE t.familyId = :familyId AND t.revokedAt IS NULL")
     void revokeFamily(@Param("familyId") UUID familyId, @Param("now") LocalDateTime now);
+
+    @Query("SELECT DISTINCT t.familyId FROM JpaRefreshTokenEntity t WHERE t.customerId = :customerId AND t.revokedAt IS NULL")
+    List<UUID> findUnrevokedFamilyIdsOfCustomer(@Param("customerId") UUID customerId);
+
+    /**
+     * Read in every request while Redis is down (index refresh_tokens_family_id_idx).
+     */
+    boolean existsByFamilyIdAndRevokedAtIsNotNull(UUID familyId);
 
     @Modifying
     @Query("UPDATE JpaRefreshTokenEntity t SET t.revokedAt = :now WHERE t.customerId = :customerId AND t.revokedAt IS NULL")

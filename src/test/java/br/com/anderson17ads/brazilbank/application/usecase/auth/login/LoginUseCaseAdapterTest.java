@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -114,7 +115,7 @@ class LoginUseCaseAdapterTest {
         givenCredential();
         when(passwordHasher.matches(PASSWORD, HASH)).thenReturn(true);
         AccessToken token = new AccessToken("token", Duration.ofMinutes(15));
-        when(accessTokenIssuer.issue(CUSTOMER_ID)).thenReturn(token);
+        when(accessTokenIssuer.issue(eq(CUSTOMER_ID), any())).thenReturn(token);
         when(tokenSecrets.generate()).thenReturn("refresh-secret", DEVICE_TOKEN);
         when(tokenSecrets.hash("refresh-secret")).thenReturn("refresh-hash");
         when(tokenSecrets.hash(DEVICE_TOKEN)).thenReturn(DEVICE_HASH);
@@ -133,6 +134,8 @@ class LoginUseCaseAdapterTest {
         assertThat(saved.getValue().getTokenHash()).isEqualTo("refresh-hash");
         assertThat(Duration.between(saved.getValue().getCreatedAt(), saved.getValue().getExpiresAt()))
                 .isEqualTo(SESSION_DURATION);
+        // and the access token belongs to that session: ending it refuses the token
+        verify(accessTokenIssuer).issue(CUSTOMER_ID, saved.getValue().getFamilyId());
         // and the device becomes trusted, the same way: the client gets the token, only its hash is saved
         assertThat(result.deviceToken()).isEqualTo(DEVICE_TOKEN);
         ArgumentCaptor<TrustedDevice> device = ArgumentCaptor.forClass(TrustedDevice.class);
@@ -151,7 +154,7 @@ class LoginUseCaseAdapterTest {
         givenCredential();
         TrustedDevice device = givenTrustedDevice(CUSTOMER_ID, LocalDateTime.now().plusDays(30));
         when(passwordHasher.matches(PASSWORD, HASH)).thenReturn(true);
-        when(accessTokenIssuer.issue(CUSTOMER_ID)).thenReturn(new AccessToken("token", Duration.ofMinutes(15)));
+        when(accessTokenIssuer.issue(eq(CUSTOMER_ID), any())).thenReturn(new AccessToken("token", Duration.ofMinutes(15)));
         when(tokenSecrets.generate()).thenReturn("refresh-secret");
         when(tokenSecrets.hash("refresh-secret")).thenReturn("refresh-hash");
 

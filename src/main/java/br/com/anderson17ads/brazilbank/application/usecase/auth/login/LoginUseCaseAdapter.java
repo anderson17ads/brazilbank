@@ -164,10 +164,9 @@ public class LoginUseCaseAdapter implements LoginUseCase {
      */
     private AuthTokens startSession(UUID customerId, LocalDateTime now) {
         String secret = tokenSecrets.generate();
-        refreshTokenRepository.save(RefreshToken.startSession(
-                customerId, tokenSecrets.hash(secret), now, sessionDuration
-        ));
-        return new AuthTokens(accessTokenIssuer.issue(customerId), secret);
+        RefreshToken session = RefreshToken.startSession(customerId, tokenSecrets.hash(secret), now, sessionDuration);
+        refreshTokenRepository.save(session);
+        return new AuthTokens(accessTokenIssuer.issue(customerId, session.getFamilyId()), secret);
     }
 
     /**

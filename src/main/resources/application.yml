@@ -117,8 +117,9 @@ auth:
   token:
     # Signs the login tokens. No default on purpose: see TokenConfig.
     secret: ${JWT_SECRET:}
-    # Short: an access token cannot be revoked, so a stolen one works at most this long. The client renews it with
-    # the refresh token, without the password.
+    # Short: the token itself cannot be changed once issued. Ending its session (logout, password change) refuses it
+    # from then on, but a token stolen from a session that goes on works this long. The client renews it with the
+    # refresh token, without the password.
     expiration: 15m
   refresh-token:
     # How long a login lasts. The refresh tokens of a session all end at this moment, counted from the login:
@@ -134,6 +135,11 @@ cache:
     # How long a customer stays in the cache. Changes made by the API remove it right away; this limits how long a
     # change made elsewhere (e.g. directly in the database) takes to show.
     time-to-live: 10m
+  session-revocations:
+    # Whether a session was ended, asked in every request with an access token. Short: ending a session writes
+    # "ended" at once, so this only limits how long a write lost while Redis was unreachable leaves "active" there.
+    # Each session costs at most one query to the database per this time.
+    time-to-live: 1m
   circuit-breaker:
     # How long the cache is left alone after Redis fails too often; then one read tries it again.
     open-for: 10s

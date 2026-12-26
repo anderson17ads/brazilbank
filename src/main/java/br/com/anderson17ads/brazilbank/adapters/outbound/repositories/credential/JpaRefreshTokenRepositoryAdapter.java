@@ -6,6 +6,7 @@ import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public class JpaRefreshTokenRepositoryAdapter implements RefreshTokenRepository {
@@ -36,8 +37,17 @@ public class JpaRefreshTokenRepositoryAdapter implements RefreshTokenRepository 
     }
 
     @Override
-    public void revokeAllOfCustomer(UUID customerId, LocalDateTime now) {
+    public Set<UUID> revokeAllOfCustomer(UUID customerId, LocalDateTime now) {
+        // Read and then changed under the lock of the customer's credential (see RefreshTokenRepository): no session
+        // of this customer starts or rotates in between
+        Set<UUID> sessions = Set.copyOf(jpaRefreshTokenRepository.findUnrevokedFamilyIdsOfCustomer(customerId));
         jpaRefreshTokenRepository.revokeAllOfCustomer(customerId, now);
+        return sessions;
+    }
+
+    @Override
+    public boolean isSessionRevoked(UUID familyId) {
+        return jpaRefreshTokenRepository.existsByFamilyIdAndRevokedAtIsNotNull(familyId);
     }
 
     @Override

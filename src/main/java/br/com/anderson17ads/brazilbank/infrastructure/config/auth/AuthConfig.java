@@ -1,6 +1,11 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaCredentialRepository;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveUseCaseAdapter;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.springframework.cache.CacheManager;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaCredentialRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepositoryAdapter;
@@ -64,9 +69,25 @@ public class AuthConfig {
         return new JpaLoginAttemptsRepositoryAdapter(jpaLoginAttemptsRepository);
     }
 
+    /**
+     * The database repository wrapped by the cache of the ended sessions, asked in every request with an access token.
+     */
     @Bean
-    public RefreshTokenRepository refreshTokenRepository(JpaRefreshTokenRepository jpaRefreshTokenRepository) {
-        return new JpaRefreshTokenRepositoryAdapter(jpaRefreshTokenRepository);
+    public RefreshTokenRepository refreshTokenRepository(
+            JpaRefreshTokenRepository jpaRefreshTokenRepository,
+            CacheManager cacheManager,
+            CircuitBreaker cacheCircuitBreaker
+    ) {
+        return new CachingRefreshTokenRepository(
+                new JpaRefreshTokenRepositoryAdapter(jpaRefreshTokenRepository),
+                cacheManager.getCache(CachingRefreshTokenRepository.CACHE_NAME),
+                cacheCircuitBreaker
+        );
+    }
+
+    @Bean
+    public CheckSessionActiveUseCase checkSessionActiveUseCase(RefreshTokenRepository refreshTokenRepository) {
+        return new CheckSessionActiveUseCaseAdapter(refreshTokenRepository);
     }
 
     @Bean

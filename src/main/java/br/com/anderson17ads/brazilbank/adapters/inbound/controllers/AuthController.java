@@ -91,8 +91,8 @@ public class AuthController {
     }
 
     @Operation(summary = "Log out", description = "Ends the session of the refresh token, on this device only. The "
-            + "access token already issued works until it expires (15 minutes at most): the client throws it away. "
-            + "Does not need the access token, which may have expired already.")
+            + "access tokens of the session stop working too, before they expire. Does not need the access token, "
+            + "which may have expired already.")
     @ApiResponse(responseCode = "204", description = "Session ended, or it had already ended (the answer is the "
             + "same for any token, so it reveals nothing)")
     @SecurityRequirements
@@ -106,8 +106,8 @@ public class AuthController {
     @Operation(summary = "Change the password", description = "Changes the password of the logged-in customer, who "
             + "confirms the current one. A wrong current password counts as a failed login of the customer's e-mail. "
             + "Ends every session of the customer (all refresh tokens), on every device: they log in again with the "
-            + "new password. The device tokens stop working too. Access tokens already issued work until they expire "
-            + "(15 minutes at most).")
+            + "new password. The device tokens and the access tokens already issued, this one included, stop working "
+            + "too.")
     @ApiResponse(responseCode = "204", description = "Password changed")
     @ApiResponse(responseCode = "422", description = "Current password is wrong, or the new one is invalid "
             + "or the same as the current one")

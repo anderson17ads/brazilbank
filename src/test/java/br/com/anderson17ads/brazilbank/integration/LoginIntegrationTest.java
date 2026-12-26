@@ -46,7 +46,10 @@ class LoginIntegrationTest extends IntegrationTest {
         Jwt jwt = decoder.decode(token);
         assertThat(jwt.getSubject()).isEqualTo(customerId.toString());
         assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
-        assertThat(jwt.getClaims()).containsOnlyKeys("iss", "sub", "iat", "exp");
+        // only ids, no personal data: the customer, and the session of this login (refused once it ends)
+        assertThat(jwt.getClaims()).containsOnlyKeys("iss", "sub", "iat", "exp", "sid");
+        assertThat(jwt.getClaimAsString("sid")).isEqualTo(
+                jdbcTemplate.queryForObject("SELECT family_id FROM refresh_tokens", UUID.class).toString());
 
         // a token with any change is refused
         String header = token.substring(0, token.indexOf('.') + 1);

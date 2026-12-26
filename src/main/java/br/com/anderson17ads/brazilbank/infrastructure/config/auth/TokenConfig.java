@@ -1,11 +1,16 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 
+import br.com.anderson17ads.brazilbank.adapters.inbound.security.ActiveSessionValidator;
 import br.com.anderson17ads.brazilbank.adapters.outbound.security.JwtAccessTokenIssuerAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveUseCase;
 import br.com.anderson17ads.brazilbank.application.port.AccessTokenIssuer;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
@@ -43,12 +48,22 @@ public class TokenConfig {
     }
 
     /**
-     * Accepts only tokens signed with our key, issued by this application and not expired.
+     * Accepts only tokens signed with our key, issued by this application, not expired and of a session that was not
+     * ended. The session is asked only about a token that passed the other checks: an expired or forged token never
+     * costs a lookup.
      */
     @Bean
-    public JwtDecoder jwtDecoder(SecretKey tokenSigningKey) {
+    public JwtDecoder jwtDecoder(SecretKey tokenSigningKey, CheckSessionActiveUseCase checkSessionActiveUseCase) {
+        OAuth2TokenValidator<Jwt> signedByUs = JwtValidators.createDefaultWithIssuer(JwtAccessTokenIssuerAdapter.ISSUER);
+        OAuth2TokenValidator<Jwt> activeSession = new ActiveSessionValidator(
+                checkSessionActiveUseCase, JwtAccessTokenIssuerAdapter.SESSION_CLAIM
+        );
+
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(tokenSigningKey).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(JwtAccessTokenIssuerAdapter.ISSUER));
+        decoder.setJwtValidator(token -> {
+            OAuth2TokenValidatorResult result = signedByUs.validate(token);
+            return result.hasErrors() ? result : activeSession.validate(token);
+        });
         return decoder;
     }
 

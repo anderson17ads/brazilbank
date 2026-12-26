@@ -11,8 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Ends one session (one device). The access token already issued keeps working until it expires, a few minutes at
- * most: the client throws it away.
+ * Ends one session (one device). Its access tokens are refused from then on, though they have not expired.
  */
 public class LogoutUseCaseAdapter implements LogoutUseCase {
     private final RefreshTokenRepository refreshTokenRepository;
