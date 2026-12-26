@@ -9,8 +9,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
-import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,15 +35,10 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
     private static final LocalDate TEN_DAYS_AGO = LocalDate.now().minusDays(10);
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
-
-    @Autowired
-    private RestTestClient http;
+    private static final String JOBS = "/actuator/jobs/";
 
     @Autowired
     private PlatformTransactionManager transactionManager;
-
-    @LocalManagementPort
-    private int managementPort;
 
     @Test
     void shouldPayAYieldDayTooOldForTheScheduler() {
@@ -195,7 +188,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     @Test
     void shouldLogWhichOperatorRanTheJob(CapturedOutput output) {
         // when: another operator, with her own password
-        EntityExchangeResult<JsonNode> response = http.post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+        EntityExchangeResult<JsonNode> response = management().post().uri(JOBS + CleanupJobLauncher.NAME)
                 .headers(headers -> headers.setBasicAuth(OTHER_OPERATOR_USERNAME, OTHER_OPERATOR_PASSWORD))
                 .body(Collections.emptyMap()).exchange().returnResult(JsonNode.class);
 
@@ -209,7 +202,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     @Test
     void shouldNotAcceptOneOperatorsPasswordForAnother() {
         // when
-        EntityExchangeResult<String> response = http.post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+        EntityExchangeResult<String> response = management().post().uri(JOBS + CleanupJobLauncher.NAME)
                 .headers(headers -> headers.setBasicAuth(OTHER_OPERATOR_USERNAME, OPERATOR_PASSWORD))
                 .body(Collections.emptyMap()).exchange().returnResult(String.class);
 
@@ -225,7 +218,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         awaitEnd(CleanupJobLauncher.NAME, run);
 
         // when
-        EntityExchangeResult<String> response = http.get().uri(jobsUrl() + CleanupJobLauncher.NAME + "/" + run)
+        EntityExchangeResult<String> response = management().get().uri(JOBS + CleanupJobLauncher.NAME + "/" + run)
                 .exchange().returnResult(String.class);
 
         // then
@@ -237,7 +230,8 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     @Test
     void shouldNotAcceptACustomerTokenInPlaceOfTheOperatorPassword() {
         // when: a valid customer token, on the management port
-        EntityExchangeResult<String> response = loggedInAs(givenCustomer()).post().uri(jobsUrl() + CleanupJobLauncher.NAME)
+        EntityExchangeResult<String> response = management().post().uri(JOBS + CleanupJobLauncher.NAME)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessTokenOf(givenCustomer()))
                 .body(Collections.emptyMap()).exchange().returnResult(String.class);
 
         // then
@@ -247,12 +241,12 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
 
     private EntityExchangeResult<JsonNode> runJob(String name, String date) {
         Object body = date == null ? Collections.emptyMap() : Collections.singletonMap("date", date);
-        return http.post().uri(jobsUrl() + name).headers(JobsEndpointIntegrationTest::asOperator).body(body)
+        return management().post().uri(JOBS + name).headers(JobsEndpointIntegrationTest::asOperator).body(body)
                 .exchange().returnResult(JsonNode.class);
     }
 
     private EntityExchangeResult<String> runJobAs(String password, String name) {
-        return http.post().uri(jobsUrl() + name)
+        return management().post().uri(JOBS + name)
                 .headers(headers -> {
                     if (password != null) {
                         headers.setBasicAuth(OPERATOR_USERNAME, password);
@@ -262,7 +256,7 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
     }
 
     private EntityExchangeResult<JsonNode> findRun(String name, long executionId) {
-        return http.get().uri(jobsUrl() + name + "/" + executionId).headers(JobsEndpointIntegrationTest::asOperator)
+        return management().get().uri(JOBS + name + "/" + executionId).headers(JobsEndpointIntegrationTest::asOperator)
                 .exchange().returnResult(JsonNode.class);
     }
 
@@ -290,10 +284,6 @@ class JobsEndpointIntegrationTest extends IntegrationTest {
         } catch (Exception e) {
             throw new AssertionError("No answer while the job was waiting: the call waited for the end of the job", e);
         }
-    }
-
-    private String jobsUrl() {
-        return "http://localhost:" + managementPort + "/actuator/jobs/";
     }
 
     private UUID givenSavingsAccount() {

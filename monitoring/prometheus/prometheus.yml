@@ -17,6 +17,11 @@ scrape_configs:
   # the container (docker-compose --profile app) or ./gradlew bootRun on your machine.
   - job_name: brazilbank-api
     metrics_path: /actuator/prometheus
+    # The management port only answers through TLS. Prometheus checks that its certificate was signed by the local
+    # authority (management/tls/generate-certs.sh, mounted by docker-compose) and is valid for the name of the target.
+    scheme: https
+    tls_config:
+      ca_file: /etc/prometheus-tls/management-ca.crt
     static_configs:
       - targets: ["brazilbank-app:8081"]
         labels:

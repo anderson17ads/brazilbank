@@ -14,14 +14,23 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import javax.net.ssl.SSLContext;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -46,9 +55,7 @@ import java.util.UUID;
                 "jobs.recovery.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789",
                 // 32 bytes in Base64, only for the tests
-                "cache.encryption-key=b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OS0wMTIzNDU=",
-                // Two operators, each with their own password (src/test/resources)
-                "jobs.operators-file=src/test/resources/operators-test.htpasswd"
+                "cache.encryption-key=b25seS1mb3ItdGVzdHMtMDEyMzQ1Njc4OS0wMTIzNDU="
         }
 )
 @Import(TestTracing.class)
@@ -59,6 +66,7 @@ abstract class IntegrationTest {
     protected static final String OPERATOR_PASSWORD = "only-for-tests-operator";
     protected static final String OTHER_OPERATOR_USERNAME = "maria";
     protected static final String OTHER_OPERATOR_PASSWORD = "only-for-tests-maria-1";
+    protected static final Path OPERATORS_FILE = copyOf("src/test/resources/operators-test.htpasswd");
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
@@ -68,6 +76,9 @@ abstract class IntegrationTest {
 
     @Autowired
     private RestTestClient restTestClient;
+
+    @LocalManagementPort
+    private int managementPort;
 
     @Autowired
     private CircuitBreaker cacheCircuitBreaker;
@@ -95,6 +106,14 @@ abstract class IntegrationTest {
         registry.add("spring.data.redis.username", () -> RedisContainer.USERNAME);
         registry.add("spring.data.redis.password", () -> RedisContainer.PASSWORD);
         registry.add("spring.ssl.bundle.pem.redis.truststore.certificate", () -> "classpath:" + RedisContainer.CA_CERT);
+        // Two operators, each with their own password: a copy of src/test/resources/operators-test.htpasswd, which a
+        // test may change (the API reads it again) without touching the original
+        registry.add("jobs.operators-file", OPERATORS_FILE::toString);
+        // The management port through TLS, with certificates made by management/tls/generate-certs.sh for the tests
+        registry.add("spring.ssl.bundle.pem.management.keystore.certificate",
+                () -> "classpath:management-tls/management.crt");
+        registry.add("spring.ssl.bundle.pem.management.keystore.private-key",
+                () -> "classpath:management-tls/management.key");
         registry.add("spring.mail.host", () -> MailpitContainer.getInstance().getHost());
         registry.add("spring.mail.port", () -> MailpitContainer.getInstance().getMappedPort(MailpitContainer.SMTP_PORT));
         registry.add("spring.mail.username", () -> MailpitContainer.USERNAME);
@@ -135,7 +154,40 @@ abstract class IntegrationTest {
      * does not even exist), so the token works until it expires.
      */
     protected RestTestClient loggedInAs(UUID customerId) {
-        return clientWithToken(accessTokenIssuer.issue(customerId, UUID.randomUUID()).value());
+        return clientWithToken(accessTokenOf(customerId));
+    }
+
+    protected String accessTokenOf(UUID customerId) {
+        return accessTokenIssuer.issue(customerId, UUID.randomUUID()).value();
+    }
+
+    /**
+     * An HTTP client of the management port, through TLS, trusting only the authority that signed its certificate:
+     * what Prometheus, the Docker healthcheck and the operators' curl do.
+     */
+    protected RestTestClient management() {
+        return managementClient(ManagementTls.trustingTheAuthority());
+    }
+
+    protected RestTestClient managementClient(SSLContext tls) {
+        HttpClient client = HttpClient.newBuilder().sslContext(tls).build();
+        return RestTestClient.bindToServer(new JdkClientHttpRequestFactory(client))
+                .baseUrl("https://localhost:" + managementPort)
+                .build();
+    }
+
+    protected int managementPort() {
+        return managementPort;
+    }
+
+    private static Path copyOf(String file) {
+        try {
+            Path copy = Files.createTempFile("operators-", ".htpasswd");
+            copy.toFile().deleteOnExit();
+            return Files.copy(Path.of(file), copy, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     protected RestTestClient clientWithToken(String token) {

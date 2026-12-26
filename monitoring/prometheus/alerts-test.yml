@@ -177,6 +177,25 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: 'Many login attempts refused for locked e-mails in the last 5 minutes (50)'}
 
+  - name: OperatorLoginFailures ignores a typo now and then, and fires when the wrong passwords pile up
+    interval: 1m
+    input_series:
+      # One wrong password at minute 6 and another at 16 (typos); then 3 a minute from minute 26 (someone guessing)
+      - series: 'brazilbank_operator_login_failures_total{job="brazilbank-api", known_operator="true"}'
+        values: '0x5 1x10 2x10 5+3x10'
+      # Names that are not of any operator count too
+      - series: 'brazilbank_operator_login_failures_total{job="brazilbank-api", known_operator="false"}'
+        values: '0x40'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: OperatorLoginFailures
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: OperatorLoginFailures
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: 'Many wrong operator passwords on the management port in the last 10 minutes'}
+
   - name: SavingsYieldLate fires only after a day is owed for 2 hours
     interval: 1m
     input_series:

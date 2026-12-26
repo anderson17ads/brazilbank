@@ -14,6 +14,13 @@ spring:
         redis:
           truststore:
             certificate: ${REDIS_CA_CERT:file:redis/tls/ca.crt}
+        # The certificate and key of the management port. Locally, created by management/tls/generate-certs.sh; in
+        # production, the company's or the cloud provider's. The key is a secret: whoever has it can pretend to be
+        # this port and receive the operators' passwords.
+        management:
+          keystore:
+            certificate: ${MANAGEMENT_TLS_CERT:file:management/tls/management.crt}
+            private-key: ${MANAGEMENT_TLS_KEY:file:management/tls/management.key}
 
   datasource:
     hikari:
@@ -217,6 +224,12 @@ management:
     # Health and metrics answer on their own port, which stays inside the internal network (Docker, Kubernetes).
     # The public port (8080) does not even have the /actuator routes.
     port: ${MANAGEMENT_PORT:8081}
+    # Only TLS: the operators send their password (HTTP Basic) in every request to /actuator/jobs, and inside the
+    # internal network too anyone who sees the traffic would read it. Health and metrics go through TLS as well
+    # (Prometheus and the Docker healthcheck trust the authority of the certificate).
+    ssl:
+      enabled: true
+      bundle: management
   endpoints:
     web:
       exposure:

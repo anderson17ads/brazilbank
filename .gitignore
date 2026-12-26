@@ -48,3 +48,6 @@ operators.htpasswd
 # The certificates of the local Redis, created by redis/tls/generate-certs.sh
 redis/tls/*.crt
 redis/tls/*.key
+# The certificates of the management port, created by management/tls/generate-certs.sh
+management/tls/*.crt
+management/tls/*.key

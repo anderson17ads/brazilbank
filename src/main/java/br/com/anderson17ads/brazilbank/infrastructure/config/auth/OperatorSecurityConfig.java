@@ -1,6 +1,7 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 
 import br.com.anderson17ads.brazilbank.adapters.inbound.management.JobsEndpoint;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.autoconfigure.actuate.web.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
@@ -32,20 +33,33 @@ public class OperatorSecurityConfig {
     static final String ROLE = "OPERATOR";
 
     /**
+     * Read at start (a file that is not right stops the application) and again whenever it changes.
+     */
+    @Bean
+    ReloadingOperatorAccounts operatorAccounts(@Value("${jobs.operators-file}") Path operatorsFile) {
+        return new ReloadingOperatorAccounts(operatorsFile, ROLE);
+    }
+
+    @Bean
+    OperatorLoginFailures operatorLoginFailures(ReloadingOperatorAccounts operatorAccounts, MeterRegistry registry) {
+        return new OperatorLoginFailures(operatorAccounts, registry);
+    }
+
+    /**
      * Checked before {@link SecurityConfig}'s chain, which would let any management endpoint through.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
     public SecurityFilterChain operatorSecurityFilterChain(
             HttpSecurity http,
-            @Value("${jobs.operators-file}") Path operatorsFile
+            ReloadingOperatorAccounts operatorAccounts
     ) throws Exception {
         return http
                 .securityMatcher(EndpointRequest.to(JobsEndpoint.class))
                 .authorizeHttpRequests(requests -> requests.anyRequest().hasRole(ROLE))
                 .httpBasic(Customizer.withDefaults())
                 // Only for this chain: the customers' chain keeps knowing only tokens
-                .userDetailsService(OperatorAccounts.load(operatorsFile, ROLE))
+                .userDetailsService(operatorAccounts)
                 // The password comes in every request, so the server keeps no session.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // CSRF abuses what the browser sends by itself. The scripts that call this port send the password

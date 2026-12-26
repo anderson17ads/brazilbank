@@ -57,8 +57,10 @@ EXPOSE 8080 8081
 # Docker asks the API itself whether it is ready (database reachable), not just whether the process exists.
 # start-period: time to run the migrations and start, during which failures do not count. The OpenTelemetry agent
 # adds about half a minute to the start, while it prepares the classes it traces.
+# The management port only answers through TLS: curl checks its certificate against the authority docker-compose mounts
 HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=3 \
-    CMD curl -fsS "http://localhost:${MANAGEMENT_PORT:-8081}/actuator/health/readiness" > /dev/null || exit 1
+    CMD curl -fsS --cacert "${MANAGEMENT_TLS_CA:-/etc/brazilbank/management-ca.crt}" \
+        "https://localhost:${MANAGEMENT_PORT:-8081}/actuator/health/readiness" > /dev/null || exit 1
 
 # Secrets (JWT_SECRET, DB_PASSWORD...) come from environment variables when the container starts, never from the image.
 # MaxRAMPercentage: the heap follows the memory limit of the container, not the memory of the machine.

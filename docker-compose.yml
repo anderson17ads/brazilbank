@@ -99,6 +99,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # The authority that signed the certificate of Redis (mounted below): a Redis with another certificate is refused
       REDIS_CA_CERT: file:/etc/brazilbank/redis-ca.crt
+      # The management port (8081) only answers through TLS, with the certificate mounted below
+      MANAGEMENT_TLS_CERT: file:/etc/brazilbank/management.crt
+      MANAGEMENT_TLS_KEY: file:/run/secrets/management.key
       # Encrypts what goes to Redis. Empty when missing: the API then refuses to start and says how to create one.
       CACHE_ENCRYPTION_KEY: ${CACHE_ENCRYPTION_KEY:-}
       # Empty when missing: the API then refuses to start and says how to create one.
@@ -130,6 +133,26 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The certificate of the management port (and its authority, for the healthcheck): public
+      - type: bind
+        source: ./management/tls/management.crt
+        target: /etc/brazilbank/management.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./management/tls/ca.crt
+        target: /etc/brazilbank/management-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      # Its private key: a secret
+      - type: bind
+        source: ./management/tls/management.key
+        target: /run/secrets/management.key
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${SERVER_PORT:-8080}:8080"
 
@@ -150,6 +173,13 @@ services:
       - --web.external-url=http://localhost:${PROMETHEUS_PORT:-9090}
     volumes:
       - ./monitoring/prometheus:/etc/prometheus:ro
+      # The authority of the management port's certificate (management/tls/generate-certs.sh). Not a secret
+      - type: bind
+        source: ./management/tls/ca.crt
+        target: /etc/prometheus-tls/management-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
       - brazilbank_prometheus_data:/prometheus
     # Lets Prometheus reach the API started with ./gradlew bootRun (also on Linux, where the name does not exist).
     extra_hosts:

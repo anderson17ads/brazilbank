@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.cache.CacheManager;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -39,9 +38,6 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
 
     @Autowired
     private RestTestClient publicPort;
-
-    @LocalManagementPort
-    private int managementPort;
 
     @Autowired
     private CircuitBreaker cacheCircuitBreaker;
@@ -281,7 +277,7 @@ class CustomerCacheIntegrationTest extends IntegrationTest {
     }
 
     private String prometheus() {
-        return publicPort.get().uri("http://localhost:" + managementPort + "/actuator/prometheus").exchange()
+        return management().get().uri("/actuator/prometheus").exchange()
                 .returnResult(String.class).getResponseBody();
     }
 

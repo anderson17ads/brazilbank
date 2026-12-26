@@ -61,6 +61,16 @@ groups:
         annotations:
           summary: 'Many login attempts refused for locked e-mails in the last 5 minutes ({{ $value }})'
 
+      - alert: OperatorLoginFailures
+        # Wrong passwords on the management port (/actuator/jobs). An operator mistyping now and then is normal; many in
+        # a few minutes look like someone guessing an operator's password from inside the network. The log line
+        # "Operator login failed" says which operator (when the name exists) and from which address.
+        expr: 'sum(increase(brazilbank_operator_login_failures_total{job="brazilbank-api"}[10m])) > 5'
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Many wrong operator passwords on the management port in the last 10 minutes'
+
       - alert: SavingsYieldLate
         # The job pays yesterday a few minutes after midnight and retries every hour. Still owing a day after 2 hours
         # means it keeps failing (see the logs of payYieldStep) or is not running.

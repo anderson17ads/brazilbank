@@ -80,8 +80,11 @@ cp operators.htpasswd.example operators.htpasswd
 # and prints "maria:$2y$12$...", which goes into operators.htpasswd
 docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 maria
 ```
-The file keeps only BCrypt hashes (the `htpasswd` format of Apache and nginx), is not versioned, and is read when the
-API starts: a new operator, or one removed, takes effect after a restart. An older `.env`, from before these passwords, needs the new lines.
+The file keeps only BCrypt hashes (the `htpasswd` format of Apache and nginx) and is not versioned. The API reads it
+again whenever it changes: a new operator, or one removed, takes effect at the next request, without a restart. A
+file changed into something invalid keeps the accounts it had (the log says why); at start, it stops the API. With
+the API in Docker, edit the file in place (or `cp` over it): an editor that saves a new file and renames it would
+leave the container still seeing the old one, until it is recreated. An older `.env`, from before these passwords, needs the new lines.
 
 Redis only accepts TLS connections, so it needs a certificate, signed by a local authority that the API trusts. Create
 them once (needs `openssl`, which comes with Git Bash on Windows):
@@ -90,6 +93,14 @@ sh redis/tls/generate-certs.sh
 ```
 They stay in `redis/tls` (not versioned) for 825 days; after that, or to start over, run it again and restart Redis
 and the API.
+
+The management port (`8081`, health, metrics and the operators' jobs) only answers through TLS too, with a
+certificate of its own (trusted by Prometheus, the Docker healthcheck and the operators' `curl`):
+```bash
+sh management/tls/generate-certs.sh
+```
+They stay in `management/tls` (not versioned), also for 825 days; to renew them, run it again and restart the API
+and Prometheus.
 
 ### 3. Run PostgreSQL, RabbitMQ, Redis and Mailpit with Docker
 All four are managed via **Docker Compose**, which reads its values from the `.env` file.
@@ -131,6 +142,9 @@ About the image:
 ### Health and metrics
 Spring Boot Actuator answers on a separate port (`8081`, `MANAGEMENT_PORT` in `.env`), meant for monitoring tools in
 the internal network. It must never be published to the internet; the public port (`8080`) does not have these routes.
+It only answers through TLS (`https://`), with the certificate of `management/tls/generate-certs.sh`: clients check
+it against `management/tls/ca.crt` (`curl --cacert`), so the operators' passwords never cross the network in plain
+text, nor reach whoever pretends to be this port.
 
 | Endpoint | What it says |
 |---|---|
@@ -148,10 +162,11 @@ older than that, a cleanup after a missed night), run the job by hand, with your
 `operators.htpasswd`). The log of each run says who asked for it (`operator=maria`):
 ```bash
 # -u maria alone makes curl ask for the password, which then stays out of the shell history
-curl -u maria -X POST localhost:8081/actuator/jobs/savingsYieldJob -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
+curl --cacert management/tls/ca.crt -u maria -X POST https://localhost:8081/actuator/jobs/savingsYieldJob \
+  -H 'Content-Type: application/json' -d '{"date": "2026-12-10"}'
 # 202 {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"STARTING"}
 
-curl -u maria localhost:8081/actuator/jobs/savingsYieldJob/31
+curl --cacert management/tls/ca.crt -u maria https://localhost:8081/actuator/jobs/savingsYieldJob/31
 # {"job":"savingsYieldJob","date":"2026-12-10","execution_id":31,"status":"COMPLETED",
 #  "started_at":"2026-12-21T09:15:02.123","ended_at":"2026-12-21T09:15:04.876"}
 ```
@@ -160,8 +175,10 @@ of the run, followed with `GET` until the status is `COMPLETED` or `FAILED` (see
 continues from where it stopped). When no run is created: `200` the day already finished before (a day is never paid
 twice), `409` it is running in another instance, `400` for a day that has not ended yet, and `401` without the
 operator password. Two locks protect it: port `8081` stays in the internal network, and running or following a job
-requires the operator. Health and metrics stay open, for the monitoring tools; they change nothing. The password goes
-in plain text inside the internal network (no TLS on this port, see the technical debts).
+requires the operator. Health and metrics stay open, for the monitoring tools; they change nothing. Each wrong
+operator password is logged (`Operator login failed`, with the operator, only when the name exists, and the address)
+and counted (`brazilbank_operator_login_failures_total`); more than 5 in 10 minutes fire the `OperatorLoginFailures`
+alert.
 
 If the process dies in the middle of a job (`kill -9`, machine turned off), Spring Batch would keep the run as
 `STARTED` forever and refuse that day. A recovery task marks as failed any run with nothing written for 10 minutes,

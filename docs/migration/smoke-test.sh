@@ -5,15 +5,17 @@
 #   wait for the transfer notification (outbox -> RabbitMQ -> consumer) and run a job by hand.
 #
 # Usage: JOBS_OPERATOR=name:password docs/migration/smoke-test.sh [api-url] [management-url]
-#        (defaults: http://localhost:8080 and http://localhost:8081). An operator of the operators.htpasswd file:
-#        the job of step 11 requires one.
+#        (defaults: http://localhost:8080 and https://localhost:8081). An operator of the operators.htpasswd file:
+#        the job of step 11 requires one. The management port only answers through TLS: its certificate is checked
+#        against MANAGEMENT_CA (default: management/tls/ca.crt, created by management/tls/generate-certs.sh).
 # Needs only curl. Run it against a disposable database: it creates customers and accounts.
 set -euo pipefail
 # A failure inside $(...) also stops the script
 shopt -s inherit_errexit
 
 API=${1:-http://localhost:8080}
-MANAGEMENT=${2:-http://localhost:8081}
+MANAGEMENT=${2:-https://localhost:8081}
+MANAGEMENT_CA=${MANAGEMENT_CA:-management/tls/ca.crt}
 RUN=$(date +%s)
 OPERATOR="${JOBS_OPERATOR:?Set JOBS_OPERATOR=name:password, of an operator in operators.htpasswd}"
 
@@ -48,6 +50,7 @@ call() {
     args+=(-H "Authorization: Bearer $token")
   fi
   [ -n "$key" ] && args+=(-H "Idempotency-Key: $key")
+  [[ "$url" == "$MANAGEMENT"* ]] && args+=(--cacert "$MANAGEMENT_CA")
   [ -n "$body" ] && args+=(-d "$body")
   local response status
   response=$(curl "${args[@]}" "$url") || fail "$method $url: curl failed"

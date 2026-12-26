@@ -9,7 +9,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.http.HttpStatus;
 
 import java.time.LocalDate;
@@ -28,9 +27,6 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @Autowired
     private RestTestClient publicPort;
 
-    @LocalManagementPort
-    private int managementPort;
-
     @Autowired
     private SavingsYieldJobLauncher savingsYieldJobLauncher;
 
@@ -40,7 +36,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @Test
     void shouldReportEachComponentWithoutItsDetails() {
         // when
-        EntityExchangeResult<JsonNode> response = publicPort.get().uri(management("/actuator/health")).exchange().returnResult(JsonNode.class);
+        EntityExchangeResult<JsonNode> response = management().get().uri("/actuator/health").exchange().returnResult(JsonNode.class);
 
         // then
         assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
@@ -55,7 +51,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @ValueSource(strings = {"/actuator/health/liveness", "/actuator/health/readiness"})
     void shouldAnswerTheProbesOfTheOrchestrator(String probe) {
         // when
-        EntityExchangeResult<JsonNode> response = publicPort.get().uri(management(probe)).exchange().returnResult(JsonNode.class);
+        EntityExchangeResult<JsonNode> response = management().get().uri(probe).exchange().returnResult(JsonNode.class);
 
         // then
         assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
@@ -66,7 +62,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
     void shouldNotMakeReadinessDependOnRabbitMq() {
         // when
         EntityExchangeResult<JsonNode> response =
-                publicPort.get().uri(management("/actuator/health/readiness")).exchange().returnResult(JsonNode.class);
+                management().get().uri("/actuator/health/readiness").exchange().returnResult(JsonNode.class);
 
         // then
         assertThat(response.getResponseBody().path("components").has("db")).isTrue();
@@ -79,7 +75,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         publicPort.get().uri("/accounts").exchange().returnResult(String.class);
 
         // when
-        EntityExchangeResult<String> response = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class);
+        EntityExchangeResult<String> response = management().get().uri("/actuator/prometheus").exchange().returnResult(String.class);
 
         // then
         assertThat(response.getStatus()).isEqualTo(HttpStatus.OK);
@@ -98,7 +94,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         givenOutboxEvent(LocalDateTime.now().minusHours(1), LocalDateTime.now().minusHours(1));
 
         // when
-        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
+        String metrics = management().get().uri("/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
 
         // then
         assertThat(metricValue(metrics, "brazilbank_outbox_events_pending")).isEqualTo(2.0);
@@ -111,7 +107,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         savingsYieldJobLauncher.launch(LocalDate.now().minusDays(3));
 
         // when
-        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
+        String metrics = management().get().uri("/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
 
         // then two days are owed: the day before yesterday and yesterday
         assertThat(metricValue(metrics, "brazilbank_savings_yield_behind_days")).isEqualTo(2.0);
@@ -123,7 +119,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
         cleanupJobLauncher.launch(LocalDate.now().minusDays(3));
 
         // when
-        String metrics = publicPort.get().uri(management("/actuator/prometheus")).exchange().returnResult(String.class).getResponseBody();
+        String metrics = management().get().uri("/actuator/prometheus").exchange().returnResult(String.class).getResponseBody();
 
         // then
         assertThat(metricValue(metrics, "brazilbank_cleanup_last_run_age_days")).isEqualTo(3.0);
@@ -133,7 +129,7 @@ class ActuatorIntegrationTest extends IntegrationTest {
     @ValueSource(strings = {"/actuator/env", "/actuator/heapdump", "/actuator/beans", "/actuator/configprops"})
     void shouldNotExposeEndpointsThatRevealSecretsOrMemory(String endpoint) {
         // when
-        EntityExchangeResult<String> response = publicPort.get().uri(management(endpoint)).exchange().returnResult(String.class);
+        EntityExchangeResult<String> response = management().get().uri(endpoint).exchange().returnResult(String.class);
 
         // then: not exposed, so not even released by the SecurityConfig
         assertThat(response.getStatus().is2xxSuccessful()).isFalse();
@@ -147,10 +143,6 @@ class ActuatorIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(response.getStatus()).isEqualTo(HttpStatus.NOT_FOUND);
-    }
-
-    private String management(String path) {
-        return "http://localhost:" + managementPort + path;
     }
 
     private void givenOutboxEvent(LocalDateTime createdAt, LocalDateTime publishedAt) {
