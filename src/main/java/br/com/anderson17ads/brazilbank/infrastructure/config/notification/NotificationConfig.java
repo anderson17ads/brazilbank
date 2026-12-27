@@ -4,9 +4,9 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.notificati
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.notification.JpaNotificationRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.notification.list.ListNotificationService;
 import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.notification.notifyTransfer.NotifyTransferService;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
 import br.com.anderson17ads.brazilbank.domain.notification.NotificationFactory;
@@ -33,7 +33,7 @@ public class NotificationConfig {
             NotificationFactory notificationFactory,
             UnitOfWork unitOfWork
     ) {
-        return new NotifyTransferUseCaseAdapter(
+        return new NotifyTransferService(
                 accountRepository, notificationRepository, notificationFactory, unitOfWork
         );
     }
@@ -43,6 +43,6 @@ public class NotificationConfig {
             CheckCustomerAccessPolicy checkCustomerAccessPolicy,
             NotificationRepository notificationRepository
     ) {
-        return new ListNotificationUseCaseAdapter(checkCustomerAccessPolicy, notificationRepository);
+        return new ListNotificationService(checkCustomerAccessPolicy, notificationRepository);
     }
 }

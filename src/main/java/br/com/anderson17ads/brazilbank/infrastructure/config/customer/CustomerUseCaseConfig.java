@@ -3,9 +3,9 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.customer;
 import br.com.anderson17ads.brazilbank.application.port.PasswordHasher;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerService;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.customer.findById.FindByIdCustomerService;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.CustomerRepository;
 import br.com.anderson17ads.brazilbank.domain.customer.policy.CheckCustomerAccessPolicy;
@@ -25,7 +25,7 @@ public class CustomerUseCaseConfig {
             PasswordHasher passwordHasher,
             UnitOfWork unitOfWork
     ) {
-        return new CreateCustomerUseCaseAdapter(
+        return new CreateCustomerService(
                 customerRepository,
                 credentialRepository,
                 checkCustomerAlreadyExistsByEmailPolicy,
@@ -40,6 +40,6 @@ public class CustomerUseCaseConfig {
             CheckCustomerAccessPolicy checkCustomerAccessPolicy,
             CustomerRepository customerRepository
     ) {
-        return new FindByIdCustomerUseCaseAdapter(checkCustomerAccessPolicy, customerRepository);
+        return new FindByIdCustomerService(checkCustomerAccessPolicy, customerRepository);
     }
 }

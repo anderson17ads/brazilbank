@@ -16,25 +16,25 @@ Espelhe o pacote: `src/main/java/<pkg>/Xxx.java` -> `src/test/java/<pkg>/XxxTest
 | Camada | Tipo de teste | Spring? |
 |---|---|---|
 | `domain` (entidade, policy, factory) | Unitário puro | Não |
-| `application` (UseCaseAdapter) | Unitário com `@ExtendWith(MockitoExtension.class)`, mocks das portas | Não |
+| `application` (Service do caso de uso) | Unitário com `@ExtendWith(MockitoExtension.class)`, mocks das portas | Não |
 | `adapters/inbound/controllers` | `@WebMvcTest(XxxController.class)` + `@AutoConfigureMockMvc(addFilters = false)` + `@MockBean` dos use cases | Sim (fatia web) |
 | Banco (locks, restrições, queries, migrations) e fluxo HTTP completo | Classe em `integration/` que estende `IntegrationTest` (PostgreSQL do Testcontainers); corridas com `Simultaneously.run(...)` | Sim (aplicação inteira, precisa do Docker) |
 
 ## Padrão
 ```java
 @ExtendWith(MockitoExtension.class)
-class CreateCustomerUseCaseAdapterTest {
+class CreateCustomerServiceTest {
 
     @Mock
     private CustomerRepository customerRepository;
 
     // ... demais mocks
 
-    private CreateCustomerUseCaseAdapter useCase;
+    private CreateCustomerService useCase;
 
     @BeforeEach
     void setUp() {
-        useCase = new CreateCustomerUseCaseAdapter(customerRepository, /* ... */);
+        useCase = new CreateCustomerService(customerRepository, /* ... */);
     }
 
     @Test

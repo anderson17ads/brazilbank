@@ -1,20 +1,20 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.account;
 
 import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.close.CloseAccountService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCase;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
-import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.create.CreateAccountService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.deposit.DepositAccountService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.list.ListAccountService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.listYieldEligible.ListYieldEligibleAccountsService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.payYield.PayDailyYieldService;
 import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.account.withdraw.WithdrawAccountService;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.AccountNumberPolicy;
 import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
@@ -39,7 +39,7 @@ public class AccountUseCaseConfig {
             MaxAccountsPerCustomerPolicy maxAccountsPerCustomerPolicy,
             UnitOfWork unitOfWork
     ) {
-        return new CreateAccountUseCaseAdapter(
+        return new CreateAccountService(
                 accountRepository,
                 customerRepository,
                 accountNumberPolicy,
@@ -53,7 +53,7 @@ public class AccountUseCaseConfig {
     public ListAccountUseCase listAccountUseCase(
             AccountRepository accountRepository
     ) {
-        return new ListAccountUseCaseAdapter(accountRepository);
+        return new ListAccountService(accountRepository);
     }
 
     @Bean
@@ -64,7 +64,7 @@ public class AccountUseCaseConfig {
             TransactionFactory transactionFactory,
             UnitOfWork unitOfWork
     ) {
-        return new DepositAccountUseCaseAdapter(
+        return new DepositAccountService(
                 accountRepository,
                 checkAccountOwnerPolicy,
                 transactionRepository,
@@ -81,7 +81,7 @@ public class AccountUseCaseConfig {
             TransactionFactory transactionFactory,
             UnitOfWork unitOfWork
     ) {
-        return new WithdrawAccountUseCaseAdapter(
+        return new WithdrawAccountService(
                 accountRepository,
                 checkAccountOwnerPolicy,
                 transactionRepository,
@@ -96,7 +96,7 @@ public class AccountUseCaseConfig {
             CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             UnitOfWork unitOfWork
     ) {
-        return new CloseAccountUseCaseAdapter(accountRepository, checkAccountOwnerPolicy, unitOfWork);
+        return new CloseAccountService(accountRepository, checkAccountOwnerPolicy, unitOfWork);
     }
 
     @Bean
@@ -108,7 +108,7 @@ public class AccountUseCaseConfig {
             EndOfDayBalancePolicy endOfDayBalancePolicy,
             UnitOfWork unitOfWork
     ) {
-        return new PayDailyYieldUseCaseAdapter(
+        return new PayDailyYieldService(
                 accountRepository,
                 transactionRepository,
                 transactionFactory,
@@ -120,6 +120,6 @@ public class AccountUseCaseConfig {
 
     @Bean
     public ListYieldEligibleAccountsUseCase listYieldEligibleAccountsUseCase(AccountRepository accountRepository) {
-        return new ListYieldEligibleAccountsUseCaseAdapter(accountRepository);
+        return new ListYieldEligibleAccountsService(accountRepository);
     }
 }

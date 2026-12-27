@@ -3,7 +3,7 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.auth;
 import br.com.anderson17ads.brazilbank.adapters.outbound.cache.CachingRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaCredentialRepository;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.checkSession.CheckSessionActiveService;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.springframework.cache.CacheManager;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaCredentialRepositoryAdapter;
@@ -14,9 +14,9 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential
 import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.PasswordResetEmailQueue;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.passwordResetBacklog.GetPasswordResetEmailBacklogUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.passwordResetBacklog.GetPasswordResetEmailBacklogUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.passwordResetBacklog.GetPasswordResetEmailBacklogService;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepositoryAdapter;
@@ -32,25 +32,25 @@ import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
 import br.com.anderson17ads.brazilbank.application.port.TokenSecrets;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.changePassword.ChangePasswordService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeRefreshTokens.PurgeExpiredRefreshTokensService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeTrustedDevices.PurgeExpiredTrustedDevicesService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshAccessTokenService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordService;
 import br.com.anderson17ads.brazilbank.domain.credential.CredentialRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.LoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
@@ -96,7 +96,7 @@ public class AuthConfig {
 
     @Bean
     public CheckSessionActiveUseCase checkSessionActiveUseCase(RefreshTokenRepository refreshTokenRepository) {
-        return new CheckSessionActiveUseCaseAdapter(refreshTokenRepository);
+        return new CheckSessionActiveService(refreshTokenRepository);
     }
 
     @Bean
@@ -154,7 +154,7 @@ public class AuthConfig {
             @Value("${auth.trusted-device.remember-for}") Duration rememberDeviceFor,
             UnitOfWork unitOfWork
     ) {
-        return new LoginUseCaseAdapter(
+        return new LoginService(
                 customerRepository, credentialRepository, loginAttemptsRepository, trustedDeviceRepository,
                 passwordHasher, accessTokenIssuer, refreshTokenRepository, tokenSecrets, sessionDuration,
                 rememberDeviceFor, unitOfWork
@@ -169,7 +169,7 @@ public class AuthConfig {
             AccessTokenIssuer accessTokenIssuer,
             UnitOfWork unitOfWork
     ) {
-        return new RefreshAccessTokenUseCaseAdapter(
+        return new RefreshAccessTokenService(
                 refreshTokenRepository, credentialRepository, tokenSecrets, accessTokenIssuer, unitOfWork
         );
     }
@@ -181,7 +181,7 @@ public class AuthConfig {
             TokenSecrets tokenSecrets,
             UnitOfWork unitOfWork
     ) {
-        return new LogoutUseCaseAdapter(refreshTokenRepository, credentialRepository, tokenSecrets, unitOfWork);
+        return new LogoutService(refreshTokenRepository, credentialRepository, tokenSecrets, unitOfWork);
     }
 
     @Bean
@@ -194,7 +194,7 @@ public class AuthConfig {
             TrustedDeviceRepository trustedDeviceRepository,
             UnitOfWork unitOfWork
     ) {
-        return new ChangePasswordUseCaseAdapter(
+        return new ChangePasswordService(
                 customerRepository, credentialRepository, loginAttemptsRepository, passwordHasher,
                 refreshTokenRepository, trustedDeviceRepository, unitOfWork
         );
@@ -206,7 +206,7 @@ public class AuthConfig {
             PasswordResetRepository passwordResetRepository,
             UnitOfWork unitOfWork
     ) {
-        return new RequestPasswordResetUseCaseAdapter(customerRepository, passwordResetRepository, unitOfWork);
+        return new RequestPasswordResetService(customerRepository, passwordResetRepository, unitOfWork);
     }
 
     @Bean
@@ -218,7 +218,7 @@ public class AuthConfig {
             PasswordResetSender passwordResetSender,
             UnitOfWork unitOfWork
     ) {
-        return new DeliverPasswordResetEmailsUseCaseAdapter(
+        return new DeliverPasswordResetEmailsService(
                 passwordResetEmailQueue, passwordResetRepository, customerRepository, passwordResetCodes,
                 passwordResetSender, unitOfWork
         );
@@ -228,7 +228,7 @@ public class AuthConfig {
     public GetPasswordResetEmailBacklogUseCase getPasswordResetEmailBacklogUseCase(
             PasswordResetEmailQueue passwordResetEmailQueue
     ) {
-        return new GetPasswordResetEmailBacklogUseCaseAdapter(passwordResetEmailQueue);
+        return new GetPasswordResetEmailBacklogService(passwordResetEmailQueue);
     }
 
     @Bean
@@ -243,7 +243,7 @@ public class AuthConfig {
             PasswordHasher passwordHasher,
             UnitOfWork unitOfWork
     ) {
-        return new ResetPasswordUseCaseAdapter(
+        return new ResetPasswordService(
                 customerRepository, passwordResetRepository, credentialRepository, loginAttemptsRepository,
                 refreshTokenRepository, trustedDeviceRepository, passwordResetCodes, passwordHasher, unitOfWork
         );
@@ -253,27 +253,27 @@ public class AuthConfig {
     public PurgeExpiredPasswordResetsUseCase purgeExpiredPasswordResetsUseCase(
             PasswordResetRepository passwordResetRepository
     ) {
-        return new PurgeExpiredPasswordResetsUseCaseAdapter(passwordResetRepository);
+        return new PurgeExpiredPasswordResetsService(passwordResetRepository);
     }
 
     @Bean
     public PurgeInactiveLoginAttemptsUseCase purgeInactiveLoginAttemptsUseCase(
             LoginAttemptsRepository loginAttemptsRepository
     ) {
-        return new PurgeInactiveLoginAttemptsUseCaseAdapter(loginAttemptsRepository);
+        return new PurgeInactiveLoginAttemptsService(loginAttemptsRepository);
     }
 
     @Bean
     public PurgeExpiredRefreshTokensUseCase purgeExpiredRefreshTokensUseCase(
             RefreshTokenRepository refreshTokenRepository
     ) {
-        return new PurgeExpiredRefreshTokensUseCaseAdapter(refreshTokenRepository);
+        return new PurgeExpiredRefreshTokensService(refreshTokenRepository);
     }
 
     @Bean
     public PurgeExpiredTrustedDevicesUseCase purgeExpiredTrustedDevicesUseCase(
             TrustedDeviceRepository trustedDeviceRepository
     ) {
-        return new PurgeExpiredTrustedDevicesUseCaseAdapter(trustedDeviceRepository);
+        return new PurgeExpiredTrustedDevicesService(trustedDeviceRepository);
     }
 }

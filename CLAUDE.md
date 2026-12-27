@@ -50,7 +50,7 @@ OTEL_TRACES_EXPORTER=otlp ./gradlew bootRun  # roda a API enviando os traces ao 
 ./gradlew build               # compila + todos os testes (precisa do Docker ligado)
 ./gradlew test                # testes unitários e web, sem Docker
 ./gradlew integrationTest     # testes de integração com PostgreSQL e RabbitMQ reais (precisa do Docker ligado)
-./gradlew test --tests "*CreateCustomerUseCaseAdapterTest"   # um teste
+./gradlew test --tests "*CreateCustomerServiceTest"   # um teste
 ./gradlew dependencies --write-locks   # atualiza o gradle.lockfile depois de mudar uma dependência
 ```
 
@@ -69,7 +69,7 @@ domain/                    Núcleo. Java puro, sem framework.
 application/               Orquestração dos casos de uso. Java puro.
   port/                    Portas da aplicação que não são repositórios (ex.: UnitOfWork = transação de banco, TransferEventOutbox = eventos a anunciar)
   command/<modulo>/        Objetos de entrada imutáveis dos casos de uso
-  usecase/<modulo>/<acao>/ XxxUseCase (porta de entrada) + XxxUseCaseAdapter (implementação)
+  usecase/<modulo>/<acao>/ XxxUseCase (porta de entrada) + XxxService (implementação)
 adapters/
   inbound/                 Quem chama a aplicação (HTTP)
     controllers/           @RestController — só traduz HTTP <-> use case
@@ -129,7 +129,7 @@ HTTP -> Controller -> InboundMapper.toCommand(request) -> XxxUseCase.execute(com
 | Artefato | Padrão | Exemplo |
 |---|---|---|
 | Porta de entrada | `<Acao><Modulo>UseCase` | `CreateCustomerUseCase` |
-| Implementação do use case | `<Acao><Modulo>UseCaseAdapter` | `CreateCustomerUseCaseAdapter` |
+| Implementação do use case | `<Acao><Modulo>Service` (*application service*, sem `@Service`) | `CreateCustomerService` |
 | Command | `<Acao><Modulo>Command` | `CreateCustomerCommand` |
 | Porta de saída | `<Modulo>Repository` (no `domain`) | `CustomerRepository` |
 | Adapter de persistência | `Jpa<Modulo>RepositoryAdapter` | `JpaCustomerRepositoryAdapter` |
@@ -217,7 +217,7 @@ Continuam: lambdas, *method references*, Streams, `Optional` como retorno (nunca
 - Erros de negócio devem ser subclasses de `DomainException`; o `GlobalExceptionHandler` converte em resposta HTTP.
 - Use case que grava **mais de um agregado** (ex.: conta + transação) roda dentro de `unitOfWork.execute(...)`: tudo é gravado ou nada é. Nunca `@Transactional` em `domain`/`application`.
 - Trabalho lento que não usa o banco (hash de senha, chamada a outro sistema) fica **fora** do `unitOfWork`. Com o `open-in-view` desligado, a conexão volta ao *pool* ao fim de cada consulta ou transação; ligado, ela ficaria presa até a resposta, e o *pool* tem só 10 (`DatabaseConnectionIntegrationTest`). Por isso, nada de relacionamento *lazy* lido fora do adapter.
-- Exceção lançada **dentro** do `unitOfWork` desfaz tudo o que ele gravou. Se algo precisa ficar gravado mesmo quando a operação falha (ex.: a tentativa de login errada), o `unitOfWork` devolve o resultado como valor e a exceção é lançada depois (ver `LoginUseCaseAdapter`).
+- Exceção lançada **dentro** do `unitOfWork` desfaz tudo o que ele gravou. Se algo precisa ficar gravado mesmo quando a operação falha (ex.: a tentativa de login errada), o `unitOfWork` devolve o resultado como valor e a exceção é lançada depois (ver `LoginService`).
 - Job do Spring Batch é adaptador de entrada: o leitor e o escritor só chamam use cases, e a regra fica no domínio. O que identifica a execução (ex.: o dia) é parâmetro do job, para o Spring Batch recusar repetir o que já terminou.
 - Job disparado por HTTP nunca prende a requisição até o fim: `JobStarter.startInBackground` cria a execução (as recusas do Spring Batch ainda respondem na hora) e a roda noutra *thread*; a resposta é 202 com o `execution_id`, consultado por `GET`. Quem precisa do resultado para continuar (os agendadores) usa `start`, que espera.
 - Execução interrompida (processo morto) fica `STARTED` no histórico do Spring Batch e travaria o job: o `InterruptedJobRecovery` a marca `FAILED` quando nada é gravado há `jobs.recovery.stale-after`. Por isso, um bloco (*chunk*) ou lote de limpeza nunca pode demorar perto desse tempo.

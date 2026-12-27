@@ -8,11 +8,11 @@ import br.com.anderson17ads.brazilbank.application.port.MessagePublisher;
 import br.com.anderson17ads.brazilbank.application.port.OutboxMessageRepository;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.backlog.GetOutboxBacklogService;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.publish.PublishOutboxMessagesService;
 import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.outbox.purge.PurgePublishedOutboxEventsService;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -40,12 +40,12 @@ public class OutboxConfig {
             MessagePublisher messagePublisher,
             UnitOfWork unitOfWork
     ) {
-        return new PublishOutboxMessagesUseCaseAdapter(outboxMessageRepository, messagePublisher, unitOfWork);
+        return new PublishOutboxMessagesService(outboxMessageRepository, messagePublisher, unitOfWork);
     }
 
     @Bean
     public GetOutboxBacklogUseCase getOutboxBacklogUseCase(OutboxMessageRepository outboxMessageRepository) {
-        return new GetOutboxBacklogUseCaseAdapter(outboxMessageRepository);
+        return new GetOutboxBacklogService(outboxMessageRepository);
     }
 
     @Bean
@@ -53,6 +53,6 @@ public class OutboxConfig {
             OutboxMessageRepository outboxMessageRepository,
             @Value("${cleanup.outbox-retention}") Duration retention
     ) {
-        return new PurgePublishedOutboxEventsUseCaseAdapter(outboxMessageRepository, retention);
+        return new PurgePublishedOutboxEventsService(outboxMessageRepository, retention);
     }
 }

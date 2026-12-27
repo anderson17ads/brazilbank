@@ -3,9 +3,9 @@ package br.com.anderson17ads.brazilbank.infrastructure.config.transfer;
 import br.com.anderson17ads.brazilbank.application.port.TransferEventOutbox;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferService;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.transfer.findById.FindByIdTransferService;
 import br.com.anderson17ads.brazilbank.domain.account.AccountRepository;
 import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionFactory;
@@ -27,7 +27,7 @@ public class TransferUseCaseConfig {
             TransferEventOutbox transferEventOutbox,
             UnitOfWork unitOfWork
     ) {
-        return new CreateTransferUseCaseAdapter(
+        return new CreateTransferService(
                 accountRepository,
                 checkAccountOwnerPolicy,
                 transferRepository,
@@ -43,6 +43,6 @@ public class TransferUseCaseConfig {
             TransferRepository transferRepository,
             CheckTransferParticipantPolicy checkTransferParticipantPolicy
     ) {
-        return new FindByIdTransferUseCaseAdapter(transferRepository, checkTransferParticipantPolicy);
+        return new FindByIdTransferService(transferRepository, checkTransferParticipantPolicy);
     }
 }

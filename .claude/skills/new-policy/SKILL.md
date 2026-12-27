@@ -23,7 +23,7 @@ Referências: `domain/account/policy/MaxAccountsPerCustomerPolicy.java`, `infras
    - Limites como constantes `private static final` (nada de número mágico).
 2. Exceção de domínio dedicada estendendo `DomainException`, mensagem em inglês com `String.format`. Não usar `IllegalStateException` em código novo.
 3. Registrar `@Bean` em `infrastructure/config/<modulo>/<Modulo>PolicyConfig.java`.
-4. Injetar no(s) `UseCaseAdapter` pelo construtor, chamar no início do `execute`, e atualizar o `@Bean` correspondente em `<Modulo>UseCaseConfig`.
+4. Injetar no(s) `<Acao><Modulo>Service` (a implementação do caso de uso) pelo construtor, chamar no início do `execute`, e atualizar o `@Bean` correspondente em `<Modulo>UseCaseConfig`.
 5. Teste em `src/test/java/.../domain/<modulo>/policy/<Descricao>PolicyTest.java` cobrindo: caso válido, caso inválido e o **limite** (ex.: exatamente 3 contas).
 6. Registrar a regra em `docs/project-context.md` (seção "Domínio atual").
 

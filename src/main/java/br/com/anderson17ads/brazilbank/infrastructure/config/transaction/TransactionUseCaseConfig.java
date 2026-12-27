@@ -1,9 +1,9 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.transaction;
 
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.findById.FindByIdTransactionService;
 import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCase;
-import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.transaction.list.ListTransactionService;
 import br.com.anderson17ads.brazilbank.domain.account.policy.CheckAccountOwnerPolicy;
 import br.com.anderson17ads.brazilbank.domain.transaction.TransactionRepository;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +16,7 @@ public class TransactionUseCaseConfig {
             CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransactionRepository transactionRepository
     ) {
-        return new ListTransactionUseCaseAdapter(checkAccountOwnerPolicy, transactionRepository);
+        return new ListTransactionService(checkAccountOwnerPolicy, transactionRepository);
     }
 
     @Bean
@@ -24,6 +24,6 @@ public class TransactionUseCaseConfig {
             CheckAccountOwnerPolicy checkAccountOwnerPolicy,
             TransactionRepository transactionRepository
     ) {
-        return new FindByIdTransactionUseCaseAdapter(checkAccountOwnerPolicy, transactionRepository);
+        return new FindByIdTransactionService(checkAccountOwnerPolicy, transactionRepository);
     }
 }
