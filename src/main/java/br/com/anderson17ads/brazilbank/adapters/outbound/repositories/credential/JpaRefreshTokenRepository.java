@@ -1,6 +1,9 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.entities.JpaRefreshTokenEntity;
+import br.com.anderson17ads.brazilbank.domain.credential.ActiveSession;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -26,6 +29,32 @@ public interface JpaRefreshTokenRepository extends JpaRepository<JpaRefreshToken
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM JpaRefreshTokenEntity t WHERE t.tokenHash = :tokenHash")
     Optional<JpaRefreshTokenEntity> findWithLockByTokenHash(@Param("tokenHash") String tokenHash);
+
+    /**
+     * In a session, only the newest token is neither used nor revoked (the others were exchanged for the next one):
+     * one row per session, and its creation is the last time the session got tokens. The login is the oldest token of
+     * the family, which the cleanup only deletes when the session ends (index refresh_tokens_open_sessions_idx, and
+     * refresh_tokens_family_id_idx for the login).
+     */
+    @Query(value = """
+            SELECT new br.com.anderson17ads.brazilbank.domain.credential.ActiveSession(
+                t.familyId,
+                (SELECT min(f.createdAt) FROM JpaRefreshTokenEntity f WHERE f.familyId = t.familyId),
+                t.createdAt, t.expiresAt, t.device)
+            FROM JpaRefreshTokenEntity t
+            WHERE t.customerId = :customerId AND t.usedAt IS NULL AND t.revokedAt IS NULL AND t.expiresAt > :now
+            ORDER BY t.createdAt DESC, t.familyId DESC
+            """, countQuery = """
+            SELECT count(t) FROM JpaRefreshTokenEntity t
+            WHERE t.customerId = :customerId AND t.usedAt IS NULL AND t.revokedAt IS NULL AND t.expiresAt > :now
+            """)
+    Page<ActiveSession> findActiveSessions(
+            @Param("customerId") UUID customerId, @Param("now") LocalDateTime now, Pageable pageable
+    );
+
+    boolean existsByCustomerIdAndFamilyIdAndUsedAtIsNullAndRevokedAtIsNullAndExpiresAtAfter(
+            UUID customerId, UUID familyId, LocalDateTime now
+    );
 
     @Modifying
     @Query("UPDATE JpaRefreshTokenEntity t SET t.revokedAt = :now WHERE t.familyId = :familyId AND t.revokedAt IS NULL")

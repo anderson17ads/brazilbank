@@ -1,5 +1,7 @@
 package br.com.anderson17ads.brazilbank.domain.credential;
 
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +25,17 @@ public interface RefreshTokenRepository {
      * The token, locked until the current unit of work ends.
      */
     Optional<RefreshToken> lockByTokenHash(String tokenHash);
+
+    /**
+     * The sessions of the customer that still work, last used first.
+     */
+    PageResult<ActiveSession> findActiveSessionsOf(UUID customerId, LocalDateTime now, int page, int size);
+
+    /**
+     * Whether the session belongs to the customer and still works. Read under the lock of the customer's credential,
+     * so no refresh of it is half done.
+     */
+    boolean isActiveSessionOf(UUID customerId, UUID familyId, LocalDateTime now);
 
     /**
      * Ends a session: every token of the family stops working.

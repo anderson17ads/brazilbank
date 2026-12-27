@@ -16,6 +16,11 @@ import java.util.UUID;
  * Holds only the hash of the secret the client keeps, never the secret.
  */
 public class RefreshToken {
+    /**
+     * The longest device description kept, in characters: enough for any real User-Agent to be recognized.
+     */
+    public static final int MAX_DEVICE_LENGTH = 200;
+
     private final UUID id;
     private final UUID customerId;
     private final UUID familyId;
@@ -24,13 +29,14 @@ public class RefreshToken {
     private final LocalDateTime expiresAt;
     private LocalDateTime usedAt;
     private LocalDateTime revokedAt;
+    private final String device;
 
     /**
      * Rebuilds a token that was already recorded.
      */
     public RefreshToken(
             UUID id, UUID customerId, UUID familyId, String tokenHash, LocalDateTime createdAt, LocalDateTime expiresAt,
-            LocalDateTime usedAt, LocalDateTime revokedAt
+            LocalDateTime usedAt, LocalDateTime revokedAt, String device
     ) {
         this.id = id;
         this.customerId = customerId;
@@ -40,16 +46,40 @@ public class RefreshToken {
         this.expiresAt = expiresAt;
         this.usedAt = usedAt;
         this.revokedAt = revokedAt;
+        this.device = device;
     }
 
     /**
      * The first token of a new session (a login), which lasts {@code sessionDuration}.
+     *
+     * @param device how the device introduced itself (its User-Agent), or null: shown to the customer in the list of
+     *               their sessions, so they can tell them apart. It is written by the client, so it is kept only as
+     *               text to show, without control characters, and cut to {@link #MAX_DEVICE_LENGTH}
      */
-    public static RefreshToken startSession(UUID customerId, String tokenHash, LocalDateTime now, Duration sessionDuration) {
+    public static RefreshToken startSession(
+            UUID customerId, String tokenHash, LocalDateTime now, Duration sessionDuration, String device
+    ) {
         Objects.requireNonNull(customerId, "Customer id is required");
         Objects.requireNonNull(tokenHash, "Token hash is required");
         return new RefreshToken(UUID.randomUUID(), customerId, UUID.randomUUID(), tokenHash, now,
-                now.plus(sessionDuration), null, null);
+                now.plus(sessionDuration), null, null, describe(device));
+    }
+
+    /**
+     * Counted in code points, as the database counts characters: a cut never splits a character (an emoji, say) in
+     * two.
+     */
+    private static String describe(String device) {
+        if (device == null) {
+            return null;
+        }
+        String printable = device.codePoints()
+                .filter(codePoint -> !Character.isISOControl(codePoint))
+                .limit(MAX_DEVICE_LENGTH)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString()
+                .strip();
+        return printable.isEmpty() ? null : printable;
     }
 
     /**
@@ -62,7 +92,8 @@ public class RefreshToken {
             throw new IllegalStateException("Only a usable refresh token can be rotated");
         }
         this.usedAt = now;
-        return new RefreshToken(UUID.randomUUID(), customerId, familyId, nextTokenHash, now, expiresAt, null, null);
+        return new RefreshToken(UUID.randomUUID(), customerId, familyId, nextTokenHash, now, expiresAt, null, null,
+                device);
     }
 
     public boolean isUsableAt(LocalDateTime now) {
@@ -107,5 +138,9 @@ public class RefreshToken {
 
     public LocalDateTime getRevokedAt() {
         return revokedAt;
+    }
+
+    public String getDevice() {
+        return device;
     }
 }

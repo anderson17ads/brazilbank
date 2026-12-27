@@ -6,7 +6,8 @@ import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
 public class OutboundRefreshTokenMapper {
     public static RefreshToken toDomain(JpaRefreshTokenEntity entity) {
         return new RefreshToken(entity.getId(), entity.getCustomerId(), entity.getFamilyId(), entity.getTokenHash(),
-                entity.getCreatedAt(), entity.getExpiresAt(), entity.getUsedAt(), entity.getRevokedAt());
+                entity.getCreatedAt(), entity.getExpiresAt(), entity.getUsedAt(), entity.getRevokedAt(),
+                entity.getDevice());
     }
 
     public static JpaRefreshTokenEntity toEntity(RefreshToken token) {
@@ -19,6 +20,7 @@ public class OutboundRefreshTokenMapper {
         entity.setExpiresAt(token.getExpiresAt());
         entity.setUsedAt(token.getUsedAt());
         entity.setRevokedAt(token.getRevokedAt());
+        entity.setDevice(token.getDevice());
         return entity;
     }
 }

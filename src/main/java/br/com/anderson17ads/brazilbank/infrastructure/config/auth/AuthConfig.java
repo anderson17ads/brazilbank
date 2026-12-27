@@ -37,6 +37,10 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCa
 import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.logout.LogoutService;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.endSession.EndSessionService;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.endSession.EndSessionUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.listSessions.ListSessionsService;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.listSessions.ListSessionsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgeLoginAttempts.PurgeInactiveLoginAttemptsService;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.purgePasswordResets.PurgeExpiredPasswordResetsUseCase;
@@ -182,6 +186,20 @@ public class AuthConfig {
             UnitOfWork unitOfWork
     ) {
         return new LogoutService(refreshTokenRepository, credentialRepository, tokenSecrets, unitOfWork);
+    }
+
+    @Bean
+    public ListSessionsUseCase listSessionsUseCase(RefreshTokenRepository refreshTokenRepository) {
+        return new ListSessionsService(refreshTokenRepository);
+    }
+
+    @Bean
+    public EndSessionUseCase endSessionUseCase(
+            RefreshTokenRepository refreshTokenRepository,
+            CredentialRepository credentialRepository,
+            UnitOfWork unitOfWork
+    ) {
+        return new EndSessionService(refreshTokenRepository, credentialRepository, unitOfWork);
     }
 
     @Bean

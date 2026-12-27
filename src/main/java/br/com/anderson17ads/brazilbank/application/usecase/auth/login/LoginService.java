@@ -88,17 +88,18 @@ public class LoginService implements LoginUseCase {
     @Override
     public AuthTokens execute(LoginCommand command) {
         Email email = Email.of(command.email());
-        return unitOfWork.execute(() -> attempt(email, command.password(), command.deviceToken())).tokensOrThrow();
+        return unitOfWork.execute(() -> attempt(email, command)).tokensOrThrow();
     }
 
-    private LoginOutcome attempt(Email email, String password, String deviceToken) {
+    private LoginOutcome attempt(Email email, LoginCommand command) {
+        String password = command.password();
         LocalDateTime now = LocalDateTime.now();
         Optional<UUID> customerId = customerRepository.findByEmail(email).map(Customer::getId);
-        Optional<TrustedDevice> device = trustedDevice(deviceToken, customerId, now);
-        if (device.isPresent()) {
-            return attemptFromTrustedDevice(device.get(), password, now);
+        Optional<TrustedDevice> trusted = trustedDevice(command.deviceToken(), customerId, now);
+        if (trusted.isPresent()) {
+            return attemptFromTrustedDevice(trusted.get(), password, command.device(), now);
         }
-        return attemptFromAnywhere(email, customerId, password, now);
+        return attemptFromAnywhere(email, customerId, password, command.device(), now);
     }
 
     /**
@@ -118,7 +119,9 @@ public class LoginService implements LoginUseCase {
      * The device is locked first, and the password read only after: a password change in progress forgets the
      * devices before ending the sessions, so it waits for this login, and then ends the session it creates.
      */
-    private LoginOutcome attemptFromTrustedDevice(TrustedDevice device, String password, LocalDateTime now) {
+    private LoginOutcome attemptFromTrustedDevice(
+            TrustedDevice device, String password, String deviceDescription, LocalDateTime now
+    ) {
         if (device.isLockedAt(now)) {
             return LoginOutcome.locked(device.remainingLockAt(now));
         }
@@ -132,7 +135,7 @@ public class LoginService implements LoginUseCase {
 
         device.loggedInAt(now, rememberDeviceFor);
         trustedDeviceRepository.save(device);
-        return LoginOutcome.success(startSession(device.getCustomerId(), now), null);
+        return LoginOutcome.success(startSession(device.getCustomerId(), deviceDescription, now), null);
     }
 
     /**
@@ -140,7 +143,9 @@ public class LoginService implements LoginUseCase {
      * the lock, and the right password found meanwhile would still get in. The password is read only after the
      * lock: a password change in progress holds it, so this login reads the new one.
      */
-    private LoginOutcome attemptFromAnywhere(Email email, Optional<UUID> customerId, String password, LocalDateTime now) {
+    private LoginOutcome attemptFromAnywhere(
+            Email email, Optional<UUID> customerId, String password, String deviceDescription, LocalDateTime now
+    ) {
         LoginAttempts attempts = loginAttemptsRepository.lockByEmail(email);
         if (attempts.isLockedAt(now)) {
             return LoginOutcome.locked(attempts.remainingLockAt(now));
@@ -155,16 +160,17 @@ public class LoginService implements LoginUseCase {
 
         loginAttemptsRepository.deleteByEmail(email);
         UUID loggedIn = credential.get().getCustomerId();
-        return LoginOutcome.success(startSession(loggedIn, now), trustDevice(loggedIn, now));
+        return LoginOutcome.success(startSession(loggedIn, deviceDescription, now), trustDevice(loggedIn, now));
     }
 
     /**
      * A new session: the access token, and the first refresh token of the session. The client gets the secret; only
      * its hash is saved.
      */
-    private AuthTokens startSession(UUID customerId, LocalDateTime now) {
+    private AuthTokens startSession(UUID customerId, String deviceDescription, LocalDateTime now) {
         String secret = tokenSecrets.generate();
-        RefreshToken session = RefreshToken.startSession(customerId, tokenSecrets.hash(secret), now, sessionDuration);
+        RefreshToken session = RefreshToken.startSession(customerId, tokenSecrets.hash(secret), now, sessionDuration,
+                deviceDescription);
         refreshTokenRepository.save(session);
         return new AuthTokens(accessTokenIssuer.issue(customerId, session.getFamilyId()), secret);
     }

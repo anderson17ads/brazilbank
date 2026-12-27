@@ -17,14 +17,17 @@ import br.com.anderson17ads.brazilbank.application.usecase.auth.refresh.RefreshA
 import br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset.RequestPasswordResetUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.auth.resetPassword.ResetPasswordUseCase;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -65,7 +68,8 @@ public class AuthController {
             + "The first login on a device also returns a device token: sent with the next logins of the same "
             + "customer, they count failures of their own, so a lock of the e-mail caused by someone else does not "
             + "keep the customer out of this device (which is locked only by its own 5 failures). "
-            + "Each address may try 30 logins in 15 minutes, whatever the e-mails.")
+            + "Each address may try 30 logins in 15 minutes, whatever the e-mails. "
+            + "The User-Agent header names the session in the list of sessions (GET /auth/sessions).")
     @ApiResponse(responseCode = "200", description = "Logged in", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "401", description = "Wrong e-mail or password")
     @ApiResponse(responseCode = "422", description = "Invalid e-mail format")
@@ -74,8 +78,11 @@ public class AuthController {
             + "seconds are left")
     @SecurityRequirements
     @PostMapping(ApiPaths.AUTH_LOGIN)
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return tokens(loginUseCase.execute(InboundAuthMapper.toCommand(request)));
+    public ResponseEntity<LoginResponse> login(
+            @Valid @RequestBody LoginRequest request,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent
+    ) {
+        return tokens(loginUseCase.execute(InboundAuthMapper.toCommand(request, userAgent)));
     }
 
     @Operation(summary = "Renew the access token", description = "Exchanges the refresh token for a new access token "

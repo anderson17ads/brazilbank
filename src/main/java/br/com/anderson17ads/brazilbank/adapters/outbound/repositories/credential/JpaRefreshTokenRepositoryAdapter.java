@@ -1,8 +1,12 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.mapper.OutboundRefreshTokenMapper;
+import br.com.anderson17ads.brazilbank.domain.credential.ActiveSession;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -29,6 +33,21 @@ public class JpaRefreshTokenRepositoryAdapter implements RefreshTokenRepository 
     @Override
     public Optional<RefreshToken> lockByTokenHash(String tokenHash) {
         return jpaRefreshTokenRepository.findWithLockByTokenHash(tokenHash).map(OutboundRefreshTokenMapper::toDomain);
+    }
+
+    @Override
+    public PageResult<ActiveSession> findActiveSessionsOf(UUID customerId, LocalDateTime now, int page, int size) {
+        Page<ActiveSession> sessions = jpaRefreshTokenRepository.findActiveSessions(
+                customerId, now, PageRequest.of(page, size)
+        );
+        return new PageResult<>(sessions.getContent(), page, size, sessions.getTotalElements());
+    }
+
+    @Override
+    public boolean isActiveSessionOf(UUID customerId, UUID familyId, LocalDateTime now) {
+        return jpaRefreshTokenRepository.existsByCustomerIdAndFamilyIdAndUsedAtIsNullAndRevokedAtIsNullAndExpiresAtAfter(
+                customerId, familyId, now
+        );
     }
 
     @Override

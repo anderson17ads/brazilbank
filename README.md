@@ -492,8 +492,8 @@ Without a valid token, the answer is `401`:
   "errors": []
 }
 ```
-Each customer only reaches their own data. The account, transfer or customer of someone else answers `404`, exactly as if
-it did not exist, so nobody can find out which ones do.
+Each customer only reaches their own data. The account, transfer, session or customer of someone else answers `404`,
+exactly as if it did not exist, so nobody can find out which ones do.
 
 A method the route does not accept (e.g. `PUT /accounts`) answers `405`, with the accepted ones in the `Allow` header,
 and a body that is not JSON answers `415`. An unexpected error answers `500` with a generic message: the details go to
@@ -608,6 +608,61 @@ Content-Type: application/json
 **Response:** `204 No Content`, also for a token that is unknown or already ended (the answer reveals nothing).
 It does not need the access token, which may have expired. The access tokens of the session stop working too, at
 once.
+
+### List your sessions
+Where you are logged in: one session per login that has not ended (logout, password change, or 7 days), last used
+first. Each one is named by the `User-Agent` header of its login, cut to 200 characters (`null` if the device did not
+send one). The session of this request has `current` true.
+```http
+GET /auth/sessions?page=0&size=20
+```
+| Parameter | Default | Rule |
+|---|---|---|
+| `page` | `0` | Zero or greater |
+| `size` | `20` | Between 1 and 100 (`400` otherwise) |
+
+**Response Example** (`200 OK`)
+```json
+{
+  "content": [
+    {
+      "id": "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b",
+      "device": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/146.0",
+      "started_at": "2026-12-27 09:30:00",
+      "last_used_at": "2026-12-27 11:45:00",
+      "expires_at": "2027-01-03 09:30:00",
+      "current": true
+    },
+    {
+      "id": "2b8e4d6f-1a3c-4e5f-9b7d-0c2e4f6a8b1d",
+      "device": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)",
+      "started_at": "2026-12-25 20:10:00",
+      "last_used_at": "2026-12-26 08:00:00",
+      "expires_at": "2027-01-01 20:10:00",
+      "current": false
+    }
+  ],
+  "page": 0,
+  "size": 20,
+  "total_elements": 2,
+  "total_pages": 1
+}
+```
+`last_used_at` is the last time the session got tokens: the login, or the last renewal (every 15 minutes while the
+device is in use).
+
+### End a session
+Logs out another device (a lost phone, say), without its refresh token. Its refresh token and its access tokens stop
+working at once.
+```http
+DELETE /auth/sessions/2b8e4d6f-1a3c-4e5f-9b7d-0c2e4f6a8b1d
+```
+**Response:** `204 No Content`
+
+**Errors**
+| Status | When |
+|---|---|
+| `404` | Session not found, already ended, or of someone else |
 
 ### Change password
 Changes the password of the logged-in customer, who confirms the current one.

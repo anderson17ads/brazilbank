@@ -76,7 +76,7 @@ class RefreshAccessTokenServiceTest {
     void shouldGiveANewAccessTokenAndTheNextRefreshTokenOfTheSession() {
         // given
         RefreshToken current = givenStored(RefreshToken.startSession(
-                CUSTOMER_ID, HASH, LocalDateTime.now().minusHours(1), Duration.ofDays(7)));
+                CUSTOMER_ID, HASH, LocalDateTime.now().minusHours(1), Duration.ofDays(7), null));
         when(refreshTokenSecrets.generate()).thenReturn("new-secret");
         when(refreshTokenSecrets.hash("new-secret")).thenReturn("new-hash");
         AccessToken accessToken = new AccessToken("a.b.c", Duration.ofMinutes(15));
@@ -101,7 +101,7 @@ class RefreshAccessTokenServiceTest {
     @Test
     void shouldLockTheCredentialBeforeTheToken() {
         // given
-        givenStored(RefreshToken.startSession(CUSTOMER_ID, HASH, LocalDateTime.now().minusHours(1), Duration.ofDays(7)));
+        givenStored(RefreshToken.startSession(CUSTOMER_ID, HASH, LocalDateTime.now().minusHours(1), Duration.ofDays(7), null));
         when(refreshTokenSecrets.generate()).thenReturn("new-secret");
         when(refreshTokenSecrets.hash("new-secret")).thenReturn("new-hash");
 
@@ -128,7 +128,7 @@ class RefreshAccessTokenServiceTest {
     @Test
     void shouldRefuseAnExpiredToken() {
         // given
-        givenStored(RefreshToken.startSession(CUSTOMER_ID, HASH, LocalDateTime.now().minusDays(8), Duration.ofDays(7)));
+        givenStored(RefreshToken.startSession(CUSTOMER_ID, HASH, LocalDateTime.now().minusDays(8), Duration.ofDays(7), null));
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(new RefreshAccessTokenCommand(SECRET)))
@@ -142,7 +142,7 @@ class RefreshAccessTokenServiceTest {
         // given
         LocalDateTime login = LocalDateTime.now().minusHours(1);
         givenStored(new RefreshToken(UUID.randomUUID(), CUSTOMER_ID, UUID.randomUUID(), HASH, login,
-                login.plusDays(7), null, login.plusMinutes(5)));
+                login.plusDays(7), null, login.plusMinutes(5), null));
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(new RefreshAccessTokenCommand(SECRET)))
@@ -155,7 +155,7 @@ class RefreshAccessTokenServiceTest {
         // given a token already exchanged for the next one
         LocalDateTime login = LocalDateTime.now().minusHours(1);
         RefreshToken used = givenStored(new RefreshToken(UUID.randomUUID(), CUSTOMER_ID, UUID.randomUUID(), HASH,
-                login, login.plusDays(7), login.plusMinutes(15), null));
+                login, login.plusDays(7), login.plusMinutes(15), null, null));
 
         // when / then
         assertThatThrownBy(() -> useCase.execute(new RefreshAccessTokenCommand(SECRET)))

@@ -1,7 +1,9 @@
 package br.com.anderson17ads.brazilbank.integration;
 
+import br.com.anderson17ads.brazilbank.application.command.auth.LoginCommand;
 import br.com.anderson17ads.brazilbank.application.command.customer.CreateCustomerCommand;
 import br.com.anderson17ads.brazilbank.application.command.transfer.CreateTransferCommand;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.login.LoginUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.customer.create.CreateCustomerUseCase;
 import br.com.anderson17ads.brazilbank.application.usecase.transfer.create.CreateTransferUseCase;
 import br.com.anderson17ads.brazilbank.domain.shared.Money;
@@ -41,6 +43,9 @@ class OwnershipIntegrationTest extends IntegrationTest {
     private CreateTransferUseCase createTransferUseCase;
 
     @Autowired
+    private LoginUseCase loginUseCase;
+
+    @Autowired
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping endpoints;
 
@@ -51,6 +56,7 @@ class OwnershipIntegrationTest extends IntegrationTest {
     private UUID intruderAccount;
     private UUID transfer;
     private UUID transaction;
+    private UUID session;
 
     @BeforeEach
     void setUp() {
@@ -67,6 +73,10 @@ class OwnershipIntegrationTest extends IntegrationTest {
         )).getId();
         transaction = jdbcTemplate.queryForObject(
                 "SELECT id FROM transactions WHERE account_id = ?", UUID.class, account
+        );
+        loginUseCase.execute(new LoginCommand("maria.silva@example.com", PASSWORD));
+        session = jdbcTemplate.queryForObject(
+                "SELECT family_id FROM refresh_tokens WHERE customer_id = ?", UUID.class, maria
         );
     }
 
@@ -92,10 +102,12 @@ class OwnershipIntegrationTest extends IntegrationTest {
 
         // then
         assertThat(leaked).isEmpty();
-        assertThat(refused).hasSizeGreaterThanOrEqualTo(8);
+        assertThat(refused).hasSizeGreaterThanOrEqualTo(9);
         assertThat(balanceOf(account)).isEqualTo(Money.of("90.00"));
         assertThat(balanceOf(savings)).isEqualTo(Money.of("10.00"));
         assertThat(count("transactions")).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM refresh_tokens WHERE family_id = ? "
+                + "AND revoked_at IS NULL", Integer.class, session)).isOne();
     }
 
     @Test
@@ -161,6 +173,8 @@ class OwnershipIntegrationTest extends IntegrationTest {
             id = maria;
         } else if (path.startsWith("/transfers/")) {
             id = transfer;
+        } else if (path.startsWith("/auth/sessions/")) {
+            id = session;
         } else {
             throw new IllegalStateException("Tell this test which resource of Maria to use in " + path);
         }

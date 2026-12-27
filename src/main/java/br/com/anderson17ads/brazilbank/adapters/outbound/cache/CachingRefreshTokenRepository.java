@@ -1,7 +1,9 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.cache;
 
+import br.com.anderson17ads.brazilbank.domain.credential.ActiveSession;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshToken;
 import br.com.anderson17ads.brazilbank.domain.credential.RefreshTokenRepository;
+import br.com.anderson17ads.brazilbank.domain.shared.PageResult;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import org.slf4j.Logger;
@@ -175,6 +177,16 @@ public class CachingRefreshTokenRepository implements RefreshTokenRepository {
     @Override
     public Optional<RefreshToken> lockByTokenHash(String tokenHash) {
         return database.lockByTokenHash(tokenHash);
+    }
+
+    @Override
+    public PageResult<ActiveSession> findActiveSessionsOf(UUID customerId, LocalDateTime now, int page, int size) {
+        return database.findActiveSessionsOf(customerId, now, page, size);
+    }
+
+    @Override
+    public boolean isActiveSessionOf(UUID customerId, UUID familyId, LocalDateTime now) {
+        return database.isActiveSessionOf(customerId, familyId, now);
     }
 
     @Override

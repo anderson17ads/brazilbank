@@ -61,7 +61,7 @@ class LogoutServiceTest {
     @Test
     void shouldEndTheSessionOfTheToken() {
         // given
-        RefreshToken token = RefreshToken.startSession(CUSTOMER_ID, "hash", LocalDateTime.now(), Duration.ofDays(7));
+        RefreshToken token = RefreshToken.startSession(CUSTOMER_ID, "hash", LocalDateTime.now(), Duration.ofDays(7), null);
         when(refreshTokenRepository.findCustomerIdByTokenHash("hash")).thenReturn(Optional.of(CUSTOMER_ID));
         when(refreshTokenRepository.lockByTokenHash("hash")).thenReturn(Optional.of(token));
 

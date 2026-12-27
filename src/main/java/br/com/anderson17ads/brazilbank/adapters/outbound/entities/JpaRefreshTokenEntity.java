@@ -26,4 +26,5 @@ public class JpaRefreshTokenEntity {
     private LocalDateTime expiresAt;
     private LocalDateTime usedAt;
     private LocalDateTime revokedAt;
+    private String device;
 }

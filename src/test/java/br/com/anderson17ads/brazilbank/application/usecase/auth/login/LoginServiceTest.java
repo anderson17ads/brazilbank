@@ -121,9 +121,10 @@ class LoginServiceTest {
         when(tokenSecrets.hash(DEVICE_TOKEN)).thenReturn(DEVICE_HASH);
 
         // when
-        AuthTokens result = useCase.execute(new LoginCommand("Maria.Silva@Example.com", PASSWORD));
+        AuthTokens result = useCase.execute(
+                new LoginCommand("Maria.Silva@Example.com", PASSWORD, null, "Mozilla/5.0 (iPhone)"));
 
-        // then the client gets the secret; only its hash is saved, in a new session
+        // then the client gets the secret; only its hash is saved, in a new session named by the device
         assertThat(result.accessToken()).isSameAs(token);
         assertThat(result.refreshToken()).isEqualTo("refresh-secret");
         assertThat(ranInsideUnitOfWork).isTrue();
@@ -132,6 +133,7 @@ class LoginServiceTest {
         verify(refreshTokenRepository).save(saved.capture());
         assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
         assertThat(saved.getValue().getTokenHash()).isEqualTo("refresh-hash");
+        assertThat(saved.getValue().getDevice()).isEqualTo("Mozilla/5.0 (iPhone)");
         assertThat(Duration.between(saved.getValue().getCreatedAt(), saved.getValue().getExpiresAt()))
                 .isEqualTo(SESSION_DURATION);
         // and the access token belongs to that session: ending it refuses the token

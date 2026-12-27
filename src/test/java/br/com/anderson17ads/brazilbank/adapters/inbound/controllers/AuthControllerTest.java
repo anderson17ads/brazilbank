@@ -188,7 +188,8 @@ class AuthControllerTest {
         when(loginUseCase.execute(any(LoginCommand.class))).thenReturn(TOKENS);
 
         // when / then
-        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY)
+                        .header("User-Agent", "Mozilla/5.0 (iPhone)"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.access_token").value("a.b.c"))
@@ -200,6 +201,22 @@ class AuthControllerTest {
         verify(loginUseCase).execute(command.capture());
         assertThat(command.getValue().email()).isEqualTo("maria.silva@example.com");
         assertThat(command.getValue().password()).isEqualTo("my-password-123");
+        assertThat(command.getValue().device()).isEqualTo("Mozilla/5.0 (iPhone)");
+    }
+
+    @Test
+    void shouldLogInWithoutADeviceWhenTheClientSendsNoUserAgent() throws Exception {
+        // given
+        when(loginUseCase.execute(any(LoginCommand.class))).thenReturn(TOKENS);
+
+        // when
+        mockMvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                .andExpect(status().isOk());
+
+        // then
+        ArgumentCaptor<LoginCommand> command = ArgumentCaptor.forClass(LoginCommand.class);
+        verify(loginUseCase).execute(command.capture());
+        assertThat(command.getValue().device()).isNull();
     }
 
     @Test
