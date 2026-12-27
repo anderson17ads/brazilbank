@@ -111,6 +111,8 @@ services:
       # Not in depends_on either: only the password reset needs it
       MAIL_HOST: brazilbank-mailpit
       MAIL_PORT: 1025
+      # The authority of Mailpit's certificate, mounted below: the e-mails only leave through STARTTLS
+      MAIL_CA_CERT: file:/etc/brazilbank/mail-ca.crt
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       SERVER_PORT: 8080
       # Traces go to the collector (monitoring profile) when OTEL_TRACES_EXPORTER=otlp. Off by default: without it
@@ -130,6 +132,12 @@ services:
       - type: bind
         source: ./redis/tls/ca.crt
         target: /etc/brazilbank/redis-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mailpit/tls/ca.crt
+        target: /etc/brazilbank/mail-ca.crt
         read_only: true
         bind:
           create_host_path: false
@@ -222,6 +230,13 @@ services:
       - --web.external-url=http://localhost:${ALERTMANAGER_PORT:-9093}
     volumes:
       - ./monitoring/alertmanager:/etc/alertmanager:ro
+      # The authority of the mail server's certificate (mailpit/tls/generate-certs.sh). Not a secret
+      - type: bind
+        source: ./mailpit/tls/ca.crt
+        target: /etc/alertmanager-tls/mail-ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
       # Keeps silences and what was already sent across restarts
       - brazilbank_alertmanager_data:/alertmanager
     ports:
@@ -234,10 +249,26 @@ services:
     container_name: brazilbank-mailpit
     # Requires a login, like a real mail server, one user per sender: the alertmanager's is the one in
     # monitoring/alertmanager/smtp-password (for this fake only); the API's comes from the .env. A real server has its
-    # own, kept in a secret store. Without TLS, which a real server requires (see alertmanager.yml).
+    # own, kept in a secret store. Only through STARTTLS, as a real server should, with the certificate of
+    # mailpit/tls/generate-certs.sh: the API and Alertmanager refuse to send without it.
     environment:
       MP_SMTP_AUTH: "alertmanager:local-only-mailpit-password brazilbank:${MAIL_PASSWORD:?Set MAIL_PASSWORD in the .env file (see README)}"
-      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_SMTP_TLS_CERT: /etc/mailpit/tls/mailpit.crt
+      MP_SMTP_TLS_KEY: /run/secrets/mailpit.key
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+    volumes:
+      - type: bind
+        source: ./mailpit/tls/mailpit.crt
+        target: /etc/mailpit/tls/mailpit.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./mailpit/tls/mailpit.key
+        target: /run/secrets/mailpit.key
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
       # SMTP, for the API running outside Docker (./gradlew bootRun)

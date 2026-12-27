@@ -43,6 +43,18 @@ groups:
         annotations:
           summary: 'Events are not being sent to RabbitMQ (oldest waiting for {{ $value }} s)'
 
+      - alert: PasswordResetEmailsLate
+        # The scheduler sends each password reset e-mail a few seconds after the request, and tries a refused one again
+        # every 30 s. One waiting for over 2 minutes means the mail server is down, or refuses the API (its password,
+        # its TLS certificate): every customer who forgot the password is locked out meanwhile, so it is critical. The
+        # metric only counts the last 15 minutes: an e-mail given up stops counting (and the customer asks again).
+        expr: 'max(brazilbank_password_reset_emails_oldest_waiting_age_seconds) > 120'
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Password reset e-mails are not leaving (oldest waiting for {{ $value }} s)'
+
       - alert: HighServerErrorRate
         expr: >-
           sum(rate(http_server_requests_seconds_count{job="brazilbank-api", status=~"5.."}[5m]))

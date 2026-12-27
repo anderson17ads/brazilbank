@@ -51,3 +51,6 @@ redis/tls/*.key
 # The certificates of the management port, created by management/tls/generate-certs.sh
 management/tls/*.crt
 management/tls/*.key
+# The certificates of the local mail server, created by mailpit/tls/generate-certs.sh
+mailpit/tls/*.crt
+mailpit/tls/*.key

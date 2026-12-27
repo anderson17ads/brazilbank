@@ -13,9 +13,13 @@ global:
   smtp_from: alertmanager@brazilbank.local
   smtp_auth_username: alertmanager
   smtp_auth_password_file: /etc/alertmanager/smtp-password
-  # Mailpit does not speak TLS. A real server must, or the password and the alerts would cross the network in plain
-  # text: in production, true (the default).
-  smtp_require_tls: false
+  # Only through STARTTLS, as the API: without it, the password and the alerts would cross the network in plain text.
+  # The certificate of Mailpit is checked against the local authority (mailpit/tls/generate-certs.sh, mounted by
+  # docker-compose) and against the name in smtp_smarthost. A real server has one of a public authority: there the
+  # system's list is enough, and ca_file goes away.
+  smtp_require_tls: true
+  smtp_tls_config:
+    ca_file: /etc/alertmanager-tls/mail-ca.crt
 
 route:
   # Alerts with the same name are sent together: when 5 queues fill up, one e-mail lists all 5.

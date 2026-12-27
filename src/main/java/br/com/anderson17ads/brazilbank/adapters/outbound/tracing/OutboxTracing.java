@@ -18,7 +18,8 @@ import java.util.Map;
 /**
  * Carries a trace across the outbox. The OpenTelemetry agent follows an operation through HTTP, the database and
  * RabbitMQ on its own, but cannot know that an event recorded in a table is sent seconds later, by another thread:
- * without this, a transfer and its notification would be two unrelated traces.
+ * without this, a transfer and its notification would be two unrelated traces. The password reset e-mails wait in a
+ * table too (password_resets), and are carried the same way.
  *
  * <p>Without the agent, OpenTelemetry is a no-op: nothing is recorded and messages are sent as usual.
  */
@@ -53,10 +54,34 @@ public class OutboxTracing {
      */
     public void sendInTraceOf(OutboxMessage message, Runnable send) {
         Span span = tracer.spanBuilder("outbox " + message.type())
-                .setParent(contextThatRecorded(message))
+                .setParent(contextThatRecorded(message.traceParent()))
                 .setSpanKind(SpanKind.INTERNAL)
                 .setAttribute("messaging.message.id", message.id().toString())
                 .startSpan();
+        runIn(span, send);
+    }
+
+    /**
+     * Runs the work in a span of its own, inside the trace of the operation that recorded it (its traceparent, which
+     * may be null), as {@link #sendInTraceOf} does for an event. A failure marks the span with the type of the error
+     * only: the message of an error may carry personal data (a mail error carries the e-mail address).
+     */
+    public void runInTraceOf(String traceParent, String spanName, Runnable work) {
+        Span span = tracer.spanBuilder(spanName)
+                .setParent(contextThatRecorded(traceParent))
+                .setSpanKind(SpanKind.INTERNAL)
+                .startSpan();
+        try (Scope ignored = span.makeCurrent()) {
+            work.run();
+        } catch (RuntimeException e) {
+            span.setStatus(StatusCode.ERROR, e.getClass().getSimpleName());
+            throw e;
+        } finally {
+            span.end();
+        }
+    }
+
+    private static void runIn(Span span, Runnable send) {
         try (Scope ignored = span.makeCurrent()) {
             send.run();
         } catch (RuntimeException e) {
@@ -68,12 +93,10 @@ public class OutboxTracing {
         }
     }
 
-    private Context contextThatRecorded(OutboxMessage message) {
-        if (message.traceParent() == null) {
+    private Context contextThatRecorded(String traceParent) {
+        if (traceParent == null) {
             return Context.current();
         }
-        return propagator.extract(
-                Context.current(), Collections.singletonMap(TRACE_PARENT, message.traceParent()), MAP_GETTER
-        );
+        return propagator.extract(Context.current(), Collections.singletonMap(TRACE_PARENT, traceParent), MAP_GETTER);
     }
 }

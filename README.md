@@ -102,6 +102,15 @@ sh management/tls/generate-certs.sh
 They stay in `management/tls` (not versioned), also for 825 days; to renew them, run it again and restart the API
 and Prometheus.
 
+The local mail server (Mailpit) only accepts e-mails through STARTTLS, as a real one should, with a certificate of its
+own (trusted by the API and by Alertmanager, which refuse to send without it):
+```bash
+sh mailpit/tls/generate-certs.sh
+```
+They stay in `mailpit/tls` (not versioned), also for 825 days; to renew them, run it again and restart Mailpit, the
+API and Alertmanager. With a mail provider whose certificate comes from a public authority, `MAIL_CA_CERT` points at
+the system's list (`file:/etc/ssl/certs/ca-certificates.crt`) instead.
+
 ### 3. Run PostgreSQL, RabbitMQ, Redis and Mailpit with Docker
 All four are managed via **Docker Compose**, which reads its values from the `.env` file.
 
@@ -111,7 +120,9 @@ docker-compose up -d
 ```
 The RabbitMQ management page is at <http://localhost:15672> (user and password `guest`, unless changed in `.env`).
 The e-mails the API sends (password reset codes) arrive at **Mailpit**, a fake mail server: read them at
-<http://localhost:8025>. Nothing leaves the machine.
+<http://localhost:8025>. Nothing leaves the machine. Only through STARTTLS: the API checks Mailpit's certificate
+against `mailpit/tls/ca.crt` (`spring.mail.ssl.bundle`), and refuses to send to a server without TLS
+(`mail.smtp.starttls.required`).
 
 ---
 
@@ -237,7 +248,7 @@ of a real service (e.g. Healthchecks.io, period 1 minute, grace 5 minutes) in
 
 | File | Locally | In production |
 |---|---|---|
-| `smtp-password` | The fake password Mailpit expects | The password of the real mail server. Also set `smtp_smarthost` (and `smtp_auth_username`) to that server, and `smtp_require_tls: true`, so the password never crosses the network in plain text |
+| `smtp-password` | The fake password Mailpit expects | The password of the real mail server. Also set `smtp_smarthost` (and `smtp_auth_username`) to that server. TLS is already required (`smtp_require_tls: true`); a server with a certificate of a public authority does not need `smtp_tls_config.ca_file` |
 | `slack-on-call-url`, `slack-alerts-url` | The fake Slack | One Slack incoming webhook URL per channel (a webhook posts only in the channel it was created for; whoever has the URL posts there) |
 | `dead-mans-switch-url` | The fake switch | The secret ping URL of the real service |
 
@@ -636,8 +647,11 @@ Content-Type: application/json
 ```
 **Response:** `202 Accepted`, the same whether the e-mail belongs to a customer or not (the answer reveals nothing).
 
-A customer gets an e-mail with an 8-digit code (locally, at <http://localhost:8025>). It works once, for 15 minutes.
-A new code can be asked once a minute, and replaces the previous one. Then choose the new password with it:
+A customer gets an e-mail with an 8-digit code (locally, at <http://localhost:8025>), a few seconds later. It works
+once, for 15 minutes from when it was sent. A new code can be asked once a minute, and replaces the previous one.
+The request only records that an e-mail is due: a scheduler makes the code and sends it, and with the mail server
+down the e-mail waits in the database and is tried again (with a new code) every 30 seconds, for up to 15 minutes.
+The `PasswordResetEmailsLate` alert fires when one waits for more than 2 minutes. Then choose the new password with it:
 ```http
 POST /auth/password-reset/confirm
 Content-Type: application/json

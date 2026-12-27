@@ -52,6 +52,7 @@ import java.util.UUID;
                 // Tests launch the savings yield job themselves, for the day they choose
                 "savings.yield.scheduler.enabled=false",
                 "cleanup.scheduler.enabled=false",
+                "password-reset.email.scheduler.enabled=false",
                 "jobs.recovery.scheduler.enabled=false",
                 "auth.token.secret=only-for-tests-0123456789-0123456789",
                 // 32 bytes in Base64, only for the tests
@@ -118,6 +119,7 @@ abstract class IntegrationTest {
         registry.add("spring.mail.port", () -> MailpitContainer.getInstance().getMappedPort(MailpitContainer.SMTP_PORT));
         registry.add("spring.mail.username", () -> MailpitContainer.USERNAME);
         registry.add("spring.mail.password", () -> MailpitContainer.PASSWORD);
+        registry.add("spring.ssl.bundle.pem.mail.truststore.certificate", () -> "classpath:" + MailpitContainer.CA_CERT);
     }
 
     @BeforeEach

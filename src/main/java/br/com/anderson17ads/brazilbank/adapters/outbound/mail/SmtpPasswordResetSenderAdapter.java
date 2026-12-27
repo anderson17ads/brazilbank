@@ -1,13 +1,8 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.mail;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
-import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.StatusCode;
-import io.opentelemetry.api.trace.Tracer;
-import io.opentelemetry.context.Context;
-import io.opentelemetry.context.Scope;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.mail.MailException;
@@ -15,69 +10,46 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.time.Duration;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Sends the code by e-mail, on another thread: talking to the mail server takes from milliseconds to seconds, and
- * only customers get a message, so waiting for it would tell who is a customer by the time of the answer.
- * <p>
- * Not through the outbox: the outbox keeps the message in the database until it is sent, and this one carries the
- * code itself. A message lost in a crash costs only a new request.
+ * Sends the code by e-mail, through SMTP with TLS (application.yml). Called by the scheduler of the e-mails, never
+ * during a customer's request: the requests only record that an e-mail is due.
  */
 public class SmtpPasswordResetSenderAdapter implements PasswordResetSender {
     private static final Logger log = LoggerFactory.getLogger(SmtpPasswordResetSenderAdapter.class);
     static final String SUBJECT = "Your Brazil Bank password reset code";
-    private static final String INSTRUMENTATION_NAME = "br.com.anderson17ads.brazilbank.mail";
+    static final String SPAN_NAME = "send password reset e-mail";
 
     private final JavaMailSender mailSender;
-    private final Executor executor;
-    private final Tracer tracer;
+    private final OutboxTracing outboxTracing;
     private final String from;
 
-    /**
-     * @param executor runs the delivery; the trace of the request goes along (OpenTelemetry), so the e-mail shows up
-     *                 in the same trace, in a span of its own. Without the agent, the tracing does nothing
-     */
-    public SmtpPasswordResetSenderAdapter(
-            JavaMailSender mailSender, Executor executor, OpenTelemetry openTelemetry, String from
-    ) {
+    public SmtpPasswordResetSenderAdapter(JavaMailSender mailSender, OutboxTracing outboxTracing, String from) {
         this.mailSender = mailSender;
-        this.executor = Context.taskWrapping(executor);
-        this.tracer = openTelemetry.getTracer(INSTRUMENTATION_NAME);
+        this.outboxTracing = outboxTracing;
         this.from = from;
     }
 
+    /**
+     * The e-mail shows up in the trace of the request that asked for it, in a span of its own; a failure marks the
+     * span as an error (OutboxTracing), so the tail sampling keeps it. The e-mail address and the code never go to the
+     * log.
+     */
     @Override
-    public void send(Email to, String code, Duration validFor) {
+    public boolean send(Email to, String code, Duration validFor, String traceParent) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(to.getValue());
         message.setSubject(SUBJECT);
         message.setText(text(code, validFor));
         try {
-            executor.execute(() -> deliver(message));
-        } catch (RejectedExecutionException e) {
-            // Too many messages waiting (the mail server is down or slow): the customer asks again later
-            log.warn("Password reset e-mail dropped: too many waiting to be sent");
-        }
-    }
-
-    /**
-     * Nobody retries a failure, so it is marked in the span: otherwise the tail sampling could drop the trace as a
-     * success. The e-mail address and the code never go to the log.
-     */
-    private void deliver(SimpleMailMessage message) {
-        Span span = tracer.spanBuilder("send password reset e-mail").startSpan();
-        try (Scope ignored = span.makeCurrent()) {
-            mailSender.send(message);
+            outboxTracing.runInTraceOf(traceParent, SPAN_NAME, () -> mailSender.send(message));
             log.info("Password reset e-mail sent");
+            return true;
         } catch (MailException e) {
             // Only the type: the message of a mail error may carry the e-mail address
-            span.setStatus(StatusCode.ERROR, e.getClass().getSimpleName());
-            log.error("Password reset e-mail not sent: {}", e.getClass().getSimpleName());
-        } finally {
-            span.end();
+            log.warn("Password reset e-mail not sent, will retry: {}", e.getClass().getSimpleName());
+            return false;
         }
     }
 

@@ -185,6 +185,27 @@ class MigrationIntegrationTest {
                 Integer.class)).isEqualTo(1);
     }
 
+    @Test
+    void shouldKeepTheExistingPasswordResetsAsAlreadySentWhenTheEmailsMoveToTheDatabase() {
+        // given a code sent before the e-mails waited in the database (from the queue in memory)
+        migrateTo("35");
+        UUID customerId = insertCustomer("maria@example.com", "52998224725");
+        jdbcTemplate.update("INSERT INTO password_resets (customer_id, code_hash, created_at, expires_at)"
+                + " VALUES (?, '{bcrypt}hash', now(), now() + interval '15 minutes')", customerId);
+
+        // when
+        migrateTo("36");
+
+        // then: delivered, so it is not sent again, and its code keeps working
+        assertThat(jdbcTemplate.queryForMap("SELECT code_hash, delivery_attempts, next_delivery_at = created_at AS due,"
+                + " delivered_at = created_at AS delivered FROM password_resets"))
+                .containsEntry("code_hash", "{bcrypt}hash").containsEntry("delivery_attempts", 1)
+                .containsEntry("due", true).containsEntry("delivered", true);
+        // and the invariant holds from now on: no code without a try
+        assertThatThrownBy(() -> jdbcTemplate.update("UPDATE password_resets SET delivery_attempts = 0"))
+                .hasMessageContaining("password_resets_code_after_delivery_check");
+    }
+
     private static String md5(String text) {
         return DigestUtils.md5DigestAsHex(text.getBytes(StandardCharsets.UTF_8));
     }

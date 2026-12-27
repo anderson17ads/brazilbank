@@ -24,4 +24,8 @@ public class JpaPasswordResetEntity {
     private LocalDateTime expiresAt;
     private int failedAttempts;
     private LocalDateTime usedAt;
+    private int deliveryAttempts;
+    private LocalDateTime nextDeliveryAt;
+    private LocalDateTime deliveredAt;
+    private String traceParent;
 }

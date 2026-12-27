@@ -122,6 +122,27 @@ tests:
           - exp_labels: {severity: warning}
             exp_annotations: {summary: 'Events are not being sent to RabbitMQ (oldest waiting for 120 s)'}
 
+  - name: PasswordResetEmailsLate ignores a retry and fires when the e-mails stop leaving
+    interval: 1m
+    input_series:
+      # A refused e-mail sent at the next try (40 s); then the mail server goes down and the oldest waits on and on
+      - series: 'brazilbank_password_reset_emails_oldest_waiting_age_seconds{job="brazilbank-api"}'
+        values: '0x2 40 0x2 60+60x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: PasswordResetEmailsLate
+        exp_alerts: []
+      # 120 s at minute 8: not above it yet
+      - eval_time: 8m
+        alertname: PasswordResetEmailsLate
+        exp_alerts: []
+      # Above 2 minutes since minute 9: fires after the "for: 1m"
+      - eval_time: 10m
+        alertname: PasswordResetEmailsLate
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: 'Password reset e-mails are not leaving (oldest waiting for 240 s)'}
+
   - name: HighServerErrorRate fires above 5% of 5xx for 5 minutes
     interval: 1m
     input_series:

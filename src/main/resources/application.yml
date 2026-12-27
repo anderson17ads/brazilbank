@@ -14,6 +14,11 @@ spring:
         redis:
           truststore:
             certificate: ${REDIS_CA_CERT:file:redis/tls/ca.crt}
+        # The authority of the mail server's certificate. Locally, mailpit/tls/generate-certs.sh; with a provider whose
+        # certificate comes from a public authority, the system's list (file:/etc/ssl/certs/ca-certificates.crt).
+        mail:
+          truststore:
+            certificate: ${MAIL_CA_CERT:file:mailpit/tls/ca.crt}
         # The certificate and key of the management port. Locally, created by management/tls/generate-certs.sh; in
         # production, the company's or the cloud provider's. The key is a secret: whoever has it can pretend to be
         # this port and receive the operators' passwords.
@@ -62,10 +67,17 @@ spring:
     username: ${MAIL_USERNAME:brazilbank}
     # Required, with no default (checked in MailConfig)
     password: ${MAIL_PASSWORD:}
+    # The certificate of the mail server is checked against the authority of the "mail" bundle, and its name against
+    # MAIL_HOST (verify-hostname): a server that pretends to be ours does not receive the password nor the codes
+    ssl:
+      bundle: mail
+      verify-hostname: true
     properties:
       mail.smtp.auth: true
-      # TLS whenever the server offers it (Mailpit does not, locally)
+      # Only TLS (checked in MailConfig): a server that does not offer STARTTLS, or a network that removes the offer,
+      # makes the sending fail, instead of sending the password and the code in plain text
       mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
       # The defaults wait forever: a stuck mail server would hold every mail thread
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
@@ -176,6 +188,16 @@ jobs:
 
 mail:
   from: ${MAIL_FROM:Brazil Bank <no-reply@brazilbank.local>}
+
+password-reset:
+  email:
+    # Sends the e-mails of the password resets, which wait in the database (password_resets) until the mail server
+    # accepts them; a failed one is tried again every 30 seconds, for up to 15 minutes.
+    scheduler:
+      enabled: true
+      # Milliseconds between the end of one run and the start of the next: the code arrives a few seconds after the
+      # request.
+      delay: 2000
 
 rate-limit:
   login:

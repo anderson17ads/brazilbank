@@ -1,56 +1,32 @@
 package br.com.anderson17ads.brazilbank.infrastructure.config.mail;
 
 import br.com.anderson17ads.brazilbank.adapters.outbound.mail.SmtpPasswordResetSenderAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
-import io.opentelemetry.api.OpenTelemetry;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
- * E-mails to customers (today, the password reset code), sent through SMTP.
+ * E-mails to customers (today, the password reset code), sent through SMTP, only with TLS. They leave from the
+ * scheduler of the e-mails (PasswordResetEmailScheduler), never during a customer's request.
  */
 @Configuration
 public class MailConfig {
-    static final String MAIL_EXECUTOR = "mailExecutor";
-    private static final int THREADS = 2;
-    /**
-     * Bounded: with the mail server down, messages pile up here. Past the limit they are dropped (the customer asks
-     * again) instead of filling the memory.
-     */
-    private static final int QUEUE_CAPACITY = 500;
-    private static final int SECONDS_TO_FINISH_ON_SHUTDOWN = 10;
-
-    /**
-     * Not a default candidate: an Executor bean would replace the one Spring Boot creates for the rest of the
-     * application. This one is only for e-mails, injected by name.
-     */
-    @Bean(name = MAIL_EXECUTOR, defaultCandidate = false)
-    public ThreadPoolTaskExecutor mailExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setThreadNamePrefix("mail-");
-        executor.setCorePoolSize(THREADS);
-        executor.setMaxPoolSize(THREADS);
-        executor.setQueueCapacity(QUEUE_CAPACITY);
-        // Messages already accepted are sent before the application stops
-        executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(SECONDS_TO_FINISH_ON_SHUTDOWN);
-        return executor;
-    }
 
     @Bean
     public PasswordResetSender passwordResetSender(
             JavaMailSender mailSender,
-            @Qualifier(MAIL_EXECUTOR) ThreadPoolTaskExecutor mailExecutor,
-            OpenTelemetry openTelemetry,
+            OutboxTracing outboxTracing,
             @Value("${mail.from}") String from,
-            @Value("${spring.mail.password:}") String mailPassword
+            @Value("${spring.mail.password:}") String mailPassword,
+            @Value("${spring.mail.properties.mail.smtp.starttls.required:false}") boolean startTlsRequired,
+            @Value("${spring.mail.ssl.bundle:}") String sslBundle
     ) {
         requirePassword(mailPassword);
-        return new SmtpPasswordResetSenderAdapter(mailSender, mailExecutor, openTelemetry, from);
+        requireTls(startTlsRequired, sslBundle);
+        return new SmtpPasswordResetSenderAdapter(mailSender, outboxTracing, from);
     }
 
     /**
@@ -60,6 +36,19 @@ public class MailConfig {
     static void requirePassword(String mailPassword) {
         if (mailPassword.isBlank()) {
             throw new IllegalStateException("Set MAIL_PASSWORD (environment or .env file). See README.");
+        }
+    }
+
+    /**
+     * The e-mail carries the code, and the login carries the API's password: without TLS, both cross the network in
+     * plain text. Without the bundle, the certificate would be checked against no authority of ours (and a server
+     * pretending to be ours would receive them).
+     */
+    static void requireTls(boolean startTlsRequired, String sslBundle) {
+        if (!startTlsRequired || sslBundle.isBlank()) {
+            throw new IllegalStateException("E-mails only leave through TLS: set "
+                    + "spring.mail.properties.mail.smtp.starttls.required=true and spring.mail.ssl.bundle "
+                    + "(see application.yml)");
         }
     }
 }

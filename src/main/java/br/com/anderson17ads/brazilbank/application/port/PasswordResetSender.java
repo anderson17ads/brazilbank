@@ -9,8 +9,11 @@ import java.time.Duration;
  */
 public interface PasswordResetSender {
     /**
-     * Returns before the message is delivered: the time of the answer must not depend on whether a message was sent,
-     * or it would tell who is a customer.
+     * Waits for the mail server. Never called during a customer's request: the time of the answer would tell who is
+     * a customer.
+     *
+     * @param traceParent of the request that asked for the code (see {@link PasswordResetEmail}); may be null
+     * @return whether the mail server accepted the e-mail; when not, it is tried again later
      */
-    void send(Email to, String code, Duration validFor);
+    boolean send(Email to, String code, Duration validFor, String traceParent);
 }

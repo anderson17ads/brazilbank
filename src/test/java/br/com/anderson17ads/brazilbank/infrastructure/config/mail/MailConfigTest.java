@@ -18,4 +18,23 @@ class MailConfigTest {
     void shouldStartWhenTheMailPasswordIsSet() {
         assertThatCode(() -> MailConfig.requirePassword("a-password")).doesNotThrowAnyException();
     }
+
+    @Test
+    void shouldRefuseToStartWhenTlsIsNotRequired() {
+        assertThatThrownBy(() -> MailConfig.requireTls(false, "mail"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("starttls.required=true");
+    }
+
+    @Test
+    void shouldRefuseToStartWhenTheCertificateIsCheckedAgainstNoAuthority() {
+        assertThatThrownBy(() -> MailConfig.requireTls(true, ""))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("spring.mail.ssl.bundle");
+    }
+
+    @Test
+    void shouldStartWhenTlsIsRequiredWithTheBundle() {
+        assertThatCode(() -> MailConfig.requireTls(true, "mail")).doesNotThrowAnyException();
+    }
 }

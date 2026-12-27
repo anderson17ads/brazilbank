@@ -1,8 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.RequestPasswordResetCommand;
-import br.com.anderson17ads.brazilbank.application.port.PasswordResetCodes;
-import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordReset;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
@@ -16,63 +14,48 @@ import java.util.UUID;
 
 /**
  * Works for a customer registered before passwords existed too: the reset creates the credential.
+ * <p>
+ * Only records that an e-mail is due: the code is made and sent later, by
+ * {@link br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsUseCase}.
+ * So the answer never waits for the mail server (whose time would tell who is a customer), and an e-mail is never
+ * lost in a crash: it waits in the database.
  */
 public class RequestPasswordResetUseCaseAdapter implements RequestPasswordResetUseCase {
     private final CustomerRepository customerRepository;
     private final PasswordResetRepository passwordResetRepository;
-    private final PasswordResetCodes passwordResetCodes;
-    private final PasswordResetSender passwordResetSender;
     private final UnitOfWork unitOfWork;
 
     public RequestPasswordResetUseCaseAdapter(
             CustomerRepository customerRepository,
             PasswordResetRepository passwordResetRepository,
-            PasswordResetCodes passwordResetCodes,
-            PasswordResetSender passwordResetSender,
             UnitOfWork unitOfWork
     ) {
         this.customerRepository = customerRepository;
         this.passwordResetRepository = passwordResetRepository;
-        this.passwordResetCodes = passwordResetCodes;
-        this.passwordResetSender = passwordResetSender;
         this.unitOfWork = unitOfWork;
     }
 
-    /**
-     * The code is made and hashed (slow, on purpose) for any e-mail, customer or not, and the message leaves after
-     * the answer: the time of the answer reveals nothing. The message is sent only after the code is saved, so a code
-     * that arrives always works.
-     */
     @Override
     public void execute(RequestPasswordResetCommand command) {
         Email email = Email.of(command.email());
-        String code = passwordResetCodes.generate();
-        String codeHash = passwordResetCodes.hash(code);
-
         Optional<Customer> customer = customerRepository.findByEmail(email);
         if (customer.isEmpty()) {
             return;
         }
-        boolean requested = unitOfWork.execute(() -> request(customer.get().getId(), codeHash));
-        if (requested) {
-            passwordResetSender.send(email, code, PasswordReset.VALIDITY);
-        }
+        unitOfWork.execute(() -> request(customer.get().getId()));
     }
 
     /**
      * The customer is locked first: the first request has no row of its own to lock yet, and two at the same time
-     * would both insert one.
-     *
-     * @return whether a new code was saved (false when the last one was asked less than a minute ago)
+     * would both insert one. A request less than a minute after the last one changes nothing.
      */
-    private boolean request(UUID customerId, String codeHash) {
+    private Void request(UUID customerId) {
         LocalDateTime now = LocalDateTime.now();
         customerRepository.lockById(customerId);
         Optional<PasswordReset> current = passwordResetRepository.lockByCustomerId(customerId);
-        if (current.isPresent() && !current.get().canBeReplacedAt(now)) {
-            return false;
+        if (current.isEmpty() || current.get().canBeReplacedAt(now)) {
+            passwordResetRepository.save(PasswordReset.request(customerId, now));
         }
-        passwordResetRepository.save(PasswordReset.request(customerId, codeHash, now));
-        return true;
+        return null;
     }
 }

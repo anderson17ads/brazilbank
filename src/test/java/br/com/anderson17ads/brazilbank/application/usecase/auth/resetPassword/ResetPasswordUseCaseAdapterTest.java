@@ -93,7 +93,7 @@ class ResetPasswordUseCaseAdapterTest {
         };
         when(passwordResetCodes.generate()).thenReturn("decoy");
         when(passwordResetCodes.hash("decoy")).thenReturn(DECOY_HASH);
-        passwordReset = PasswordReset.request(CUSTOMER_ID, CODE_HASH, LocalDateTime.now().minusMinutes(1));
+        passwordReset = sentAt(LocalDateTime.now().minusMinutes(1));
         useCase = new ResetPasswordUseCaseAdapter(
                 customerRepository, passwordResetRepository, credentialRepository, loginAttemptsRepository,
                 refreshTokenRepository, trustedDeviceRepository, passwordResetCodes, passwordHasher, unitOfWork
@@ -193,7 +193,7 @@ class ResetPasswordUseCaseAdapterTest {
     @Test
     void shouldRefuseTheCodeWhenItExpired() {
         // given
-        passwordReset = PasswordReset.request(CUSTOMER_ID, CODE_HASH, LocalDateTime.now().minusMinutes(16));
+        passwordReset = sentAt(LocalDateTime.now().minusMinutes(16));
         givenCustomerWithReset();
 
         // when / then
@@ -252,5 +252,26 @@ class ResetPasswordUseCaseAdapterTest {
 
     private static ResetPasswordCommand command(String code) {
         return new ResetPasswordCommand(EMAIL.getValue(), code, NEW);
+    }
+
+    @Test
+    void shouldRefuseAnyCodeWhenTheEmailWasNotSentYet() {
+        // given a request whose code was not made yet
+        passwordReset = PasswordReset.request(CUSTOMER_ID, LocalDateTime.now().minusSeconds(5));
+        givenCustomerWithReset();
+
+        // when / then
+        assertThatThrownBy(() -> useCase.execute(command(CODE)))
+                .isInstanceOf(InvalidPasswordResetCodeException.class);
+    }
+
+    /**
+     * A request whose e-mail, with the code of CODE_HASH, was sent at that moment.
+     */
+    private static PasswordReset sentAt(LocalDateTime at) {
+        PasswordReset reset = PasswordReset.request(CUSTOMER_ID, at);
+        reset.startDeliveryAt(CODE_HASH, at);
+        reset.markDeliveredAt(at);
+        return reset;
     }
 }

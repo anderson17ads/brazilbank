@@ -1,5 +1,6 @@
 package br.com.anderson17ads.brazilbank.adapters.outbound.mail;
 
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
 import br.com.anderson17ads.brazilbank.domain.customer.Email;
 import io.opentelemetry.api.OpenTelemetry;
 import org.junit.jupiter.api.Test;
@@ -14,17 +15,11 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class SmtpPasswordResetSenderAdapterTest {
@@ -37,17 +32,12 @@ class SmtpPasswordResetSenderAdapterTest {
     private JavaMailSender mailSender;
 
     @Test
-    void shouldSendTheCodeToTheCustomerOnAnotherThread() {
-        // given
-        List<Runnable> queued = new ArrayList<>();
-        SmtpPasswordResetSenderAdapter sender = sender(queued::add);
-
+    void shouldSendTheCodeToTheCustomer() {
         // when
-        sender.send(TO, CODE, Duration.ofMinutes(15));
+        boolean sent = sender().send(TO, CODE, Duration.ofMinutes(15), null);
 
-        // then: nothing is sent while the request is answered
-        verifyNoInteractions(mailSender);
-        queued.forEach(Runnable::run);
+        // then
+        assertThat(sent).isTrue();
         ArgumentCaptor<SimpleMailMessage> message = ArgumentCaptor.forClass(SimpleMailMessage.class);
         verify(mailSender).send(message.capture());
         assertThat(message.getValue().getTo()).containsExactly("maria.silva@example.com");
@@ -57,32 +47,21 @@ class SmtpPasswordResetSenderAdapterTest {
     }
 
     @Test
-    void shouldNeverLogTheAddressNorTheCodeWhenTheMailServerFails(CapturedOutput output) {
+    void shouldTellTheMailServerRefusedItAndNeverLogTheAddressNorTheCode(CapturedOutput output) {
         // given
         doThrow(new MailSendException("Invalid Addresses: maria.silva@example.com"))
                 .when(mailSender).send(any(SimpleMailMessage.class));
 
         // when
-        sender(Runnable::run).send(TO, CODE, Duration.ofMinutes(15));
+        boolean sent = sender().send(TO, CODE, Duration.ofMinutes(15), null);
 
-        // then
-        assertThat(output).contains("Password reset e-mail not sent: MailSendException")
+        // then: tried again later, by the scheduler
+        assertThat(sent).isFalse();
+        assertThat(output).contains("Password reset e-mail not sent, will retry: MailSendException")
                 .doesNotContain("maria.silva").doesNotContain(CODE);
     }
 
-    @Test
-    void shouldDropTheMessageInsteadOfFailingWhenTooManyAreWaiting(CapturedOutput output) {
-        // given
-        Executor full = task -> {
-            throw new RejectedExecutionException("queue full");
-        };
-
-        // when / then: the request is answered as usual; the customer asks again
-        assertThatCode(() -> sender(full).send(TO, CODE, Duration.ofMinutes(15))).doesNotThrowAnyException();
-        assertThat(output).contains("Password reset e-mail dropped");
-    }
-
-    private SmtpPasswordResetSenderAdapter sender(Executor executor) {
-        return new SmtpPasswordResetSenderAdapter(mailSender, executor, OpenTelemetry.noop(), FROM);
+    private SmtpPasswordResetSenderAdapter sender() {
+        return new SmtpPasswordResetSenderAdapter(mailSender, new OutboxTracing(OpenTelemetry.noop()), FROM);
     }
 }

@@ -1,8 +1,6 @@
 package br.com.anderson17ads.brazilbank.application.usecase.auth.requestPasswordReset;
 
 import br.com.anderson17ads.brazilbank.application.command.auth.RequestPasswordResetCommand;
-import br.com.anderson17ads.brazilbank.application.port.PasswordResetCodes;
-import br.com.anderson17ads.brazilbank.application.port.PasswordResetSender;
 import br.com.anderson17ads.brazilbank.application.port.UnitOfWork;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordReset;
 import br.com.anderson17ads.brazilbank.domain.credential.PasswordResetRepository;
@@ -39,20 +37,12 @@ class RequestPasswordResetUseCaseAdapterTest {
 
     private static final UUID CUSTOMER_ID = UUID.randomUUID();
     private static final Email EMAIL = Email.of("maria.silva@example.com");
-    private static final String CODE = "04817263";
-    private static final String CODE_HASH = "code-hash";
 
     @Mock
     private CustomerRepository customerRepository;
 
     @Mock
     private PasswordResetRepository passwordResetRepository;
-
-    @Mock
-    private PasswordResetCodes passwordResetCodes;
-
-    @Mock
-    private PasswordResetSender passwordResetSender;
 
     private RequestPasswordResetUseCaseAdapter useCase;
 
@@ -64,33 +54,28 @@ class RequestPasswordResetUseCaseAdapterTest {
                 return operation.get();
             }
         };
-        useCase = new RequestPasswordResetUseCaseAdapter(
-                customerRepository, passwordResetRepository, passwordResetCodes, passwordResetSender, unitOfWork
-        );
+        useCase = new RequestPasswordResetUseCaseAdapter(customerRepository, passwordResetRepository, unitOfWork);
     }
 
     @Test
-    void shouldSaveTheHashAndSendTheCodeWhenTheEmailBelongsToACustomer() {
+    void shouldRecordAnEmailDueWithoutAnyCodeWhenTheEmailBelongsToACustomer() {
         // given
-        givenCode();
         givenCustomer();
         when(passwordResetRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.empty());
 
         // when
         useCase.execute(new RequestPasswordResetCommand(" Maria.Silva@example.com "));
 
-        // then
-        ArgumentCaptor<PasswordReset> saved = ArgumentCaptor.forClass(PasswordReset.class);
-        verify(passwordResetRepository).save(saved.capture());
-        assertThat(saved.getValue().getCustomerId()).isEqualTo(CUSTOMER_ID);
-        assertThat(saved.getValue().getCodeHash()).isEqualTo(CODE_HASH);
-        verify(passwordResetSender).send(EMAIL, CODE, PasswordReset.VALIDITY);
+        // then: the code is made only when the e-mail is sent
+        PasswordReset saved = saved();
+        assertThat(saved.getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(saved.getCodeHash()).isNull();
+        assertThat(saved.isDueForDeliveryAt(LocalDateTime.now())).isTrue();
     }
 
     @Test
-    void shouldLockTheCustomerBeforeSavingTheCode() {
+    void shouldLockTheCustomerBeforeSavingTheRequest() {
         // given
-        givenCode();
         givenCustomer();
         when(passwordResetRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.empty());
 
@@ -98,37 +83,32 @@ class RequestPasswordResetUseCaseAdapterTest {
         useCase.execute(new RequestPasswordResetCommand(EMAIL.getValue()));
 
         // then: the first request has no row to lock, so two at once would both insert one
-        InOrder order = inOrder(customerRepository, passwordResetRepository, passwordResetSender);
+        InOrder order = inOrder(customerRepository, passwordResetRepository);
         order.verify(customerRepository).lockById(CUSTOMER_ID);
         order.verify(passwordResetRepository).lockByCustomerId(CUSTOMER_ID);
         order.verify(passwordResetRepository).save(any(PasswordReset.class));
-        order.verify(passwordResetSender).send(EMAIL, CODE, PasswordReset.VALIDITY);
     }
 
     @Test
-    void shouldReplaceTheCodeWhenTheLastOneIsOlderThanAMinute() {
+    void shouldReplaceTheRequestWhenTheLastOneIsOlderThanAMinute() {
         // given
-        givenCode();
         givenCustomer();
-        PasswordReset previous = PasswordReset.request(CUSTOMER_ID, "old-hash", LocalDateTime.now().minusMinutes(2));
+        LocalDateTime before = LocalDateTime.now().minusMinutes(2);
+        PasswordReset previous = PasswordReset.request(CUSTOMER_ID, before);
         when(passwordResetRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(previous));
 
         // when
         useCase.execute(new RequestPasswordResetCommand(EMAIL.getValue()));
 
         // then
-        ArgumentCaptor<PasswordReset> saved = ArgumentCaptor.forClass(PasswordReset.class);
-        verify(passwordResetRepository).save(saved.capture());
-        assertThat(saved.getValue().getCodeHash()).isEqualTo(CODE_HASH);
-        verify(passwordResetSender).send(EMAIL, CODE, PasswordReset.VALIDITY);
+        assertThat(saved().wasRequestedAt(before)).isFalse();
     }
 
     @Test
-    void shouldSendNothingWhenTheLastCodeWasAskedLessThanAMinuteAgo() {
+    void shouldChangeNothingWhenTheLastCodeWasAskedLessThanAMinuteAgo() {
         // given
-        givenCode();
         givenCustomer();
-        PasswordReset previous = PasswordReset.request(CUSTOMER_ID, "old-hash", LocalDateTime.now().minusSeconds(10));
+        PasswordReset previous = PasswordReset.request(CUSTOMER_ID, LocalDateTime.now().minusSeconds(10));
         when(passwordResetRepository.lockByCustomerId(CUSTOMER_ID)).thenReturn(Optional.of(previous));
 
         // when
@@ -136,39 +116,41 @@ class RequestPasswordResetUseCaseAdapterTest {
 
         // then: no flood of e-mails, and the previous code keeps working
         verify(passwordResetRepository, never()).save(any());
-        verifyNoInteractions(passwordResetSender);
     }
 
     @Test
-    void shouldAnswerTheSameAndSendNothingWhenTheEmailIsNotACustomer() {
+    void shouldAnswerTheSameAndRecordNothingWhenTheEmailIsNotACustomer() {
         // given
-        givenCode();
         when(customerRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
 
         // when
         useCase.execute(new RequestPasswordResetCommand(EMAIL.getValue()));
 
-        // then: the code was made and hashed anyway, so the answer takes as long as for a customer
-        verify(passwordResetCodes).hash(CODE);
-        verifyNoInteractions(passwordResetRepository, passwordResetSender);
+        // then
+        verifyNoInteractions(passwordResetRepository);
     }
 
     @Test
     void shouldRefuseAnInvalidEmail() {
         assertThatThrownBy(() -> useCase.execute(new RequestPasswordResetCommand("not-an-email")))
                 .isInstanceOf(InvalidCustomerException.class);
-        verifyNoInteractions(customerRepository, passwordResetRepository, passwordResetSender);
+        verifyNoInteractions(customerRepository, passwordResetRepository);
     }
 
-    private void givenCode() {
-        when(passwordResetCodes.generate()).thenReturn(CODE);
-        when(passwordResetCodes.hash(CODE)).thenReturn(CODE_HASH);
+    private PasswordReset saved() {
+        ArgumentCaptor<PasswordReset> saved = ArgumentCaptor.forClass(PasswordReset.class);
+        verify(passwordResetRepository).save(saved.capture());
+        return saved.getValue();
     }
 
     private void givenCustomer() {
-        when(customerRepository.findByEmail(EMAIL)).thenReturn(Optional.of(new Customer(
+        when(customerRepository.findByEmail(EMAIL)).thenReturn(Optional.of(customer()));
+    }
+
+    static Customer customer() {
+        return new Customer(
                 CUSTOMER_ID, "Maria Silva", EMAIL, Document.of("52998224725"), "11987654321",
                 LocalDate.of(1990, 5, 15), LocalDateTime.now(), null, null
-        )));
+        );
     }
 }

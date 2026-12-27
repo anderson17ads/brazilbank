@@ -10,6 +10,13 @@ import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaLoginAttemptsRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepository;
+import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetEmailQueueAdapter;
+import br.com.anderson17ads.brazilbank.adapters.outbound.tracing.OutboxTracing;
+import br.com.anderson17ads.brazilbank.application.port.PasswordResetEmailQueue;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.deliverPasswordResets.DeliverPasswordResetEmailsUseCaseAdapter;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.passwordResetBacklog.GetPasswordResetEmailBacklogUseCase;
+import br.com.anderson17ads.brazilbank.application.usecase.auth.passwordResetBacklog.GetPasswordResetEmailBacklogUseCaseAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaPasswordResetRepositoryAdapter;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepository;
 import br.com.anderson17ads.brazilbank.adapters.outbound.repositories.credential.JpaRefreshTokenRepositoryAdapter;
@@ -98,8 +105,15 @@ public class AuthConfig {
     }
 
     @Bean
-    public PasswordResetRepository passwordResetRepository(JpaPasswordResetRepository jpaPasswordResetRepository) {
-        return new JpaPasswordResetRepositoryAdapter(jpaPasswordResetRepository);
+    public PasswordResetRepository passwordResetRepository(
+            JpaPasswordResetRepository jpaPasswordResetRepository, OutboxTracing outboxTracing
+    ) {
+        return new JpaPasswordResetRepositoryAdapter(jpaPasswordResetRepository, outboxTracing);
+    }
+
+    @Bean
+    public PasswordResetEmailQueue passwordResetEmailQueue(JpaPasswordResetRepository jpaPasswordResetRepository) {
+        return new JpaPasswordResetEmailQueueAdapter(jpaPasswordResetRepository);
     }
 
     /**
@@ -190,13 +204,31 @@ public class AuthConfig {
     public RequestPasswordResetUseCase requestPasswordResetUseCase(
             CustomerRepository customerRepository,
             PasswordResetRepository passwordResetRepository,
+            UnitOfWork unitOfWork
+    ) {
+        return new RequestPasswordResetUseCaseAdapter(customerRepository, passwordResetRepository, unitOfWork);
+    }
+
+    @Bean
+    public DeliverPasswordResetEmailsUseCase deliverPasswordResetEmailsUseCase(
+            PasswordResetEmailQueue passwordResetEmailQueue,
+            PasswordResetRepository passwordResetRepository,
+            CustomerRepository customerRepository,
             PasswordResetCodes passwordResetCodes,
             PasswordResetSender passwordResetSender,
             UnitOfWork unitOfWork
     ) {
-        return new RequestPasswordResetUseCaseAdapter(
-                customerRepository, passwordResetRepository, passwordResetCodes, passwordResetSender, unitOfWork
+        return new DeliverPasswordResetEmailsUseCaseAdapter(
+                passwordResetEmailQueue, passwordResetRepository, customerRepository, passwordResetCodes,
+                passwordResetSender, unitOfWork
         );
+    }
+
+    @Bean
+    public GetPasswordResetEmailBacklogUseCase getPasswordResetEmailBacklogUseCase(
+            PasswordResetEmailQueue passwordResetEmailQueue
+    ) {
+        return new GetPasswordResetEmailBacklogUseCaseAdapter(passwordResetEmailQueue);
     }
 
     @Bean

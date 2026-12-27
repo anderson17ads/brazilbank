@@ -14,11 +14,17 @@ public final class OutboundPasswordResetMapper {
                 entity.getCreatedAt(),
                 entity.getExpiresAt(),
                 entity.getFailedAttempts(),
-                entity.getUsedAt()
+                entity.getUsedAt(),
+                entity.getDeliveryAttempts(),
+                entity.getNextDeliveryAt(),
+                entity.getDeliveredAt()
         );
     }
 
-    public static JpaPasswordResetEntity toEntity(PasswordReset passwordReset) {
+    /**
+     * @param traceParent not part of the domain: the adapter decides it (see JpaPasswordResetRepositoryAdapter)
+     */
+    public static JpaPasswordResetEntity toEntity(PasswordReset passwordReset, String traceParent) {
         JpaPasswordResetEntity entity = new JpaPasswordResetEntity();
         entity.setCustomerId(passwordReset.getCustomerId());
         entity.setCodeHash(passwordReset.getCodeHash());
@@ -26,6 +32,10 @@ public final class OutboundPasswordResetMapper {
         entity.setExpiresAt(passwordReset.getExpiresAt());
         entity.setFailedAttempts(passwordReset.getFailedAttempts());
         entity.setUsedAt(passwordReset.getUsedAt());
+        entity.setDeliveryAttempts(passwordReset.getDeliveryAttempts());
+        entity.setNextDeliveryAt(passwordReset.getNextDeliveryAt());
+        entity.setDeliveredAt(passwordReset.getDeliveredAt());
+        entity.setTraceParent(traceParent);
         return entity;
     }
 }
